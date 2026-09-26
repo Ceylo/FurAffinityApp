@@ -25,6 +25,9 @@ the way SwiftUI does, so their visibility no longer matters.
   external functions that forward to skip-fuse-ui. The per-name `Java_initState_<name>`
   helpers, and a generic view's per-name closures, are gone.
 
+`@ScaledMetric` is not state to skipstone at all — skip-fuse-ui's is a plain stored
+value — so it never needed to be internal.
+
 Still out of reach: a private **type** (a `private struct` ViewModifier) — the bridge
 names it from another file. And skipstone emits the loop only for a view with at least
 one recognised attribute, so a view whose only state is inside a custom wrapper (e.g.

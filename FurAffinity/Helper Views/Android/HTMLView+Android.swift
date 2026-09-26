@@ -18,12 +18,11 @@ import SwiftUI
 import FAKit
 
 struct HTMLView: View {
-    // Not private: skipstone can't bridge a private @State/@Environment.
     // Read out of the carrier here rather than in `body`: `init` still runs on every
     // evaluation of the parent's body, but the walk is O(runs) with nothing built.
     var fragments: [FAHTMLFragment]
-    @Environment(\.openURL) var openURL
-    @Environment(\.navigationStream) var navigationStream
+    @Environment(\.openURL) private var openURL
+    @Environment(\.navigationStream) private var navigationStream
 
     init(text: AttributedString, initialHeight: CGFloat = 0) {
         self.fragments = text.faHTMLFragments

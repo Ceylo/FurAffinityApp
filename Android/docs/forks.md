@@ -6,6 +6,7 @@
 | `Ceylo/skip-ui` | `listRowInsets` (and innermost-wins `listRow*` precedence); resuming an in-flight animation across composition disposal; a `ScrollView` that fills its scrolled axis; `Text(bridgedHTML:…)`; `Text(bridgedRichText:bridgedInlineViews:)`; `Text(bridgedSegments:…)`; `FlowRow`; a `GeometryReader` composed on the measure pass that still answers intrinsic queries; a draw-phase `ImageHolder`; springs that are springs; `.id` state reset scoped positionally rather than by swapping the state saver; geometry that reports a view's laid-out frame rather than its clipped one; SF Symbol mappings; iOS-parity text layout (HTML line height, `.subheadline` weight, menu text/icon size, menu divider) |
 | `Ceylo/skip-fuse-ui` | the Fuse side of each: `listRowInsets`, `Text(html:…)`, `Text(AttributedString)` / `Text(_:inlineViews:)` (disfavoured, so literals still localize), `Text.+`, `FlowRow`, `Image(holder:)`, plus `glassEffect`/`AnyTransition.animation` un-`unavailable`d |
 | `Ceylo/Kingfisher` | Android port: platform guards, a decode seam onto SkipSwiftUI's `UIImage`, a bridgeable SwiftUI layer, and a rendered image that comes out of an `ImageHolder` rather than out of the view value |
+| `skipstone` (local only, [private-state.md](private-state.md)) | bridges private state: `Evaluate` syncs state found at runtime by SkipSwiftUI rather than per-name helpers |
 | `Ceylo/skip-web` | dependency identity only: it must name `Ceylo/skip-ui` and `Ceylo/skip-fuse-ui`, no source changes |
 
 Sending any of these patches back to its origin project — the gates each project sets, what
@@ -13,7 +14,17 @@ its own merged and rejected PRs show, and the shape a PR must take — is
 [upstreaming.md](upstreaming.md).
 
 All on an `android` branch, referenced by URL + branch from `Package.swift` (and, for
-Defaults and Kingfisher, the Xcode project too). While iterating, re-point the root
+Defaults and Kingfisher, the Xcode project too).
+
+**Local forks and skipstone.** `Scripts/Android/skip-forks.sh`, sourced by every script
+that runs Gradle, points `FA_SKIP_FORKS` at a directory of local `skip`, `skip-fuse-ui`,
+`skip-web` and `Kingfisher` checkouts — both manifests then use them by path — and
+`SKIPLOCAL` at a skipstone source checkout, which `skip`'s own manifest builds its
+plugin from instead of the prebuilt binary. `skip` has to come by path too: SwiftPM
+refuses a version-pinned package that depends on an unversioned one. Xcode sets
+neither, so iOS resolves everything from GitHub. Resolving with them set rewrites
+`Package.resolved`; don't commit that diff. Building skipstone from source is slow — see
+[private-state.md](private-state.md#cost-building-skipstone-from-source). While iterating, re-point the root
 `Package.swift` at a local clone:
 
 ```

@@ -15,8 +15,7 @@ struct CloudflareResolutionOverlay: View {
     /// How long a passive resolution gets to finish before the pill says anything.
     /// Only a preview passes anything but the default.
     var revealDelay: TimeInterval = 1
-    // Not private: skipstone can't bridge a private @State/@Environment.
-    @State var phase = NotificationOverlayPhase.hidden
+    @State private var phase = NotificationOverlayPhase.hidden
 
     private static let animationDuration = 0.35
     /// Transparent room around the pill so its shadow stays inside the animated

@@ -307,7 +307,8 @@ public final class FAWebSession {
 public struct FAWebSessionView: View {
     let config = WebEngineConfiguration(customUserAgent: FAWebViewUserAgent.string)
 
-    // Not private: skipstone can't bridge a private @State/@Environment.
+    // Not private: iOS builds FAKit with the stock skipstone, which can't bridge a
+    // private @State/@Environment.
     @State var webState = WebViewState()
 
     public init() {}

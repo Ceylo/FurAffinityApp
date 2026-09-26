@@ -222,10 +222,11 @@ FAKit: FALogging (the sibling package, which also vends `OSCompat`), SwiftSoup, 
     [ -n "$p" ] && [ ! -e "$p" ] && echo "$d"
   done
   ```
-- **A bridged view's `@State`/`@Environment` must not be `private`.** skipstone
-  generates the bridge from the property list it can see, so a private one is
-  silently left out and the view never recomposes. Call sites carry a one-line
-  reminder because the natural instinct is to add `private` back.
+- **A bridged view's `@State`/`@Environment` may be `private` in the app, not in FAKit.**
+  The Android build uses a skipstone fork (`SKIPLOCAL`, set by
+  `Scripts/Android/skip-forks.sh`) that finds state properties at runtime; iOS still
+  builds FAKit with the stock skipstone, which rejects a private one. A bridged view
+  or modifier *type* still cannot be private. See `Android/docs/private-state.md`.
 - Prefer existing helpers before adding new wrappers.
 - Tests: use fixture HTML, no live FA requests.
 - Login: cookie-based; never handle the user's FA password directly.

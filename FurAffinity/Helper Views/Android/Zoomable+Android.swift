@@ -83,47 +83,46 @@ public struct Zoomable<Content: View>: View {
     /// Width over height of the content, used to derive fit/fill scales.
     private var contentAspectRatio: Double = 1
 
-    // Not private: skipstone can't bridge a private @State/@Environment.
-    @State var scale: Double = 1
-    @State var offset = CGSize.zero
+    @State private var scale: Double = 1
+    @State private var offset = CGSize.zero
     /// Committed values, so a gesture composes with what came before it.
-    @State var baseScale: Double = 1
-    @State var baseOffset = CGSize.zero
+    @State private var baseScale: Double = 1
+    @State private var baseOffset = CGSize.zero
     /// Set by the first zoom or pan of a presentation. Until then the initial zoom is
     /// re-derived from every new viewport measurement — the sheet reports a shorter one
     /// before its insets settle, and latching on that first value left the content
     /// visibly short of `boundedFill`.
-    @State var hasUserAdjusted = false
+    @State private var hasUserAdjusted = false
     /// Latched once a drag passes the slop, so a pan's release can't be taken for a tap.
-    @State var didPan = false
+    @State private var didPan = false
     /// Set once this gesture's owner is known, at `ownerSlop`. Separate from `didPan`,
     /// which a pan deliberately leaves set for the tap that follows it to clear.
-    @State var didDecideOwner = false
+    @State private var didDecideOwner = false
     /// Latched when the current drag is the sheet's pull, which is downward by
     /// construction. The content then stays put for the rest of the gesture on *both*
     /// axes: the sheet is already carrying it down, and panning it sideways meanwhile
     /// would have it drift out from under the finger.
-    @State var sheetOwnsDrag = false
+    @State private var sheetOwnsDrag = false
     /// Bumped by `toggleZoom`, so `.animation(_:value:)` animates that one target and
     /// nothing else. `withAnimation` marks the whole Compose frame, which arms the
     /// `Animatable`s behind `scaleEffect`/`offset`; an armed one restarts on every
     /// per-frame gesture write and eases towards a target the finger keeps moving.
-    @State var zoomToggleCount = 0
+    @State private var zoomToggleCount = 0
     /// Last measured viewport. Restored with the rest of the state, so a re-presentation
     /// can reset the zoom before Compose has measured again.
-    @State var viewport = Foundation.CGSize.zero
+    @State private var viewport = Foundation.CGSize.zero
     /// Pan speed in dp/s, timed by hand: SkipUI builds every `DragGesture.Value` with
     /// `velocity: .zero`, so there is nothing to read off the gesture.
-    @State var panVelocity = CGSize.zero
-    @State var lastSampleTime: Double = 0
-    @State var lastSampleTranslation = CGSize.zero
+    @State private var panVelocity = CGSize.zero
+    @State private var lastSampleTime: Double = 0
+    @State private var lastSampleTranslation = CGSize.zero
     /// Translation already accumulated when the pan took over, discounted from every
     /// offset below. Zero for a gesture that starts on still content — Compose subtracts
     /// its touch slop before the first callback — but not for one that catches a fling.
-    @State var panStartTranslation = CGSize.zero
+    @State private var panStartTranslation = CGSize.zero
     /// Bumped to cancel whatever fling or settle is running: the loop stops as soon as it
     /// sees a generation other than its own.
-    @State var motionGeneration = 0
+    @State private var motionGeneration = 0
 
     public init(@ViewBuilder content: () -> Content) {
         self.content = content()

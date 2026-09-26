@@ -9,9 +9,8 @@ import SwiftUI
 import FAKit
 
 struct RemoteSubmissionView: View {
-    // Not private: skipstone can't bridge a private @State/@Environment.
-    @Environment(Model.self) var model
-    @Environment(ErrorStorage.self) var errorStorage
+    @Environment(Model.self) private var model
+    @Environment(ErrorStorage.self) private var errorStorage
     
     var url: URL
     var previewData: FASubmissionPreview?

@@ -11,8 +11,7 @@ import SwiftUI
 
 struct UserProfileControlView: View {
     var username: String
-    // Not private: skipstone can't bridge a private @State/@Environment.
-    @Environment(\.navigationStream) var navigationStream
+    @Environment(\.navigationStream) private var navigationStream
     
     var body: some View {
         if #available(iOS 26, *) {

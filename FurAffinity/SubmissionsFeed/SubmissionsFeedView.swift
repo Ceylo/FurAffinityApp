@@ -19,19 +19,17 @@ import UIKit
 @_spi(Advanced) import SwiftUIIntrospect
 #endif
 
-// Not private: skipstone can't bridge a private @State/@Environment. Non-state
-// members below stay private.
 struct SubmissionsFeedView: View {
-    @Environment(Model.self) var model
-    @Environment(ErrorStorage.self) var errorStorage
-    @State var newSubmissionsCount: Int?
-    @State var targetScrollItem: FASubmissionPreview?
-    @State var currentViewIsDisplayed = false
-    @State var refreshTask: Task<Void, Never>?
-    @State var pendingAutorefresh = false
+    @Environment(Model.self) private var model
+    @Environment(ErrorStorage.self) private var errorStorage
+    @State private var newSubmissionsCount: Int?
+    @State private var targetScrollItem: FASubmissionPreview?
+    @State private var currentViewIsDisplayed = false
+    @State private var refreshTask: Task<Void, Never>?
+    @State private var pendingAutorefresh = false
     /// Whether the first row's top edge is still visible. Only tracked and read on
     /// Skip, which has no scroll view to ask. See `trackFirstItemTop`.
-    @State var firstItemIsAtTop = true
+    @State private var firstItemIsAtTop = true
     #if !FA_SKIP_MODULE
     @Weak var scrollView: UIScrollView?
     #endif

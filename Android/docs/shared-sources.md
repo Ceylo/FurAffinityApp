@@ -306,20 +306,23 @@ aarch64-unknown-linux-android28/debug/FurAffinityUI.build/<File>.swift.o \
 
 - `#if` blocks must contain balanced braces — split an `if/else` into two whole
   branches rather than fencing one arm.
-- `@State`/`@Environment` on a bridged view must be **internal**, not `private`, and so
-  must a `ViewModifier` struct itself. Same for a *generic* `ViewModifier`: skipstone's
+- `@State`/`@Environment` on a bridged view may be `private` — the skipstone fork finds
+  it at runtime ([private-state.md](private-state.md)) — except in FAKit, which iOS
+  builds with the stock skipstone. A bridged `ViewModifier` struct itself must still
+  not be private. For a *generic* `ViewModifier`, skipstone's
   generated bridge calls its `body` without the `content:` label, so type-erase the
   generic parameter instead (see `ScrollToItemModifier`).
-- **State property wrappers are matched by attribute name.** skipstone emits a
-  bridged view's `Java_initState_<name>`/`Java_syncState_<name>` from the literal
-  attribute (`@State`, `@AppStorage`, …). A wrapper of your own gets no entry, so its
-  box is never given a Compose state and the value neither persists nor recomposes —
-  silently. Wrapping `AppStorage`, or `typealias Default = AppStorage`, does not help,
-  and skipstone is a closed binary (the `skip` Homebrew cask), so the list can't be
-  extended. To check whether a property got bridged, grep the generated bridge:
+- **A view's state is bridged only if skipstone sees a known attribute on it.** With
+  the fork, SkipSwiftUI finds a view's state and environment wrappers at runtime by
+  type, walking into custom `DynamicProperty` structs — but skipstone emits the loop
+  that syncs them only for a view carrying at least one literal `@State`,
+  `@AppStorage`, `@Environment`, … attribute. A view whose only state sits in a wrapper
+  of your own gets no loop, so its box is never given a Compose state and the value
+  neither persists nor recomposes — silently. To check whether a view is bridged, grep
+  the generated bridge:
 
 ```
-grep Java_initState_ .build/plugins/outputs/*/FurAffinityUI/destination/skipstone/SkipBridgeGenerated/<View>_Bridge.swift
+grep Swift_dynamicPropertyKinds .build/plugins/outputs/*/FurAffinityUI/destination/skipstone/FurAffinityUI/build/swift/plugins/outputs/*/FurAffinityUI/destination/skipstone/SkipBridgeGenerated/<View>_Bridge.swift
 ```
 
   A custom wrapper can still work if it **owns its own box** instead of relying on

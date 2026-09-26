@@ -31,10 +31,9 @@ enum NotificationOverlayPhase {
 struct NotificationOverlay: View {
     @Binding var itemCount: Int?
     var dismissAfter: TimeInterval = 3.0
-    // Not private: skipstone can't bridge a private @State/@Environment.
     /// Outlives `itemCount` so the text survives the fade-out.
-    @State var lastCount = 0
-    @State var phase = NotificationOverlayPhase.hidden
+    @State private var lastCount = 0
+    @State private var phase = NotificationOverlayPhase.hidden
 
     private static let animationDuration = 0.35
     /// Transparent room around the pill so its shadow stays inside the animated

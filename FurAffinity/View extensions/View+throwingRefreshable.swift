@@ -7,12 +7,12 @@
 
 import SwiftUI
 
-// Not private: skipstone can't bridge a private @State/@Environment.
+// Not private: skipstone can't bridge a private type.
 struct RefreshableWithError: ViewModifier {
     var action: String
     var webBrowserURL: URL?
     var closure: () async throws -> Void
-    @Environment(ErrorStorage.self) var errorStorage
+    @Environment(ErrorStorage.self) private var errorStorage
 
     func body(content: Content) -> some View {
         content

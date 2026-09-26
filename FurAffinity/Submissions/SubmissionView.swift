@@ -9,8 +9,7 @@ import SwiftUI
 import FAKit
 
 struct SubmissionView: View {
-    // Not private: skipstone can't bridge a private @State/@Environment.
-    @Environment(ErrorStorage.self) var errorStorage
+    @Environment(ErrorStorage.self) private var errorStorage
     
     var submission: FASubmission
     var avatarUrl: URL?

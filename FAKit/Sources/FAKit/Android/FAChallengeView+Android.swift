@@ -22,7 +22,8 @@ public struct FAChallengeView: View {
     var onResolved: () -> Void
     var onInteractionRequired: (() -> Void)?
 
-    // Not private: skipstone can't bridge a private @State/@Environment.
+    // Not private: iOS builds FAKit with the stock skipstone, which can't bridge a
+    // private @State/@Environment.
     @State var navigator = WebViewNavigator()
     @State var webState = WebViewState()
 
