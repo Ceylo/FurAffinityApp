@@ -12,6 +12,7 @@ still built by `FurAffinity.xcodeproj` and none of its files move.
 | [docs/shared-sources.md](docs/shared-sources.md) | guarding, and every rule for writing a file both platforms compile |
 | [docs/assets-and-resources.md](docs/assets-and-resources.md) | asset-catalog symlinks, generated launcher/app art |
 | [docs/forks.md](docs/forks.md) | the four forked dependencies and every patch in them |
+| [docs/private-state.md](docs/private-state.md) | private `@State`/`@Environment` on bridged views: the skipstone fork, how it is wired, what it costs |
 | [docs/upstreaming.md](docs/upstreaming.md) | sending a fork patch back to its origin project: gates, evidence, PR shape |
 | [docs/images.md](docs/images.md) | the Android image pipeline, the shared HTTP client, and why HTTP/2 does not ship |
 | [docs/cloudflare-and-login.md](docs/cloudflare-and-login.md) | login, the long-lived hidden WebView, Cloudflare challenges and how one is repaired |
