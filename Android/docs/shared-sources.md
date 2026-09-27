@@ -319,14 +319,13 @@ aarch64-unknown-linux-android28/debug/FurAffinityUI.build/<File>.swift.o \
   not be private. For a *generic* `ViewModifier`, skipstone's
   generated bridge calls its `body` without the `content:` label, so type-erase the
   generic parameter instead (see `ScrollToItemModifier`).
-- **A view's state is bridged only if skipstone sees a known attribute on it.** With
-  the fork, SkipSwiftUI finds a view's state and environment wrappers at runtime by
-  type, walking into custom `DynamicProperty` structs — but skipstone emits the loop
-  that syncs them only for a view carrying at least one literal `@State`,
-  `@AppStorage`, `@Environment`, … attribute. A view whose only state sits in a wrapper
-  of your own gets no loop, so its box is never given a Compose state and the value
-  neither persists nor recomposes — silently. To check whether a view is bridged, grep
-  the generated bridge:
+- **A view's state is bridged only if skipstone sees a known attribute on it.**
+  skipstone syncs the `@State`, `@AppStorage`, `@Environment`, … properties it sees
+  declared on the view — per name, or, for a view with a private one, through the
+  fork's runtime loop, which lists only the view's own fields and does not walk into
+  custom `DynamicProperty` structs. State that sits in a wrapper of your own is never
+  given a Compose state, so the value neither persists nor recomposes — silently. To
+  check whether a view takes the runtime path, grep the generated bridge:
 
 ```
 grep Swift_dynamicPropertyKinds .build/plugins/outputs/*/FurAffinityUI/destination/skipstone/FurAffinityUI/build/swift/plugins/outputs/*/FurAffinityUI/destination/skipstone/SkipBridgeGenerated/<View>_Bridge.swift

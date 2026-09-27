@@ -7,45 +7,85 @@ property through Swift extension methods in `<View>_Bridge.swift` that read `$x`
 private `$x` is invisible from that file.
 
 The Android build now uses a skipstone fork that finds those properties **at runtime**,
-the way SwiftUI does, so their visibility no longer matters.
+the way SwiftUI does, so their visibility no longer matters. It is the pair of upstream
+topic branches (`feature/private-state-bridging` in skip-fuse-ui and skipstone,
+[upstreaming.md](upstreaming.md)) cherry-picked onto our `android` forks.
 
 ## How it works
+
+It is **hybrid, per view**: a view whose state and environment properties are all
+visible to its `_Bridge.swift` keeps stock skipstone's output byte for byte, the per-name
+`Java_initState_<name>` helpers. Only a view with at least one `private`/`fileprivate`
+such property switches its whole `Evaluate` to the dynamic path.
 
 - **skip-fuse-ui** (`Sources/SkipSwiftUI/Properties/`): `State`, `FocusState`,
   `GestureState`, `AppStorage` and `Environment` conform to `BridgedStateProperty` /
   `BridgedAppStorageProperty` / `BridgedEnvironmentProperty`, which expose their sync
   entry points. `DynamicPropertyDiscovery.swift` lists, once per view type, the fields of
-  those types with the runtime's field reflection (`swift_reflectionMirror_recursive*`,
-  the entry points behind the stdlib's `_forEachField`, whose SPI Apple's SDKs strip) and
-  caches their offsets. A custom `DynamicProperty` struct is walked into, as SwiftUI does.
-- **skipstone** (`KotlinBridgeToKotlinVisitor.swift`): a view with any state or
-  environment attribute gets one generic loop in `Evaluate` — kind codes from
-  `Swift_dynamicPropertyKinds`, then per index a `rememberSaveable` inside
-  `key(i)` (state, app storage) or an environment lookup — and seven fixed-name
-  external functions that forward to skip-fuse-ui. The per-name `Java_initState_<name>`
-  helpers, and a generic view's per-name closures, are gone.
+  those types — `_forEachField` on Android, the runtime entry points behind it
+  (`swift_reflectionMirror_recursive*`) in the host bridge build, whose Apple SDK strips
+  the SPI — and caches their offsets. It does **not** walk into custom `DynamicProperty`
+  structs: only the view's own fields count.
+- **skipstone** (`KotlinBridgeToKotlinVisitor.swift`): for a switched view, `Evaluate`
+  gets one generic loop — kind codes from `Swift_dynamicPropertyKinds`, then per index a
+  `rememberSaveable` inside `key(i)` (state, app storage) or an environment lookup —
+  and fixed-name external functions that forward to skip-fuse-ui by index.
+
+In this app that is 32 of FurAffinityUI's `_Bridge.swift` files; `AndroidRootView` and
+FAKit's three bridged views keep the per-name path.
 
 `@ScaledMetric` is not state to skipstone at all — skip-fuse-ui's is a plain stored
-value — so it never needed to be internal.
+value — so it never needed to be internal. `@Default`
+(`Helpers/Android/AndroidDefault.swift`) is a plain wrapper over a cached `AppStorage`,
+not a `DynamicProperty`, so the lack of recursion does not affect it.
 
 Still out of reach: a private **type** (a `private struct` ViewModifier) — the bridge
-names it from another file. And skipstone emits the loop only for a view with at least
-one recognised attribute, so a view whose only state is inside a custom wrapper (e.g.
-`@Default`) is still unbridged.
+names it from another file.
 
 ## How it is wired
 
-`Scripts/Android/skip-forks.sh`, sourced by every script that runs Gradle, sets
-`SKIPLOCAL` (the skipstone checkout skip builds its plugin from) and `FA_SKIP_FORKS`
-(local `skip`, `skip-fuse-ui`, `skip-web`, `Kingfisher` checkouts, which `Package.swift`
-and `FAKit/Package.swift` then use by path). `skip` itself must come by path: SwiftPM
-refuses a version-pinned package that depends on an unversioned one. Unset, as in Xcode,
-everything resolves from GitHub as before — so **iOS builds FAKit with the stock
-skipstone**, and FAKit's state properties stay internal. See [forks.md](forks.md).
+`Scripts/Android/skip-forks.sh`, sourced by every script that runs Gradle or
+`skip android test`, sets `SKIPLOCAL` (the skipstone checkout skip builds its plugin
+from) and `FA_SKIP_FORKS` (local `skip`, `skip-fuse-ui`, `skip-web`, `Kingfisher`
+checkouts, which `Package.swift` and `FAKit/Package.swift` then use by path). Both default
+to `~/Development/SkipForks/wt/upstream-private-state-app/`: skip-fuse-ui and skipstone on
+branch `android-upstream-private-state` (`android` plus the topic commits, cherry-picked
+so upstream `main` stays out), `skip`, `skip-web` and `Kingfisher` detached at the app's
+pins, the latter two with an uncommitted `.package(path: "../skip-fuse-ui")`. `skip`
+itself must come by path: SwiftPM refuses a version-pinned package that depends on an
+unversioned one. Unset, as in Xcode, everything resolves from GitHub as before — so **iOS
+builds FAKit with the stock skipstone**, and FAKit's state properties stay internal. See
+[forks.md](forks.md).
 
-## Why this design (measured 2026-09-26)
+## Measured against `android` (2026-09-27)
 
-Two tracks were built and compared: **A**, the runtime discovery above, and **B**, a
+Profile builds on the emulator, **0** = the `android` branch (GitHub pins, prebuilt
+skipstone 1.9.11), **N** = the same app code plus the private restorations, on the
+topic-branch forks. Order 0a, Na, 0b, Nb, then one more pair 0c, Nc because Na fell
+outside arm 0's range; each arm a 28 s scripted Followed-feed scroll under
+`profile.sh cpu`, then 5 cold `am start -S -W`.
+
+| | 0a | Na | 0b | Nb | 0c | Nc |
+|---|---|---|---|---|---|---|
+| janky frames | 20.0 % | 32.6 % | 10.2 % | 10.3 % | 9.4 % | 13.5 % |
+| p90 / p99 | 48 / 150 ms | 31 / 36 ms | 27 / 36 ms | 24 / 32 ms | 26 / 42 ms | 26 / 34 ms |
+| cold start, median of 5 | 334 ms | 257 ms | 236 ms | 250 ms | 255 ms | 254 ms |
+| dynamic path, inclusive | — | 0.024 % | — | 0.035 % | — | 0.016 % |
+
+Na is the outlier: a WebView was drawing throughout (`Chrome_InProcGp` 13.2 % of
+samples, against ≤ 1 % in the 0 arms and Nb), which accounts for its doubled frame count
+and deadline misses without slow UI-thread frames; the web layer is FAKit's, on the
+per-name path and byte-identical in both arms. The other two N arms sit inside arm 0's
+spread on every row. No `_forEachField` samples in any arm: discovery runs once per view
+type, before the scroll.
+
+Generated code: FurAffinityUI's `_Bridge.swift` 312 → 273 KB (−12.5 %), its Kotlin
+191 → 207 KB (+8.2 %); FAKit's unchanged. Profile APK +180 KB (+0.16 %).
+
+## Why runtime discovery (measured 2026-09-26, on the prototype)
+
+Two tracks were built and compared: **A**, runtime discovery for *every* view (the
+prototype: no per-name path, walking into custom `DynamicProperty` structs), and **B**, a
 `Mirror(reflecting:).descendant("_x")` lookup for private properties only, internal ones
 keeping `$x`.
 
