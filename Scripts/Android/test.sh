@@ -56,6 +56,8 @@ if [[ -z "$FA_EMULATOR_LOCK_HELD" ]]; then
         "${BASH_SOURCE[0]}" --log-dir "$LOG_DIR"
 fi
 
+source "$(dirname "${BASH_SOURCE[0]}")/skip-forks.sh"
+
 # Runs `skip android test` for suite $1 in $2, logging to $LOG_DIR/$1.log, and
 # checks the Swift Testing summary reports at least $3 cases, all passed.
 run() {
