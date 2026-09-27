@@ -50,7 +50,7 @@ struct PreviewableRemoteView<Data: Sendable & Equatable, ContentsView: View, Pre
         _ updateHandler: any UpdateHandler<Data>
     ) -> ContentsView
     
-    enum DataState: Equatable {
+    private enum DataState: Equatable {
         case notLoadingYet
         case loading
         case loaded(Data)

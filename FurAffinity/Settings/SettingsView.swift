@@ -12,15 +12,15 @@ import Defaults
 
 struct SettingsView: View {
     @Environment(Model.self) private var model
-    @State var dumpingLogs = false
+    @State private var dumpingLogs = false
 
     @Default(.animateAvatars) private var animateAvatars: Bool
     @Default(.addMessageToSharedItems) private var addMessageToSharedItems: Bool
     @Default(.crashReportingEnabled) private var crashReportingEnabled: Bool
 
-    @State var cachedFileSize = "unknown"
+    @State private var cachedFileSize = "unknown"
 
-    @State var cleaningCache = false
+    @State private var cleaningCache = false
 
     var body: some View {
         NavigationStack {

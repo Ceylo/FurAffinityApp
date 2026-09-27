@@ -31,7 +31,7 @@ struct SubmissionsFeedView: View {
     /// Skip, which has no scroll view to ask. See `trackFirstItemTop`.
     @State private var firstItemIsAtTop = true
     #if !FA_SKIP_MODULE
-    @Weak var scrollView: UIScrollView?
+    @Weak private var scrollView: UIScrollView?
     #endif
     
     var noPreview: some View {

@@ -23,11 +23,11 @@ struct SubmissionView: View {
     struct ReplySession {
         let parentCid: Int?
     }
-    @State var replySession: CommentReplySession?
-    @State var fullResolutionMediaFileUrl: URL?
-    @State var documentFileUrl: URL?
-    @State var noteReplySession: NoteReplySession?
-    @State var audioController: AudioPlaybackController?
+    @State private var replySession: CommentReplySession?
+    @State private var fullResolutionMediaFileUrl: URL?
+    @State private var documentFileUrl: URL?
+    @State private var noteReplySession: NoteReplySession?
+    @State private var audioController: AudioPlaybackController?
 
     /// True for content kinds saved as a document (to Files) rather than an
     /// image (to Photos): text and audio.

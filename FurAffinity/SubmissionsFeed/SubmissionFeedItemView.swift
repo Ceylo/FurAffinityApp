@@ -18,7 +18,7 @@ protocol SubmissionHeaderView: View {
 struct SubmissionFeedItemView<HeaderView: SubmissionHeaderView>: View {
     var submission: FASubmissionPreview
     
-    @State var errorMessage: String?
+    @State private var errorMessage: String?
     
     var previewImage: some View {
         GeometryReader { geometry in
