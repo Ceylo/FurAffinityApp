@@ -21,6 +21,7 @@ is never described as submitted.
 | `Ceylo/Kingfisher` | the Android port, only if onevcat wants one | skipstone plugin, the unconditional `SkipFuseUI` edge, the `Documentation.docc` deletion, the dynamic-library manifest |
 | `Ceylo/Defaults` | `Defaults.defaultSuite`, pitched on its own merits | dropping `DefaultsMacros` + swift-syntax, the `#if !os(Android)` guards |
 | `Ceylo/skip-web` | nothing | `64de0f8` — dependency locations only; required today, retires when the two above land |
+| `skipstone` | the hybrid generator patch (see [skipstone](#skipstone) below) | nothing — no GitHub fork exists yet, and none of the plugin-build/`SKIPLOCAL` machinery is a patch to send |
 
 Per patch. "Paired" means the change touches API surface and so needs a matching
 `skip-fuse-ui` PR *and* a Showcase playground (see [Skip](#skip-ui--skip-fuse-ui) below).
@@ -54,6 +55,8 @@ Per patch. "Paired" means the change touches API surface and so needs a matching
 | `4c1ad29` drop macros + guards | — | — | fork-only, permanently |
 | `e67bf25` + `4f7ad45` Android `@Default` | — | — | nothing to send: the second commit moved it out of the fork again, so the pair is a no-op against upstream |
 | `cfa7d82`, `64de0f8` fork re-points | — | — | fork-only, and load-bearing: they are what gives skip-ui one location across the graph. They retire with the patches above |
+| private-state runtime (`BridgedDynamicProperty` + `DynamicPropertyDiscovery`) | skip-fuse-ui | yes | reflection-based sync entry points, gated `#if SKIP_BRIDGE` (`_forEachField` on Android, the existing `@_silgen_name` shim in the host bridge build), so generated bridge code can reach a `private`/`fileprivate` state or environment property it cannot name. Prepared on a topic branch, not yet a fork commit — see [skipstone](#skipstone) |
+| private-state hybrid generation (`KotlinBridgeToKotlinVisitor.swift`) | skipstone | yes (skip-fuse-ui above) | per-view: unaffected views keep today's per-name output byte-for-byte; a view with a `private`/`fileprivate` state or environment property switches its whole `Evaluate` to the dynamic loop instead of erroring (`kotlinBridgeStatePrivate` goes away). Prepared on a topic branch, not yet a fork commit — see [skipstone](#skipstone) |
 
 ## Before any PR
 
@@ -281,6 +284,73 @@ Re-check these before sending anything from the text stack; all four were open a
 | skip-ui [#453](https://github.com/skiptools/skip-ui/pull/453) + skip-fuse-ui [#118](https://github.com/skiptools/skip-fuse-ui/pull/118) | `cad81a8` / `967a19a` — an independent `Text + Text` run model, changes-requested already satisfied |
 | skip-ui [#434](https://github.com/skiptools/skip-ui/pull/434) | `1d56dc9` / `f0e4d6c` — real `AttributedString` rendering (draft, depends on skip-foundation #122) |
 | skip-ui [#436](https://github.com/skiptools/skip-ui/pull/436) | `bf0c6ad` — rewrites `Text` link handling onto `LinkInteractionListener`, which our HTML path also relies on |
+
+## skipstone
+
+Unlike the four repos above, there is no `Ceylo/skipstone` GitHub fork yet — the local
+build works straight from a source checkout (`SKIPLOCAL`, see
+[private-state.md](private-state.md#how-it-is-wired)). Creating the fork is part of
+opening its first PR, and waits for the same go-ahead as the push itself.
+
+### Gates
+
+- Its `README.md` § Contributing: "ensure that all the test cases pass (either via Xcode
+  or with `swift test` from the Terminal)". No PR template, so use the five-section body
+  above.
+- **The CLA is the same `skiptools/clabot-config`** as skip-ui/skip-fuse-ui — `Ceylo` is
+  already listed (see [skip-ui + skip-fuse-ui § Gates](#gates)), so nothing further to
+  sign.
+- CI (`.github/workflows/ci.yml`): `swift build`, then `swift test --parallel` — the
+  `BridgeToKotlinTests` suite runs here, host-side, with no emulator. Then it builds the
+  plugin itself (`scripts/build_macos_plugin.sh` / `build_linux_plugin.sh`) and, on that
+  built plugin, `skip init --no-build --transpiled-model --module-tests` (Lite) and
+  `skip init --no-build --native-model --bridged --module-tests` (Fuse) each get a
+  Robolectric `swift test` and a real-emulator `ANDROID_SERIAL=… swift test` — so a
+  generator change is exercised transpiled *and* bridged, host *and* device, before
+  anything reaches skip-fuse-ui's own suite.
+
+### Precedents
+
+- [#270](https://github.com/skiptools/skipstone/pull/270) "generic view modifiers",
+  by an outside contributor (not marcprux/skiptools), +142/−4, patches this same visitor
+  file. Opened 2026-08-28; marcprux replied the same day ("This could be a very useful
+  feature!") with a CI nit (test expectation whitespace); merged 2026-09-10 — 13 days,
+  one round of back-and-forth.
+- [#269](https://github.com/skiptools/skipstone/pull/269), the same feature's first
+  attempt, was closed and reopened as #270 the same day (2026-08-28) — resubmitting
+  promptly after a false start cost nothing.
+- [#124](https://github.com/skiptools/skipstone/pull/124) is the PR that introduced
+  `kotlinBridgeStatePrivate` — the error this patch removes. Opened and merged the same
+  day (2025-04-14), zero comments: uncontroversial, and nobody it seems considered the
+  runtime-discovery alternative at the time.
+
+### Local build
+
+`SKIPLOCAL` (a skipstone checkout by path) needs `skip` itself by path too — SwiftPM
+refuses a version-pinned package depending on an unversioned one — which is what
+`SKIP_DEPENDENCY_ROOT` gives the `~/Development/SkipUpstream/` harness (see
+[Producing the evidence](#producing-the-evidence)): every `skip*` dependency, including
+`skip` itself, resolves under that one directory instead of by URL/tag.
+
+### Test idiom
+
+`Tests/SkipSyntaxTests/BridgeToKotlinTests.swift` calls one shared helper,
+`check(swiftBridge:kotlin:swiftBridgeSupport:…)` (declared in
+`XCTestCaseAdditions.swift`): it transpiles the given Swift, and compares the generated
+Kotlin bridge against the expectation. Fill a new test's expectation by dumping the
+transpiler's actual output once (a temporary print/dump in the test run, never
+committed) and reading it by hand before pasting it in — the point is to *notice* what
+changed, not to make the test pass by construction.
+
+### Pairing and red CI
+
+Decision: **skip-fuse-ui PR first, skipstone PR second**, each linking the other. This
+is the opposite direction from the skip-ui/skip-fuse-ui pairing note above (there,
+skip-fuse-ui goes red because it builds against skip-ui's last *release tag*): here,
+skip-fuse-ui's own new Robolectric test exercises the dynamic-property path only once
+skipstone actually generates the loop for it, so **the skip-fuse-ui PR's CI is red until
+the skipstone PR ships** — said plainly in its body, per the same "expect red CI"
+precedent, so it isn't read as a failure.
 
 ## Kingfisher
 
