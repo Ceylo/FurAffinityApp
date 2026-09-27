@@ -457,7 +457,7 @@ State is one of draft / opened / merged / rejected; fetch the PR for anything mo
 | skipapp-showcase [#122](https://github.com/skiptools/skipapp-showcase/pull/122) | playground for skip-ui #524 | opened |
 | skip-ui [#525](https://github.com/skiptools/skip-ui/pull/525) | `5eee865` + `80c72b4`, remapped | opened; upstream `main` merged in `ede18d9`, CI green |
 | skipapp-showcase [#123](https://github.com/skiptools/skipapp-showcase/pull/123) | playground rows for skip-ui #525 | opened |
-| skip-fuse-ui [#151](https://github.com/skiptools/skip-fuse-ui/pull/151) | `3046b58`–`16ece23`, private-state runtime; merges first, green on the released skipstone because `16ece23` comments out the fixture and test that need #282. Follow-up once a skipstone release carries #282: revert `16ece23` | draft |
+| skip-fuse-ui [#151](https://github.com/skiptools/skip-fuse-ui/pull/151) | `3046b58`–`16ece23`, private-state runtime; merges first, green on the released skipstone because `16ece23` comments out the fixture and test that need #282. Follow-up once a skipstone release carries #282: branch `feature/private-state-bridging-tests` on the fork (`b547411`, reverts `16ece23`; worktree `SkipForks/wt/upstream-private-state-tests`), [diff](https://github.com/Ceylo/skip-fuse-ui/compare/feature/private-state-bridging...feature/private-state-bridging-tests) linked from both bodies, PR not opened | draft |
 | skipstone [#282](https://github.com/skiptools/skipstone/pull/282) | `0d20f4c5`–`ac96da85`, private-state hybrid generation; needs skip-fuse-ui #151 | draft |
 
 ## Defaults
