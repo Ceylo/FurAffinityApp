@@ -8,7 +8,7 @@ rules in [Rules for shared sources](shared-sources.md#rules-for-shared-sources) 
 |---|---|
 | the Liquid Glass button branch | `#if FA_SKIP_MODULE` takes the pre-iOS-26 capsules instead. `#available(iOS 26, *)` is vacuously true off-Apple, and `GlassButtonStyle` is unavailable / `.glassProminent` absent. The capsule pair lives in `legacyButtons` so the `#if` holds balanced braces |
 | `ErrorDisplay`, `NotificationCoordinator` | `#if !FA_SKIP_MODULE`; errors reach the user through `AndroidRootView`'s banner, and nothing delivers notifications here |
-| the six `@State`/`@Environment` wrappers | internal, not private |
+| `HomeViewButtonContents` | internal, not private: skipstone can't bridge a private type |
 | `UIApplication.shared.applicationState` | dropped from a log line that already carries `scenePhase` |
 
 `FAKit/Sources/FAKit/Android/FALoginView+Android.swift` is the Android substitute for

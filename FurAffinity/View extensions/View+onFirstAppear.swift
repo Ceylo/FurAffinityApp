@@ -12,8 +12,7 @@ import SwiftUI
 struct OnFirstAppearModifier: ViewModifier {
 
     private let onFirstAppearAction: () -> ()
-    // Not private: skipstone can't bridge a private @State.
-    @State var hasAppeared = false
+    @State private var hasAppeared = false
     
     public init(_ onFirstAppearAction: @escaping () -> ()) {
         self.onFirstAppearAction = onFirstAppearAction
