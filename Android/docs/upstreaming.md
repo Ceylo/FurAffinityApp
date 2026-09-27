@@ -230,6 +230,8 @@ One section: they are always paired.
   reserved, which holds only while none of its code is submitted. Write Showcase playgrounds and
   patches from scratch rather than lifting app code (e.g. `FAKit/RichText/`), and check the
   topic branch's diff for anything derived from it before pushing.
+  The rule is about code only: naming or linking the app in PR text, e.g. as a real-app
+  test, is fine when it helps a reviewer (Ceylo, 2026-09-28).
 - skip-ui's `.github/pull_request_template.md` is required: CLA signed, `swift test` run, and
   "does this need a paired skip-fuse-ui PR" answered. It also asks whether **AI was used**,
   how, and how the change was verified by hand — Ceylo's to answer.
