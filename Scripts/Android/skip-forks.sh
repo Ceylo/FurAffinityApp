@@ -5,8 +5,8 @@
 # own manifest then builds its plugin from in place of the prebuilt binary.
 # Override either per worktree.
 
-export FA_SKIP_FORKS="${FA_SKIP_FORKS:-$HOME/Development/SkipForks/wt/private-state}"
-export SKIPLOCAL="${SKIPLOCAL:-$HOME/Development/SkipForks/wt/private-state-runtime/skipstone}"
+export FA_SKIP_FORKS="${FA_SKIP_FORKS:-$HOME/Development/SkipForks/wt/upstream-private-state-app}"
+export SKIPLOCAL="${SKIPLOCAL:-$HOME/Development/SkipForks/wt/upstream-private-state-app/skipstone}"
 
 for dir in "$FA_SKIP_FORKS"/{skip,skip-fuse-ui,skip-web,Kingfisher} "$SKIPLOCAL"; do
     [[ -f "$dir/Package.swift" ]] || { echo "error: no package at $dir" >&2; exit 1; }
