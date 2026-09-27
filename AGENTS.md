@@ -20,7 +20,9 @@ is unaffected. Ported so far: the login screen (shared
 `SubmissionsFeedView` container, badge and refresh choreography included), the
 submission detail screen (shared `SubmissionMainImage`, a zoomable viewer presented from
 a `fadingSheet` and dismissed by pulling it down, favorite, Save/Share, rich-text
-description with in-app links, read-only comments, metadata) and the Settings tab (shared
+description with in-app links, comments with posting and deep-link scroll, "Send a
+Note", story submissions with a txt/md reader, music submissions without in-app playback,
+metadata) and the Settings tab (shared
 `SettingsView` / `NotificationSettingsView`, image-cache control, log sharing, logout).
 FA's rich text is rendered by Compose's own HTML parser: `FAKit/Sources/FAKit/RichText/`
 normalises the markup into the subset `AnnotatedString.fromHtml` understands (and cuts it
@@ -51,7 +53,7 @@ which is why `FALoggingTests` is declared in `FAKit/Package.swift` — same doc,
 `Ceylo/<repo>` `android` branches — `Defaults`, `skip-ui`/`skip-fuse-ui`
 (the latter two for `listRowInsets`, `Text(html:)`, `Text(AttributedString)` /
 `Text(_:inlineViews:)`, `Text + Text` and `FlowRow`, all unavailable or absent
-upstream), `skip-web` (dependency identity only: SwiftPM allows one location per
+upstream; skip-fuse-ui alone also for `#Preview`), `skip-web` (dependency identity only: SwiftPM allows one location per
 package identity, so every chain must name `Ceylo/skip-ui` — see
 `Android/docs/forks.md` § One location per identity) and `Kingfisher`, which now
 builds for Android: its decoding is substituted onto SkipSwiftUI's `UIImage`
@@ -72,7 +74,8 @@ Crashes and ANRs report to **Sentry** on both platforms, one project split by
 sentry-cocoa on iOS and sentry-android (tombstones on Android 12+, the NDK signal
 handler below) behind `FACrashReportingBridge`. Three distribution channels each
 need a DSN and their symbols on the server: the DSN comes from the distribution
-stash for both local channels and from a CI secret for the IPA workflow, while
+stash for both local channels and from a CI secret for the release workflow, which
+builds the IPA and the APK from a tag, while
 dSYMs go up from an archive-only `Upload dSYMs` aggregate target (`ACTION=install`)
 and the `.so` files and R8 mapping from the Sentry Gradle plugin. Our packages
 build release with `-disable-cmo`, because Swift's
@@ -84,6 +87,9 @@ keeps the script sandbox. Consent is a Settings toggle, on by
 default; the application log is never sent. `Scripts/check-crash-reporting.sh
 ios|android` crashes the app on purpose and asserts the resulting Sentry event has
 the right `File.swift:line`. See `Android/docs/crash-reporting.md`.
+Amplitude runs on both too, with one configuration: AmplitudeSwift on iOS, the
+Kotlin SDK behind `FAAnalyticsBridge` on Android, and neither with the placeholder
+key. See `Android/docs/analytics.md`.
 
 ## Architecture
 
@@ -174,6 +180,18 @@ Destination-by-id also retires the `OS=26.5` pinning trap: a bare
 `name=iPhone 17` resolves to `OS:latest`, the locally-installed iOS 27.0 beta
 runtime, which has only an "iPhone 17 **Pro**" and so matches nothing.
 
+On Android, with the emulator running (`Scripts/Android/start-emulator.sh`):
+
+```
+Scripts/Android/test.sh
+```
+
+It runs FAKit's package and the root package's `FurAffinityUITests` — the
+`FurAffinityTests` files that build for Android, picking their `@testable import` on
+`FA_SKIP_MODULE` — and fails below a case-count floor. CI's `Build Android App` job runs
+the same script. Which files stay iOS-only, and why: `Android/docs/build-and-run.md`
+§ Test.
+
 ## Dependencies
 
 App: AmplitudeSwift, Defaults, Kingfisher, SwiftUI-Introspect, Version, swift-algorithms. (Wrapping layouts use the in-house `Helper Views/iOS/FlowLayout.swift` — WrappingHStack was dropped.)
@@ -214,14 +232,12 @@ FAKit: FALogging (the sibling package, which also vends `OSCompat`), SwiftSoup, 
   `Scripts/Android/with-emulator-lock.sh`. Release is untouched on both platforms.
   The cost of all this: each worktree's app has its **own container**, so a separate
   FA login, cookie jar and (on Android) Cloudflare clearance.
-  DerivedData keeps one directory per worktree path *ever* used, so it grows with
-  worktrees that no longer exist. To list the orphans (then delete what it prints):
-  ```
-  for d in ~/Library/Developer/Xcode/DerivedData/*/; do
-    p=$(plutil -extract WorkspacePath raw -o - "$d/info.plist" 2>/dev/null)
-    [ -n "$p" ] && [ ! -e "$p" ] && echo "$d"
-  done
-  ```
+  Removing a worktree leaves behind what is keyed by its path or name elsewhere:
+  its emulator app, simulator, DerivedData dirs (the Skip project's have no
+  `info.plist`, only a path hash) and XcodeBuildMCP workspace.
+  `Scripts/cleanup-worktree.sh <name>` removes a merged worktree with all of them
+  and its branch; `--orphans` sweeps what worktrees removed without it left, and
+  reports what it kept, why, and each branch's storage.
 - **A bridged view's `@State`/`@Environment` may be `private` in the app, not in FAKit.**
   The Android build uses a skipstone fork (`SKIPLOCAL`, set by
   `Scripts/Android/skip-forks.sh`) that finds state properties at runtime; iOS still

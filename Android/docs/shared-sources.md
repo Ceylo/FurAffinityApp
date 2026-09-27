@@ -164,8 +164,9 @@ pull against each other:
   `FALogging` product, and the scheme keeps `container:FAKit`.
 
 Check the count, not just the exit status: a dropped testable does not fail the build.
-The suite is **346** cases — 78 FurAffinityTests, 213 FAKitTests, 40 FAPagesTests,
-15 FALoggingTests.
+The suite is **353** cases — 86 FurAffinityTests, 212 FAKitTests, 40 FAPagesTests,
+15 FALoggingTests. On Android, `Scripts/Android/test.sh` checks its own floors,
+one per package (Swift Testing counts a parameterized test once).
 
 ## Rules for shared sources
 
@@ -183,9 +184,15 @@ compiles it: once for Android (`os(Android)` true) and once for the module's Dar
 bridge (`os(Android)` **false**, UIKit importable). Both compiles see only this module —
 never the iOS app target — so:
 
-- Guard anything that exists only in the Xcode target (SwiftUI `#Preview`s and their
-  demo data) with `#if !FA_SKIP_MODULE`. That flag is defined by `Package.swift` for
-  both Skip compiles; `os(Android)` cannot express it.
+- Guard anything that exists only in the Xcode target with `#if !FA_SKIP_MODULE`. That
+  flag is defined by `Package.swift` for both Skip compiles; `os(Android)` cannot
+  express it.
+- Leave `#Preview`s unguarded. On Android `#Preview` and `@Previewable` come from the
+  skip-fuse-ui fork's `SwiftUI` shim and expand to nothing, but the preview body is
+  still type-checked — so a preview that goes stale fails the Android build too. A
+  preview that calls API SkipSwiftUI marks unavailable needs that API patched in the
+  fork, or a substitute. A preview-only helper such as `withAsync` is
+  `// SKIP @nobridge`: nothing on Android renders it.
 - Guard Darwin-only frameworks and APIs (Kingfisher, Liquid Glass, `UIKit` types) with
   `#if !os(Android)` / `#if canImport(…)`; those are genuinely per-platform. Reach for
   it last, though — `Model.swift` was fenced twice and now carries no conditional at

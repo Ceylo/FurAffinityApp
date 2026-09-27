@@ -63,6 +63,8 @@ import SwiftUI
         installDefaultsSuite()
         // As early as it can be: it reads a Defaults key, so not before the suite.
         CrashReporting.start(appID: AndroidAppInfo.packageName)
+        // Where FurAffinityApp.init() starts it on iOS: after crash reporting.
+        startAnalytics()
         // Matches FurAffinityApp.init() on iOS. A no-op on a fresh Android install
         // (see Defaults.startingSchemaVersion), but it stamps the schema version so a
         // later migration knows where to resume.
@@ -73,6 +75,13 @@ import SwiftUI
     /// Scripts/check-crash-reporting.sh.
     /* SKIP @bridge */public func runCrashTest(_ name: String, _ runID: String) {
         CrashTest.run(name, runID: runID)
+    }
+
+    /// From `MainActivity`'s `faOpenURL` extra on a non-release build.
+    /* SKIP @bridge */public func openDebugURL(_ url: String) {
+        Task { @MainActor in
+            PendingDebugDeepLink.shared.url = URL(string: url)
+        }
     }
 
     /// Lets the script's opt-out control flip the setting without the UI.
