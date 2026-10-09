@@ -44,6 +44,8 @@ done
 
 SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Library/Android/sdk}}"
 ADB="$SDK/platform-tools/adb"
+# shellcheck source=Scripts/Android/adb-state.sh
+source "$(dirname "${BASH_SOURCE[0]}")/adb-state.sh"
 [[ -x "$ADB" ]] || die "$ADB is missing — run \`skip android sdk install\`"
 export ANDROID_HOME="$SDK"
 
@@ -57,7 +59,7 @@ fi
 
 # --- require a booted device ------------------------------------------------
 
-[[ "$("$ADB" get-state 2>/dev/null | tr -d '\r')" == device ]] \
+[[ "$(adb_state)" == device ]] \
     || die "no device — run Scripts/Android/start-emulator.sh (or set ANDROID_SERIAL)"
 
 [[ "$("$ADB" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" == 1 ]] \
@@ -245,6 +247,29 @@ INIT_COMMANDS=""
 if [[ -n "$SWIFT_SDK_PATH" && -n "$SWIFT_MODULE_PATH" ]]; then
     INIT_COMMANDS="                \"settings set target.sdk-path $SWIFT_SDK_PATH\",
                 \"settings append target.swift-module-search-paths $SWIFT_MODULE_PATH\",
+"
+fi
+# The Swift side builds in a slot (Android/build-slots), so DWARF names the slot's
+# copy of each source. Map it back to the worktree, except the slot's own .build
+# (dependency checkouts, generated bridges): LLDB takes the first matching prefix.
+# The slot is the one the debug library names: .build/.fa-slot is rewritten by any
+# Gradle configuration since, a failed build or an IDE sync included.
+LIB=""
+for lib in "$ROOT"/.build/Android/app/intermediates/merged_native_libs/debug/*/out/lib/"$ABI"/libFurAffinityUI.so; do
+    if [[ -f "$lib" ]]; then LIB="$lib"; break; fi
+done
+if [[ -n "$LIB" ]]; then
+    SLOT="$(LC_ALL=C grep -aoE '/[^[:cntrl:]]*/android-slot-[0-9]+/' "$LIB" \
+        | sed -E 's@(/android-slot-[0-9]+)/.*@\1@' | sort | uniq -c | sort -rn | head -1 \
+        | sed -E 's/^ *[0-9]+ //' || true)"
+else
+    SLOT="$(cat "$ROOT/.build/.fa-slot" 2>/dev/null || true)"
+fi
+if [[ -n "$SLOT" ]]; then
+    INIT_COMMANDS="$INIT_COMMANDS                \"settings set target.source-map $SLOT/.build $SLOT/.build $SLOT $ROOT\",
+"
+else
+    INIT_COMMANDS="$INIT_COMMANDS                \"settings clear target.source-map\",
 "
 fi
 # LLDB's Foundation formatters miss swift-foundation's pure-Swift URL. This

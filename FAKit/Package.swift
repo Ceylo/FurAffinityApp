@@ -19,12 +19,11 @@ let package = Package(
     name: "FAKit",
     platforms: [.iOS(.v18), .macOS(.v14)],
     products: [
+        // One product for both targets, so FAPages, SwiftSoup and OrderedCollections get
+        // one image — see Android/docs/shared-sources.md § One module, one image.
         .library(
             name: "FAKit",
-            targets: ["FAKit"]),
-        .library(
-            name: "FAPages",
-            targets: ["FAPages"]),
+            targets: ["FAKit", "FAPages"]),
     ],
     dependencies: [
         .package(url: "https://github.com/scinfu/SwiftSoup.git", from: "2.7.5"),
@@ -41,7 +40,7 @@ let package = Package(
         // skip-web is forked for its dependency locations alone. One location per
         // package identity: the forks name Ceylo/skip-ui between them, so this
         // manifest must not re-declare it.
-        localForks.map { .package(path: "\($0)/skip") } ?? .package(url: "https://github.com/skiptools/skip.git", exact: "1.9.11"),
+        localForks.map { .package(path: "\($0)/skip") } ?? .package(url: "https://github.com/skiptools/skip.git", exact: "1.9.12"),
         fork("skip-fuse-ui"),
         fork("skip-web"),
     ],
@@ -52,7 +51,6 @@ let package = Package(
                 "SwiftSoup",
                 .product(name: "FALogging", package: "FALogging"),
                 .product(name: "OrderedCollections", package: "swift-collections"),
-                .product(name: "OSCompat", package: "FALogging", condition: .when(platforms: [.android])),
             ]
         ),
         // FALogging's tests live here, not in its own package: the Xcode project
@@ -82,7 +80,6 @@ let package = Package(
                 // DOCX reader — both out of scope on Android.
                 .product(name: "Cache", package: "Cache", condition: .when(platforms: [.iOS, .macOS])),
                 .product(name: "ZIPFoundation", package: "ZIPFoundation", condition: .when(platforms: [.iOS, .macOS])),
-                .product(name: "OSCompat", package: "FALogging", condition: .when(platforms: [.android])),
                 // Unconditional on purpose: SKIP_BRIDGE is unset in the pass that runs
                 // plugins, so gating either edge makes skipstone emit a stub
                 // build.gradle.kts and Gradle dies on "Unresolved reference 'android'".

@@ -17,7 +17,10 @@ convention below. The Skip target's `path:` is `FurAffinity`, so skipstone walks
 tree and every source it must not build carries `#if !FA_SKIP_MODULE`. The iOS Xcode target
 is unaffected. Ported so far: the login screen (shared
 `HomeView` + autologin, over an Android `FALoginView`), the Followed feed (on the shared
-`SubmissionsFeedView` container, badge and refresh choreography included), the
+`SubmissionsFeedView` container, badge and refresh choreography included, inside the
+shared `SubmissionsTabView` with its glass drawn as the M3 floating surface, tab re-tap
+to pop and scroll to top, an Android-only scroll-to-top arrow revealed by scrolling up
+(`ScrollToTopReveal`), and an Android-only Undo snackbar for swipe-delete), the
 submission detail screen (shared `SubmissionMainImage`, a zoomable viewer presented from
 a `fadingSheet` and dismissed by pulling it down, favorite, Save/Share, rich-text
 description with in-app links, comments with posting and deep-link scroll, "Send a
@@ -35,8 +38,8 @@ bridges that layer needs from the app come back as hooks installed in
 `FurAffinityUIAppDelegate.onInit`. The iOS app pays 37 MB Release instead of 27, and 11
 embedded frameworks instead of 1.
 Logging works on both platforms via `#if canImport(os) import os #else import OSCompat`:
-the sibling `FALogging/` package ships an Android-only `OSCompat` target
-(`FALogging/Sources/OSCompat/`) vending `Logger` (→ logcat) and an ATrace-backed
+the sibling `FALogging/` package ships an `OSCompat` module, empty off Android
+(`FALogging/Sources/OSCompat/`), vending `Logger` (→ logcat) and an ATrace-backed
 `OSSignposter` (→ Perfetto).
 It must **not** be named `os` — a module by that name makes `canImport(os)` true for
 the whole Android build; see `Android/docs/build-and-run.md` § Module-name poisoning,
@@ -135,7 +138,7 @@ Every in-app link routes **in-process** through `NavigationStream` (`Helper View
 
 ## Search / Explore
 
-The first tab is `SubmissionsTabView`, which hosts two modes — **Followed** (`SubmissionsFeedView`, the watched-users feed) and **Explore** (`ExplorationView`, furaffinity.net search). The mode switch and context action float as Liquid-Glass buttons over the list corner instead of a nav bar. `Model.searchSubmissions`/`loadMoreSearchResults` call `FASession.search(FASearchQuery)`; the query is persisted (`Defaults[.lastSearchQuery]`) so filters are remembered. Search inputs (tags via `TagSearchEditor`, author via `UsernameField`, rating/type/etc.) live in the `SearchFiltersView` sheet — `.searchable` can't be used here, see [[project_searchable_sibling_suppression]].
+The first tab is `SubmissionsTabView`, which hosts two modes — **Followed** (`SubmissionsFeedView`, the watched-users feed) and **Explore** (`ExplorationView`, furaffinity.net search). The mode switch and context action float as Liquid-Glass buttons over the list corner instead of a nav bar. Floating controls use `floatingGlass` rather than `glassEffect`: the same glass, plus a light shadow in dark mode on Android. `Model.searchSubmissions`/`loadMoreSearchResults` call `FASession.search(FASearchQuery)`; the query is persisted (`Defaults[.lastSearchQuery]`) so filters are remembered. Search inputs (tags via `TagSearchEditor`, author via `UsernameField`, rating/type/etc.) live in the `SearchFiltersView` sheet — `.searchable` can't be used here, see [[project_searchable_sibling_suppression]].
 
 ## Comment Threads
 
@@ -232,6 +235,19 @@ FAKit: FALogging (the sibling package, which also vends `OSCompat`), SwiftSoup, 
   `Scripts/Android/with-emulator-lock.sh`. Release is untouched on both platforms.
   The cost of all this: each worktree's app has its **own container**, so a separate
   FA login, cookie jar and (on Android) Cloudflare clearance.
+  A new worktree's Android build reuses the others' work: Gradle's build cache holds
+  the Kotlin compiles, and a Gradle build compiles the Swift side in a leased
+  **build slot** (`DerivedData/android-slot-<n>`, a synced source copy shared by all
+  worktrees), ~18 s instead of 2–4 min (`Android/docs/build-and-run.md` § Build
+  cache, § Build slots). Compiler errors therefore point into the slot: edit the
+  worktree's file, never the slot's, which the next sync overwrites. `rm -rf .build`
+  or `Scripts/Android/clean.sh` still gives a clean build. On iOS, Xcode's
+  compilation cache is shared too once the FA Compilation Cache toolchain is
+  selected (`COMPILATION_CACHE.md`).
+  Run `Scripts/install-git-hooks.sh` once per clone: a new worktree's `post-checkout`
+  then seeds its DerivedData/SourcePackages from a sibling's pinned to the same
+  `Package.resolved` (`Scripts/iOS/seed-source-packages.sh`), skipping SwiftPM's
+  package resolution and ~29 checkouts.
   Removing a worktree leaves behind what is keyed by its path or name elsewhere:
   its emulator app, simulator, DerivedData dirs (the Skip project's have no
   `info.plist`, only a path hash) and XcodeBuildMCP workspace.

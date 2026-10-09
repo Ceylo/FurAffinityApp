@@ -30,9 +30,16 @@ struct SubmissionsFeedView: View {
     /// Whether the first row's top edge is still visible. Only tracked and read on
     /// Skip, which has no scroll view to ask. See `trackFirstItemTop`.
     @State private var firstItemIsAtTop = true
+    /// Only fed and read on Skip: iOS keeps its status-bar tap instead of the arrow.
+    /// Unfenced all the same, like `firstItemIsAtTop`, for skipstone to bridge it.
+    @State var scrollToTopReveal = ScrollToTopReveal()
     #if !FA_SKIP_MODULE
     @Weak private var scrollView: UIScrollView?
     #endif
+
+    /// The top slot of the new-submissions badge and the scroll-to-top arrow. 35, not
+    /// 40: the badge carries 5pt of transparent shadow inset.
+    private static let badgeOffset = 35.0
     
     var noPreview: some View {
         ScrollView {
@@ -120,12 +127,24 @@ struct SubmissionsFeedView: View {
     ///
     /// The first row is resolved live rather than captured per row: a refresh moves
     /// rows without rebuilding them, so a captured flag can end up on the wrong one.
+    ///
+    /// A later row near the top also clears the flag. Rows prepended above the
+    /// scroll anchor get composed for one frame, report "at top", then are recycled
+    /// without another report; the anchor settling back at the top is what says so.
     private func trackFirstItemTop(_ preview: FASubmissionPreview, frame: CGRect?) {
         #if FA_SKIP_MODULE
-        guard preview.id == model.submissionPreviews?.first?.id else { return }
-        // A nil frame means the row left the list, which is decidedly not "at top".
-        let isAtTop = (frame?.minY ?? -1) > 0
-        // Only on change: this runs for every scroll frame the first row is visible.
+        let isAtTop: Bool
+        if preview.id == model.submissionPreviews?.first?.id {
+            // A nil frame means the row left the list, which is decidedly not "at top".
+            isAtTop = (frame?.minY ?? -1) > 0
+        } else if let frame, frame.minY < 32 {
+            // Were the first row at top, every later one would sit at least a row
+            // (32 pt, SkipUI's floor) lower.
+            isAtTop = false
+        } else {
+            return
+        }
+        // Only on change: this runs for every scroll frame of every visible row.
         if isAtTop != firstItemIsAtTop {
             firstItemIsAtTop = isAtTop
         }
@@ -137,6 +156,9 @@ struct SubmissionsFeedView: View {
             .onItemFrameChanged(listGeometry: geometry) { frame in
                 followItem(preview, frame: frame, geometry: geometry)
                 trackFirstItemTop(preview, frame: frame)
+                #if FA_SKIP_MODULE
+                scrollToTopReveal.record(id: preview.id, minY: frame.map { Double($0.minY) })
+                #endif
             }
             .overlay {
                 if preview == targetScrollItem {
@@ -153,7 +175,14 @@ struct SubmissionsFeedView: View {
                         itemView(for: preview, geometry: geometry, scrollProxy: scrollProxy)
                     }
                     .onDelete { offsets in
-                        model.deleteSubmissionPreviews(offsets.map { items[$0] })
+                        let previews = offsets.map { items[$0] }
+                        // Android: a full swipe commits at the end of the gesture, so
+                        // Material's Undo snackbar holds the deletion back instead.
+                        #if FA_SKIP_MODULE
+                        model.stageSubmissionPreviewsDeletion(previews)
+                        #else
+                        model.deleteSubmissionPreviews(previews)
+                        #endif
                     }
                     .listRowSeparator(.hidden)
                     .listRowInsets(EdgeInsets(top: 10, leading: 0, bottom: 10, trailing: 0))
@@ -181,6 +210,20 @@ struct SubmissionsFeedView: View {
                 }
                 .prefetchingPreviews(model.submissionPreviews, availableWidth: geometry.faSize.width)
             }
+            #if FA_SKIP_MODULE
+            .overlay(alignment: .top) {
+                // Unmounted over the empty state, where no row would report to hide it.
+                if let first = items.first {
+                    ScrollToTopButton(reveal: scrollToTopReveal, belowBadge: newSubmissionsCount != nil) {
+                        withAnimation {
+                            scrollProxy.scrollTo(first.id, anchor: .top)
+                        }
+                    }
+                    // The badge's slot, which it moves under while the badge shows.
+                    .offset(y: Self.badgeOffset)
+                }
+            }
+            #endif
         }
     }
     
@@ -192,12 +235,34 @@ struct SubmissionsFeedView: View {
         }
         .overlay(alignment: .top) {
             NotificationOverlay(itemCount: $newSubmissionsCount)
-                // 35, not 40: the badge now carries 5pt of transparent shadow inset.
-                .offset(y: 35)
+                .offset(y: Self.badgeOffset)
         }
+        // Only Android stages a deletion (see `onDelete`).
+        #if FA_SKIP_MODULE
+        .overlay(alignment: .bottom) {
+            StagedDeletionUndoSnackbar()
+        }
+        #endif
         .autorefreshingOnForeground {
             autorefreshIfNeeded()
         }
+        // A new first row may never be composed (prepended above a restored anchor),
+        // so it is not at top until it reports otherwise. An empty feed has no row to
+        // report, and is at its top.
+        .onChange(of: model.submissionPreviews?.first?.id) { _, firstID in
+            #if FA_SKIP_MODULE
+            firstItemIsAtTop = firstID == nil
+            #endif
+        }
+        // Rows moved without any scrolling.
+        #if FA_SKIP_MODULE
+        .onChange(of: model.submissionPreviews?.first?.id, initial: true) { _, firstID in
+            scrollToTopReveal.rebase(firstID: firstID)
+        }
+        .onChange(of: model.submissionPreviews?.count) {
+            scrollToTopReveal.rebase(firstID: model.submissionPreviews?.first?.id)
+        }
+        #endif
         // One-shot newer-submissions check after a cold-launch restore, reusing the
         // foreground autorefresh's scroll-preserving choreography. `initial: true`
         // catches the flag whether it's set before or after this view appears.
@@ -328,6 +393,7 @@ extension SubmissionsFeedView {
     ///   from a refresh already in flight, which only starts from the top — so
     ///   this can never yank a scrolled-down user.
     func autorefreshIfNeeded(ignoreScrollPosition: Bool = false) {
+        logger.info("Feed autorefresh: atTop=\(scrollViewIsAtTop), ignoreScrollPosition=\(ignoreScrollPosition)")
         guard ignoreScrollPosition || scrollViewIsAtTop else {
             return
         }
