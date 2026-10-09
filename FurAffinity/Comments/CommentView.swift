@@ -12,7 +12,7 @@ struct CommentView: View {
     var comment: FAComment
     var highlight: Bool
     var thread: CommentThreadInfo = .root
-    @Environment(\.colorScheme) var colorScheme
+    @Environment(\.colorScheme) private var colorScheme
     private let avatarSize = 42.0
     private let contentVerticalPadding = 5.0
     @State private var rowBackgroundAnimated = false

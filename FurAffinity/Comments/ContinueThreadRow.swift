@@ -13,7 +13,7 @@ import SwiftUI
 struct ContinueThreadRow: View {
     var hiddenCount: Int
     var thread: CommentThreadInfo
-    @Environment(\.colorScheme) var colorScheme
+    @Environment(\.colorScheme) private var colorScheme
     private let avatarSize = 42.0
     private let contentVerticalPadding = 5.0
 
