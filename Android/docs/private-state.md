@@ -49,9 +49,10 @@ names it from another file.
 from) and `FA_SKIP_FORKS` (local `skip`, `skip-fuse-ui`, `skip-web`, `Kingfisher`
 checkouts, which `Package.swift` and `FAKit/Package.swift` then use by path). Both default
 to `~/Development/SkipForks/wt/upstream-private-state-app/`: skip-fuse-ui and skipstone on
-branch `android-upstream-private-state` (`android` plus the topic commits, cherry-picked
-so upstream `main` stays out), `skip`, `skip-web` and `Kingfisher` detached at the app's
-pins, the latter two with an uncommitted `.package(path: "../skip-fuse-ui")`. `skip`
+branch `android-upstream-private-state` (the topic commits, cherry-picked so upstream
+`main` stays out, on skip-fuse-ui's `android` and skipstone's release tag; refreshed by
+merging the next `android` or tag — at skip 1.9.12 now), `skip`, `skip-web` and
+`Kingfisher` detached at the app's pins, the latter two with an uncommitted `.package(path: "../skip-fuse-ui")`. `skip`
 itself must come by path: SwiftPM refuses a version-pinned package that depends on an
 unversioned one. Unset, as in Xcode, everything resolves from GitHub as before — so **iOS
 builds FAKit with the stock skipstone**, and FAKit's state properties stay internal. See

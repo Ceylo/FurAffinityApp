@@ -65,8 +65,8 @@ Per patch. "Paired" means the change touches API surface and so needs a matching
 | `4c1ad29` drop macros + guards | — | — | fork-only, permanently |
 | `e67bf25` + `4f7ad45` Android `@Default` | — | — | nothing to send: the second commit moved it out of the fork again, so the pair is a no-op against upstream |
 | `cfa7d82`, `64de0f8` fork re-points | — | — | fork-only, and load-bearing: they are what gives skip-ui one location across the graph. They retire with the patches above |
-| private-state runtime (`BridgedDynamicProperty` + `DynamicPropertyDiscovery`) | skip-fuse-ui | yes | reflection-based sync entry points, gated `#if SKIP_BRIDGE` (`_forEachField` on Android, the existing `@_silgen_name` shim in the host bridge build), so generated bridge code can reach a `private`/`fileprivate` state or environment property it cannot name. **Opened (draft)**: [#151](https://github.com/skiptools/skip-fuse-ui/pull/151), topic branch `feature/private-state-bridging` in `SkipForks/wt/upstream-private-state/skip-fuse-ui` — `3046b58`, `8a3adc4`, `56e4f00` (class views on Android: `_forEachField` needs `.classType`), `3c2f9b9`, `16ece23` (fixture and test commented out until skipstone ships; a follow-up reverts it). See [skipstone](#skipstone) |
-| private-state hybrid generation (`KotlinBridgeToKotlinVisitor.swift`) | skipstone | yes (skip-fuse-ui above) | per-view: unaffected views keep today's per-name output byte-for-byte; a view with a `private`/`fileprivate` state or environment property switches its whole `Evaluate` to the dynamic loop instead of erroring (`kotlinBridgeStatePrivate` goes away). **Opened (draft)**: [#282](https://github.com/skiptools/skipstone/pull/282), topic branch `feature/private-state-bridging` in `SkipForks/wt/upstream-private-state/skipstone` — `0d20f4c5`, `43997768`, `8bb87d93`, `a158e707`, `ac96da85`. See [skipstone](#skipstone) |
+| private-state runtime (`BridgedDynamicProperty` + `DynamicPropertyDiscovery`) | skip-fuse-ui | yes | reflection-based sync entry points, gated `#if SKIP_BRIDGE` (`_forEachField` on Android, the existing `@_silgen_name` shim in the host bridge build), so generated bridge code can reach a `private`/`fileprivate` state or environment property it cannot name. **Opened**: [#151](https://github.com/skiptools/skip-fuse-ui/pull/151), topic branch `feature/private-state-bridging` in `SkipForks/wt/upstream-private-state/skip-fuse-ui` — `3046b58`, `8a3adc4`, `56e4f00` (class views on Android: `_forEachField` needs `.classType`), `3c2f9b9`, `16ece23` (fixture and test commented out until skipstone ships; a follow-up reverts it). See [skipstone](#skipstone) |
+| private-state hybrid generation (`KotlinBridgeToKotlinVisitor.swift`) | skipstone | yes (skip-fuse-ui above) | per-view: unaffected views keep today's per-name output byte-for-byte; a view with a `private`/`fileprivate` state or environment property switches its whole `Evaluate` to the dynamic loop instead of erroring (`kotlinBridgeStatePrivate` goes away). **Opened**: [#282](https://github.com/skiptools/skipstone/pull/282), topic branch `feature/private-state-bridging` in `SkipForks/wt/upstream-private-state/skipstone` — `0d20f4c5`, `43997768`, `8bb87d93`, `a158e707`, `ac96da85`. See [skipstone](#skipstone) |
 
 ## Before any PR
 
@@ -305,7 +305,8 @@ branches only, no `android` branch. The app builds from a local source checkout
 
 The app-side fork branches that carry the private-state topic commits on top of
 `android` — skip-fuse-ui and skipstone `android-upstream-private-state`, cherry-picked
-so upstream `main` stays out — live in `SkipForks/wt/upstream-private-state-app/`,
+so upstream `main` stays out, then kept current by merging `android` (skipstone: the
+release tag) — live in `SkipForks/wt/upstream-private-state-app/`,
 which `Scripts/Android/skip-forks.sh` points at. Once #151 and #282 merge and ship,
 they go away in favour of the next release.
 
@@ -361,13 +362,13 @@ changed, not to make the test pass by construction.
 
 ### Pairing and red CI
 
-Decision: **skip-fuse-ui PR first, skipstone PR second**, each linking the other. This
-is the opposite direction from the skip-ui/skip-fuse-ui pairing note above (there,
-skip-fuse-ui goes red because it builds against skip-ui's last *release tag*): here,
-skip-fuse-ui's own new Robolectric test exercises the dynamic-property path only once
-skipstone actually generates the loop for it, so **the skip-fuse-ui PR's CI is red until
-the skipstone PR ships** — said plainly in its body, per the same "expect red CI"
-precedent, so it isn't read as a failure.
+Three steps, stated in both bodies: **skip-fuse-ui #151, then skipstone #282, then a
+follow-up**. skip-fuse-ui's new Robolectric fixture and test exercise the dynamic-property
+path only once skipstone generates the loop for them, so #151 ships them commented out
+(`16ece23`) and is green on the released skipstone. #282 needs #151's runtime. The
+follow-up (branch `feature/private-state-bridging-tests`, reverting `16ece23`) is opened
+only once a skipstone release carries #282. #282's red macOS emulator jobs are runner
+timeouts, red the same way on skipstone `main`.
 
 ## Kingfisher
 
@@ -467,8 +468,8 @@ State is one of draft / opened / merged / rejected; fetch the PR for anything mo
 | skipapp-showcase [#122](https://github.com/skiptools/skipapp-showcase/pull/122) | playground for skip-ui #524 | opened |
 | skip-ui [#525](https://github.com/skiptools/skip-ui/pull/525) | `5eee865` + `80c72b4`, remapped | merged 2026-10-01 as `d132af0`; taken back in fork merge `c5e8482` |
 | skipapp-showcase [#123](https://github.com/skiptools/skipapp-showcase/pull/123) | playground rows for skip-ui #525 | opened |
-| skip-fuse-ui [#151](https://github.com/skiptools/skip-fuse-ui/pull/151) | `3046b58`–`16ece23`, private-state runtime; merges first, green on the released skipstone because `16ece23` comments out the fixture and test that need #282. Follow-up once a skipstone release carries #282: branch `feature/private-state-bridging-tests` on the fork (`b547411`, reverts `16ece23`; worktree `SkipForks/wt/upstream-private-state-tests`), [diff](https://github.com/Ceylo/skip-fuse-ui/compare/feature/private-state-bridging...feature/private-state-bridging-tests) linked from both bodies, PR not opened | draft |
-| skipstone [#282](https://github.com/skiptools/skipstone/pull/282) | `0d20f4c5`–`ac96da85`, private-state hybrid generation; needs skip-fuse-ui #151 | draft |
+| skip-fuse-ui [#151](https://github.com/skiptools/skip-fuse-ui/pull/151) | `3046b58`–`16ece23`, private-state runtime; merges first, green on the released skipstone because `16ece23` comments out the fixture and test that need #282. Follow-up once a skipstone release carries #282: branch `feature/private-state-bridging-tests` on the fork (`b547411`, reverts `16ece23`; worktree `SkipForks/wt/upstream-private-state-tests`), [diff](https://github.com/Ceylo/skip-fuse-ui/compare/feature/private-state-bridging...feature/private-state-bridging-tests) linked from both bodies, PR not opened | opened, CI green |
+| skipstone [#282](https://github.com/skiptools/skipstone/pull/282) | `0d20f4c5`–`ac96da85`, private-state hybrid generation, upstream `main` merged in; needs skip-fuse-ui #151 | opened |
 | skip-ui [#538](https://github.com/skiptools/skip-ui/pull/538) | `84586ee` | opened |
 | skip-ui [#539](https://github.com/skiptools/skip-ui/pull/539) | `88ac81d` | opened |
 | skip-ui [#540](https://github.com/skiptools/skip-ui/pull/540) | `1335ebf` + `22ff079`, reworked in review | opened |
