@@ -11,9 +11,8 @@ import SwiftUI
 /// The Undo snackbar for the model's staged deletion, and the commits that end it
 /// early. A view of its own, so the feed body depends on neither.
 struct StagedDeletionUndoSnackbar: View {
-    // Not private: skipstone can't bridge a private @State/@Environment.
-    @Environment(Model.self) var model
-    @Environment(\.scenePhase) var scenePhase
+    @Environment(Model.self) private var model
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         let count = model.stagedSubmissionPreviewsDeletion.count

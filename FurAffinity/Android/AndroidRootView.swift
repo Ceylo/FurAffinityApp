@@ -17,12 +17,12 @@ import SwiftUI
 import FAKit
 
 struct AndroidRootView: View {
-    @State var model = Model()
-    @State var navigationStream = NavigationStream()
-    @State var challengeCoordinator = CloudflareChallengeCoordinator.shared
-    @State var path = [FATarget]()
-    @State var selectedTab: Tab = .submissions
-    @State var pendingDebugDeepLink = PendingDebugDeepLink.shared
+    @State private var model = Model()
+    @State private var navigationStream = NavigationStream()
+    @State private var challengeCoordinator = CloudflareChallengeCoordinator.shared
+    @State private var path = [FATarget]()
+    @State private var selectedTab: Tab = .submissions
+    @State private var pendingDebugDeepLink = PendingDebugDeepLink.shared
 
     enum Tab {
         case submissions

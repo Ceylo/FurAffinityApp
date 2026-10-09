@@ -32,7 +32,7 @@ struct SubmissionsFeedView: View {
     @State private var firstItemIsAtTop = true
     /// Only fed and read on Skip: iOS keeps its status-bar tap instead of the arrow.
     /// Unfenced all the same, like `firstItemIsAtTop`, for skipstone to bridge it.
-    @State var scrollToTopReveal = ScrollToTopReveal()
+    @State private var scrollToTopReveal = ScrollToTopReveal()
     #if !FA_SKIP_MODULE
     @Weak private var scrollView: UIScrollView?
     #endif

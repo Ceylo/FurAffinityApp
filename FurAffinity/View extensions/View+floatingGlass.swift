@@ -28,9 +28,9 @@ extension View {
     }
 }
 
-// Not private, nor its @Environment: skipstone can't bridge either.
+// Not private: skipstone can't bridge a private type.
 struct DarkModeGlow: ViewModifier {
-    @Environment(\.colorScheme) var colorScheme
+    @Environment(\.colorScheme) private var colorScheme
 
     func body(content: Content) -> some View {
         // Within the 5 pt the overlays pad for their shadow: Android clips to bounds
