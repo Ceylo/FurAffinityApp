@@ -31,8 +31,8 @@ such property switches its whole `Evaluate` to the dynamic path.
   `rememberSaveable` inside `key(i)` (state, app storage) or an environment lookup —
   and fixed-name external functions that forward to skip-fuse-ui by index.
 
-In this app that is 32 of FurAffinityUI's `_Bridge.swift` files; `AndroidRootView` and
-FAKit's three bridged views keep the per-name path.
+In this app that is all 37 of FurAffinityUI's `_Bridge.swift` files with state; FAKit's
+three bridged views keep the per-name path.
 
 `@ScaledMetric` is not state to skipstone at all — skip-fuse-ui's is a plain stored
 value — so it never needed to be internal. `@Default`
@@ -58,6 +58,14 @@ unversioned one. Unset, as in Xcode, everything resolves from GitHub as before �
 builds FAKit with the stock skipstone**, and FAKit's state properties stay internal. See
 [forks.md](forks.md).
 
+`skip-forks.sh` also sets `FA_ANDROID_SLOTS_DIR` to `DerivedData/android-slots-forks`:
+in the shared [build-slot](build-and-run.md) pool, a stock-skipstone worktree rewrote a
+slot's checkouts and transpiled SkipFoundation between our builds, which then failed to
+compile. `clean.sh --all` and `cleanup-worktree.sh` look in the default pool only. FAKit's
+own `Package.resolved` is git-ignored: after `rm -rf FAKit/.build`, a stale one pins an
+old skip-ui under the refreshed skip-fuse-ui (SkipSwiftUI then fails in `test.sh`), so
+delete it with the `.build`.
+
 ## Measured against `android` (2026-09-27)
 
 Profile builds on the emulator, **0** = the `android` branch (GitHub pins, prebuilt
@@ -82,6 +90,11 @@ type, before the scroll.
 
 Generated code: FurAffinityUI's `_Bridge.swift` 312 → 273 KB (−12.5 %), its Kotlin
 191 → 207 KB (+8.2 %); FAKit's unchanged. Profile APK +180 KB (+0.16 %).
+
+Not covered: what moved to the dynamic path with the `android` merge of 2026-10-09 —
+`AndroidRootView`, `SubmissionsTabView`, `StagedDeletionUndoSnackbar`, `DarkModeGlow`,
+`CommentView`, `ContinueThreadRow`. Each was on the per-name path in these runs or did
+not exist yet.
 
 ## Why runtime discovery (measured 2026-09-26, on the prototype)
 
