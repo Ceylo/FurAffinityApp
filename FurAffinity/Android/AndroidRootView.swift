@@ -24,19 +24,15 @@ struct AndroidRootView: View {
     @State var notesPath = [FATarget]()
     @State var notificationsPath = [FATarget]()
     @State var userpagePath = [FATarget]()
-    @State var selectedTab: Tab = .submissions
+    @State var selectedTab: AppTab = .submissions
     @State var notificationCoordinator = NotificationCoordinator.shared
 
-    enum Tab {
-        case submissions
-        case notes
-        case notifications
-        case userpage
-        case settings
-    }
-
     private func handleTarget(_ target: FATarget) {
-        switch selectedTab {
+        let tab = AppTab.forDeepLink(current: selectedTab)
+        if tab != selectedTab {
+            selectedTab = tab
+        }
+        switch tab {
         case .notifications:
             notificationsPath.append(target)
         case .submissions:
@@ -46,9 +42,7 @@ struct AndroidRootView: View {
         case .userpage:
             userpagePath.append(target)
         case .settings:
-            // As iOS's `LoggedInView.Tab.forDeepLink`.
-            selectedTab = .notifications
-            notificationsPath.append(target)
+            break
         }
     }
 
@@ -127,7 +121,7 @@ struct AndroidRootView: View {
                     .tabItem {
                         tabLabel("Submissions", systemImage: "rectangle.grid.2x2")
                     }
-                    .tag(Tab.submissions)
+                    .tag(AppTab.submissions)
 
                     NavigationStack(path: $notesPath) {
                         RemoteNotesView()
@@ -139,7 +133,7 @@ struct AndroidRootView: View {
                     .tabItem {
                         tabLabel("Notes", systemImage: "message")
                     }
-                    .tag(Tab.notes)
+                    .tag(AppTab.notes)
 
                     NavigationStack(path: $notificationsPath) {
                         RemoteNotificationsView()
@@ -151,7 +145,7 @@ struct AndroidRootView: View {
                     .tabItem {
                         tabLabel("Notifications", systemImage: "bell")
                     }
-                    .tag(Tab.notifications)
+                    .tag(AppTab.notifications)
 
                     NavigationStack(path: $userpagePath) {
                         CurrentUserView()
@@ -162,7 +156,7 @@ struct AndroidRootView: View {
                     .tabItem {
                         tabLabel("Profile", systemImage: "person.crop.circle")
                     }
-                    .tag(Tab.userpage)
+                    .tag(AppTab.userpage)
 
                     // SettingsView brings its own NavigationStack, same as on iOS,
                     // and has no FATarget destinations.
@@ -172,7 +166,7 @@ struct AndroidRootView: View {
                         .tabItem {
                             tabLabel("Settings", systemImage: "slider.horizontal.3")
                         }
-                        .tag(Tab.settings)
+                        .tag(AppTab.settings)
                 }
                 // As on LoggedInView: asks for the permission, advances the watermarks,
                 // and schedules the background refresh.
