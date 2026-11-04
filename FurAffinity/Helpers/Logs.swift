@@ -40,10 +40,9 @@ enum LogExportRange {
 enum DefaultsChangeLog {
     /// Current values of every tracked Defaults key, keyed by name.
     static func snapshot() -> [String: Any] {
-        let userDefaults = UserDefaults.standard
         var snapshot = [String: Any]()
         for key in Defaults.Keys.all {
-            if let value = userDefaults.object(forKey: key.name) {
+            if let value = key.suite.object(forKey: key.name) {
                 snapshot[key.name] = value
             }
         }

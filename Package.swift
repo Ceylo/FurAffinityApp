@@ -90,8 +90,6 @@ let package = Package(
             path: "FurAffinityTests",
             exclude: [
                 "AnimatedImageDecodeTests.swift",
-                "MockFASession.swift",
-                "ModelTests.swift",
             ],
             swiftSettings: [.define("FA_SKIP_MODULE")]
         ),
