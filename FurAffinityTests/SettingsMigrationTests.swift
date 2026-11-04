@@ -45,8 +45,8 @@ struct SettingsMigrationTests {
     }
 
     // Legacy user with stored data but no schema version and not yet badge-migrated:
-    // the badge toggles get seeded from the notification toggles. iOS-only: no
-    // pre-versioning Android install exists (see Defaults.startingSchemaVersion).
+    // the badge toggles get seeded from the notification toggles. Android has no
+    // pre-versioning install, so there an unstamped store counts as fresh.
     #if !FA_SKIP_MODULE
     @Test func legacyUnmigrated_seedsBadgesFromNotifications() {
         clearAllKeys()
@@ -61,6 +61,20 @@ struct SettingsMigrationTests {
         #expect(Defaults[.badgeShouts] == false)    // seeded from notifyShouts
         #expect(Defaults[.notifyJournals] == true)  // reset by the migration
         #expect(Defaults[.didMigrateBadgeSettings] == true)
+        #expect(Defaults[.settingsSchemaVersion] == Defaults.currentSettingsSchemaVersion)
+    }
+    #else
+    @Test func unstampedStore_skipsMigrations() {
+        clearAllKeys()
+        defer { clearAllKeys() }
+
+        Defaults[.notifyJournals] = true
+        Defaults[.notifyShouts] = false
+
+        Defaults.runSettingsMigrations()
+
+        #expect(Defaults[.badgeJournals] == false)
+        #expect(Defaults[.didMigrateBadgeSettings] == false)
         #expect(Defaults[.settingsSchemaVersion] == Defaults.currentSettingsSchemaVersion)
     }
     #endif
