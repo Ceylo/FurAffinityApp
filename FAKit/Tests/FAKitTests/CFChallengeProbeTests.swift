@@ -44,6 +44,12 @@ struct CFChallengeProbeTests {
         #expect(CFChallengeProbe.sample(fromEvaluated: "{\"innerWidth\":") == nil)
         #expect(CFChallengeProbe.sample(fromEvaluated: "{\"innerWidth\":1}") == nil)
     }
+
+    @MainActor @Test func responsePolicyIsWebKitsOwnWithoutAProbe() {
+        let selector = NSSelectorFromString("webView:decidePolicyForNavigationResponse:decisionHandler:")
+        #expect(!CFProbingNavigationDelegate(probe: nil).responds(to: selector))
+        #expect(CFProbingNavigationDelegate(probe: CFChallengeProbe(label: "test")).responds(to: selector))
+    }
 }
 
 #endif

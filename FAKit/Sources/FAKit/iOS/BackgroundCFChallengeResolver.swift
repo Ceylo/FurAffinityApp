@@ -26,10 +26,8 @@ final class BackgroundCFChallengeResolver: CFProbingNavigationDelegate {
     private var continuation: CheckedContinuation<Bool, Never>?
     private var timeoutTask: Task<Void, Never>?
     private var tickTask: Task<Void, Never>?
-    private let backgroundProbe = CFChallengeProbe(label: "background")
-
     init() {
-        super.init(probe: backgroundProbe)
+        super.init(probe: CFChallengeProbe(label: "background"))
     }
 
     func resolve(timeout: Duration = .seconds(20)) async -> Bool {
@@ -63,7 +61,7 @@ final class BackgroundCFChallengeResolver: CFProbingNavigationDelegate {
                 while !Task.isCancelled {
                     try? await Task.sleep(for: .seconds(1))
                     guard let self, let webView = self.webView, !Task.isCancelled else { return }
-                    await self.backgroundProbe.tick(webView: webView)
+                    await self.probe?.tick(webView: webView)
                 }
             }
 
@@ -72,7 +70,9 @@ final class BackgroundCFChallengeResolver: CFProbingNavigationDelegate {
                 guard !Task.isCancelled else { return }
                 guard let self else { return }
                 logger.debug("[CFDIAG] CF background resolver: timeout after \(timeout)")
-                logger.debug("[CFPROBE] \(backgroundProbe.label) timeout: \(backgroundProbe.summary())")
+                if let probe {
+                    logger.debug("[CFPROBE] \(probe.label) timeout: \(probe.summary())")
+                }
                 finish(success: false)
             }
         }
@@ -82,7 +82,7 @@ final class BackgroundCFChallengeResolver: CFProbingNavigationDelegate {
         let url = MainActor.assumeIsolated { webView.url }
         Task { @MainActor [weak self] in
             guard let self else { return }
-            backgroundProbe.navigationFinished(url)
+            probe?.navigationFinished(url)
             guard let url else { return }
             await checkResolution(url: url, in: webView)
         }

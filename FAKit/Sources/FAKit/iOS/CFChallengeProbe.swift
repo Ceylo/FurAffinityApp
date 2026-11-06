@@ -68,7 +68,8 @@ final class CFChallengeProbe {
             Sample.self, from: Data(FAInterstitial.decodeEvaluatedString(raw).utf8))
     }
 
-    private static var mounted = Set<String>()
+    private static var mounted = [String: Int]()
+    private static var mountedLabels: [String] { mounted.keys.sorted() }
 
     let label: String
     private let startedAt = Date()
@@ -93,19 +94,19 @@ final class CFChallengeProbe {
     // MARK: Lifecycle
 
     func didMount() {
-        Self.mounted.insert(label)
-        log("mounted; live probes: \(Self.mounted.sorted())")
+        Self.mounted[label, default: 0] += 1
+        log("mounted; live probes: \(Self.mountedLabels)")
     }
 
     func didUnmount() {
-        Self.mounted.remove(label)
+        Self.mounted[label] = Self.mounted[label].flatMap { $0 > 1 ? $0 - 1 : nil }
         log("unmounted \(t)")
     }
 
     func willClearDefaultCookieStore() {
-        let others = Self.mounted.subtracting([label])
+        let others = Self.mountedLabels.filter { $0 != label }
         if !others.isEmpty {
-            log("clearing the default cookie store while \(others.sorted()) still mounted")
+            log("clearing the default cookie store while \(others) still mounted")
         }
     }
 
@@ -300,6 +301,13 @@ class CFProbingNavigationDelegate: NSObject, WKNavigationDelegate {
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
         probe?.processTerminated()
+    }
+
+    override func responds(to aSelector: Selector!) -> Bool {
+        if probe == nil, aSelector == NSSelectorFromString("webView:decidePolicyForNavigationResponse:decisionHandler:") {
+            return false
+        }
+        return super.responds(to: aSelector)
     }
 }
 

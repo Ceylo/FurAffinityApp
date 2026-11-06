@@ -55,13 +55,13 @@ public struct FAChallengeView: View {
     }
 
     private func periodicDOMCheck(in webView: WKWebView) async {
-        guard !hasResolved, !hasEscalated else { return }
+        guard !hasResolved else { return }
 
         let snap = (try? await webView.evaluateJavaScript(FAInterstitial.challengeSnapshotJS) as? String)
             .flatMap(FAInterstitial.challengeSnapshot(fromEvaluated:))
         let elapsed = pageLoadedAt.map { Date().timeIntervalSince($0) } ?? 0
 
-        if let snap, FAInterstitial.interactionRequired(snapshot: snap, elapsed: elapsed) {
+        if !hasEscalated, let snap, FAInterstitial.interactionRequired(snapshot: snap, elapsed: elapsed) {
             logger.debug("[CFPROBE] \(probe.label) interaction required")
             hasEscalated = true
             onInteractionRequired?()
