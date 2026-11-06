@@ -29,9 +29,7 @@ struct AndroidRootView: View {
 
     private func handleTarget(_ target: FATarget) {
         let tab = AppTab.forDeepLink(current: selectedTab)
-        if tab != selectedTab {
-            selectedTab = tab
-        }
+        selectedTab = tab
         switch tab {
         case .notifications:
             notificationsPath.append(target)

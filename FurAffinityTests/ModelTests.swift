@@ -329,6 +329,7 @@ struct ModelTests {
         #expect(mock.deletedNotificationBatches.isEmpty)
     }
 
+    #if !FA_SKIP_MODULE
     @Test func defaultsWriteFromBackgroundDoesNotCrashModelObservers() async {
         // Model.init runs two @MainActor loops over Defaults.updates (the Defaults
         // library observes the standard suite via KVO). Writing an observed key off the
@@ -336,10 +337,9 @@ struct ModelTests {
         // this entered the main-actor observer off-main and aborted the process via the
         // executor-isolation assertion.
         let key = Defaults.Keys.latestSubmissionNotificationID
-        let defaults = key.suite
         let model = Model()
-        let original = defaults.object(forKey: key.name)
-        defer { defaults.set(original, forKey: key.name) }
+        let original = key.suite.object(forKey: key.name)
+        defer { key.suite.set(original, forKey: key.name) }
 
         // Off-main write with a guaranteed-changed value so KVO actually fires.
         let newValue = (original as? Int ?? 0) &+ 1
@@ -351,4 +351,5 @@ struct ModelTests {
         // means the event was delivered safely on the main actor.
         withExtendedLifetime(model) {}
     }
+    #endif
 }
