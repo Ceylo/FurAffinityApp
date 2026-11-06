@@ -24,6 +24,7 @@ struct WebView: UIViewRepresentable {
     /// Called on the main actor roughly every 0.5 s while the WebView is alive,
     /// with the underlying `WKWebView`. Callers can use this for DOM polling.
     var onPeriodicCheck: (@MainActor (WKWebView) async -> Void)? = nil
+    var probe: CFChallengeProbe? = nil
 
     static func defaultCookies() async -> [HTTPCookie] {
         let task = Task { @MainActor in
@@ -47,6 +48,10 @@ struct WebView: UIViewRepresentable {
         // Must match the User-Agent used by URLSession so cf_clearance issued here
         // remains valid for subsequent network requests.
         config.applicationNameForUserAgent = FAUserAgent.applicationName
+        if let probe {
+            config.userContentController.addUserScript(CFChallengeProbe.userScript)
+            probe.didMount()
+        }
         let view = WKWebView(frame: .zero, configuration: config)
         view.navigationDelegate = context.coordinator
         context.coordinator.bind(to: view)
@@ -91,6 +96,7 @@ struct WebView: UIViewRepresentable {
             Task { [weak self] in
                 guard let self else { return }
                 if parent.clearCookies {
+                    parent.probe?.willClearDefaultCookieStore()
                     await WebView.clearCookies()
                 }
                 if !parent.seedCookies.isEmpty {
@@ -108,9 +114,37 @@ struct WebView: UIViewRepresentable {
             
             let url = MainActor.assumeIsolated { webView.url }
             Task { @MainActor [weak self] in
-                guard let self, let onPageLoaded = parent.onPageLoaded else { return }
+                guard let self else { return }
+                parent.probe?.navigationFinished(url)
+                guard let onPageLoaded = parent.onPageLoaded else { return }
                 await onPageLoaded(url, webView)
             }
+        }
+
+        func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
+            parent.probe?.navigationStarted(webView.url)
+        }
+
+        func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
+            parent.probe?.navigationCommitted(webView.url)
+        }
+
+        func webView(_ webView: WKWebView, decidePolicyFor navigationResponse: WKNavigationResponse) async -> WKNavigationResponsePolicy {
+            parent.probe?.navigationResponse(navigationResponse)
+            // WebKit's own policy when this method is absent.
+            return navigationResponse.canShowMIMEType ? .allow : .cancel
+        }
+
+        func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+            parent.probe?.navigationFailed(error, provisional: false)
+        }
+
+        func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+            parent.probe?.navigationFailed(error, provisional: true)
+        }
+
+        func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+            parent.probe?.processTerminated()
         }
         
         deinit {
@@ -121,6 +155,7 @@ struct WebView: UIViewRepresentable {
         }
         
         func dismantle() {
+            parent.probe?.didUnmount()
             if let store = observedCookieStore {
                 store.remove(self)
                 observedCookieStore = nil

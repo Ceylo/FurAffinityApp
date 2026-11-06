@@ -63,6 +63,7 @@ struct RootView: View {
             // safety-net timeout expires.
             if challengeCoordinator.backgroundResolutionPending {
                 FAChallengeView(
+                    probeLabel: "hidden",
                     onResolved: { CloudflareChallengeCoordinator.shared.markResolved() },
                     onInteractionRequired: { CloudflareChallengeCoordinator.shared.markInteractionRequired() }
                 )

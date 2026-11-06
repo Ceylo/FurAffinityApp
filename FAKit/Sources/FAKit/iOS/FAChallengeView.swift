@@ -24,13 +24,16 @@ public struct FAChallengeView: View {
     @State private var hasResolved = false
     @State private var hasEscalated = false
     @State private var pageLoadedAt: Date? = nil
+    @State private var probe: CFChallengeProbe
 
     public init(
+        probeLabel: String = "challenge",
         onResolved: @escaping () -> Void,
         onInteractionRequired: (() -> Void)? = nil
     ) {
         self.onResolved = onResolved
         self.onInteractionRequired = onInteractionRequired
+        _probe = State(initialValue: CFChallengeProbe(label: probeLabel))
     }
 
     public var body: some View {
@@ -47,30 +50,18 @@ public struct FAChallengeView: View {
             },
             onPeriodicCheck: { webView in
                 await periodicDOMCheck(in: webView)
-            })
+            },
+            probe: probe)
     }
 
     private func periodicDOMCheck(in webView: WKWebView) async {
         guard !hasResolved, !hasEscalated else { return }
 
-        guard
-            let raw = try? await webView.evaluateJavaScript(
-                FAInterstitial.challengeSnapshotJS) as? String,
-            let snap = FAInterstitial.challengeSnapshot(fromEvaluated: raw)
-        else { return }
-
         let elapsed = pageLoadedAt.map { Date().timeIntervalSince($0) } ?? 0
-        let interactionRequired = FAInterstitial.interactionRequired(snapshot: snap, elapsed: elapsed)
-        let msg = String(format:
-            "CF bg t=%.1fs title='%@' onChallenge=%@ cType=%@%@",
-            elapsed, snap.title,
-            snap.onChallenge ? "true" : "false",
-            snap.cType.isEmpty ? "<none>" : snap.cType,
-            interactionRequired ? " -> interaction required" : ""
-        )
-        logger.debug("\(msg)")
+        guard let snap = await probe.tick(webView: webView, pageElapsed: elapsed) else { return }
 
-        if interactionRequired {
+        if FAInterstitial.interactionRequired(snapshot: snap, elapsed: elapsed) {
+            logger.debug("[CFPROBE] \(probe.label) interaction required")
             hasEscalated = true
             onInteractionRequired?()
         }
