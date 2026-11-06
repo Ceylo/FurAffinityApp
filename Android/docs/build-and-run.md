@@ -341,17 +341,15 @@ the script, so a run that silently finds no tests cannot pass:
   `@testable import` on that define. The target has no skipstone plugin, so SwiftPM
   honours its `exclude:`.
 
-Left out of the root package:
-
-| iOS-only | Why |
-|---|---|
-| `LoggedInViewTabTests` | the UIKit tab bar; Android has `AndroidRootView.Tab` |
-| `ModelTests` (+ `MockFASession`) | `Model.init` observes `Defaults`, a Kotlin SharedPreferences listener on Android: it needs a JVM, which a native test executable lacks |
-| `AnimatedImageDecodeTests` | decoding builds a Bitmap-backed `UIImage`, which needs a JVM too |
-| `SettingsMigrationTests.legacyUnmigrated…` | no pre-versioning Android install exists |
-
-`skip android test --apk` would supply the JVM, but its harness crashes on **any**
-`@MainActor` test, so `ModelTests` waits on that.
+Left out of the root package: `AnimatedImageDecodeTests`. Its decode builds a
+Bitmap-backed `UIImage`, which needs a JVM, and a native test executable has none.
+`skip android test --apk` supplies one, but as of skip 1.9.12 its APK lacks Skip's
+Kotlin classes. The decode then deadlocks: the missing `skip/foundation/Data` throws,
+and converting that exception needs the missing `skip/bridge/BridgeSupportKt`, which
+re-enters the lookup's own `swift_once` (skiptools/skip#723). The full suite instead
+crashes on any `@MainActor` test, in libdispatch's main-queue check. skipstone
+`f10b88eb`, unreleased, fixes that crash and says a bridged module like
+`FurAffinityUI` needs a `mode: native` Skip test module run through Gradle.
 
 The tests build in a [build slot](#build-slots): `test.sh` hands over to the Gradle
 task `faAndroidTest`, which leases and syncs the slot, then runs `test.sh --base

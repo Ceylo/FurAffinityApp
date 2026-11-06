@@ -145,8 +145,8 @@ It runs FAKit's package and the root package's `FurAffinityUITests` — the
 `FurAffinityTests` files that build for Android, picking their `@testable import` on
 `FA_SKIP_MODULE` — and fails below a case-count floor. Outside CI it builds in a
 leased build slot, through Gradle's `faAndroidTest` (see Working Notes). CI's `Build Android App` job runs
-the same script. Which files stay iOS-only, and why: `Android/docs/build-and-run.md`
-§ Test.
+the same script. The one file that stays iOS-only, `AnimatedImageDecodeTests`, and
+why: `Android/docs/build-and-run.md` § Test.
 
 ## Dependencies
 
