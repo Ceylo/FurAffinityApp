@@ -69,7 +69,6 @@ struct SettingsMigrationTests {
         defer { clearAllKeys() }
 
         Defaults[.notifyJournals] = true
-        Defaults[.notifyShouts] = false
 
         Defaults.runSettingsMigrations()
 
