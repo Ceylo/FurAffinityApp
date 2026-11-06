@@ -49,7 +49,7 @@ final class CFChallengeProbe {
         })()
         """
 
-    struct Sample: Decodable, Equatable {
+    struct Sample: Decodable {
         var innerWidth: Double
         var innerHeight: Double
         var devicePixelRatio: Double
@@ -64,7 +64,8 @@ final class CFChallengeProbe {
 
     nonisolated static func sample(fromEvaluated raw: String?) -> Sample? {
         guard let raw else { return nil }
-        return try? JSONDecoder().decode(Sample.self, from: Data(raw.utf8))
+        return try? JSONDecoder().decode(
+            Sample.self, from: Data(FAInterstitial.decodeEvaluatedString(raw).utf8))
     }
 
     private static var mounted = Set<String>()
@@ -73,7 +74,7 @@ final class CFChallengeProbe {
     private let startedAt = Date()
     private var last: (wall: Date, sample: Sample)?
     private var sawClearance = false
-    private(set) var lastSnapshot: FAInterstitial.CFDOMSnapshot?
+    private var lastSnapshot: FAInterstitial.CFDOMSnapshot?
     private var navigations = 0
     private var finishes = 0
     private var lastStatus: Int?
@@ -141,38 +142,70 @@ final class CFChallengeProbe {
 
     // MARK: Ticks
 
-    @discardableResult
-    func tick(webView: WKWebView, pageElapsed: TimeInterval? = nil) async -> FAInterstitial.CFDOMSnapshot? {
-        let snapshotResult = await evaluate(FAInterstitial.challengeSnapshotJS, in: .page, webView: webView)
-        let sampleResult = await evaluate(Self.sampleJS, in: Self.world, webView: webView)
-        let snapshot = FAInterstitial.challengeSnapshot(fromEvaluated: snapshotResult.value)
+    func tick(
+        webView: WKWebView,
+        pageElapsed: TimeInterval? = nil,
+        snapshot known: FAInterstitial.CFDOMSnapshot? = nil,
+        cookies knownCookies: [HTTPCookie]? = nil
+    ) async {
+        let needsSnapshot = known == nil
+        async let snapshotEval = needsSnapshot
+            ? evaluate(FAInterstitial.challengeSnapshotJS, in: .page, webView: webView) : nil
+        async let sampleEval = evaluate(Self.sampleJS, in: Self.world, webView: webView)
+        let snapshotResult = await snapshotEval
+        let sampleResult = await sampleEval
+        let snapshot = known ?? FAInterstitial.challengeSnapshot(fromEvaluated: snapshotResult?.value)
         lastSnapshot = snapshot ?? lastSnapshot
-        let sample = Self.sample(fromEvaluated: sampleResult.value)
 
         var parts = [t]
         if let pageElapsed { parts.append(String(format: "page=%.1fs", pageElapsed)) }
-        if let snapshot {
-            parts.append("onChallenge=\(snapshot.onChallenge) cType=\(snapshot.cType.isEmpty ? "<none>" : snapshot.cType) title='\(snapshot.title)'")
-        } else {
-            parts.append("snapshot=\(snapshotResult.description)")
-        }
-        if let sample {
-            parts.append(Self.describe(sample))
-            let now = Date()
-            if let last {
-                if sample.now < last.sample.now {
-                    parts.append("(new document)")
-                } else {
-                    parts.append(String(format: "dWall=%.2f dJS=%.2f", now.timeIntervalSince(last.wall),
-                                        (sample.now - last.sample.now) / 1000)
-                                 + " dRAF=\(sample.raf - last.sample.raf) dTimer=\(sample.timers - last.sample.timers)")
-                }
-            }
-            self.last = (now, sample)
+        parts.append(snapshot.map(Self.describe) ?? "snapshot=\(snapshotResult?.description ?? "none")")
+        if let sample = Self.sample(fromEvaluated: sampleResult.value) {
+            parts.append(describe(sample))
         } else {
             parts.append("sample=\(sampleResult.description)")
         }
+        parts.append(Self.describeHost(webView))
 
+        let cookies: [HTTPCookie]
+        if let knownCookies {
+            cookies = knownCookies
+        } else {
+            cookies = await webView.configuration.websiteDataStore.httpCookieStore.allCookies()
+        }
+        let flagged: Set = ["cf_clearance", "cf_chl_rc_ni", "__cf_bm"]
+        parts.append("cookies=[\(cookies.map { flagged.contains($0.name) ? "\($0.name)*" : $0.name }.sorted().joined(separator: ","))]")
+        log(parts.joined(separator: " "))
+
+        if !sawClearance, cookies.contains(where: { $0.name == "cf_clearance" }) {
+            sawClearance = true
+            log("\(t) cf_clearance appeared after \(finishes) finish(es)")
+        }
+    }
+
+    func summary() -> String {
+        "navigations=\(navigations) finishes=\(finishes) lastStatus=\(lastStatus.map(String.init) ?? "n/a") lastSnapshot=\(lastSnapshot.map(Self.describe) ?? "none") evalTimeouts=\(evalTimeouts) sawClearance=\(sawClearance)"
+    }
+
+    private static func describe(_ s: FAInterstitial.CFDOMSnapshot) -> String {
+        "onChallenge=\(s.onChallenge) cType=\(s.cType.isEmpty ? "<none>" : s.cType) title='\(s.title)'"
+    }
+
+    private func describe(_ s: Sample) -> String {
+        let main = s.mainWidth.map { w in "\(Int(w))x\(Int(s.mainHeight ?? 0))" } ?? "none"
+        var text = "vp=\(Int(s.innerWidth))x\(Int(s.innerHeight))@\(s.devicePixelRatio) vis=\(s.visibilityState) focus=\(s.hasFocus) main=\(main) raf=\(s.raf) timers=\(s.timers)"
+        let now = Date()
+        if let last {
+            text += s.now < last.sample.now
+                ? " (new document)"
+                : String(format: " dWall=%.2f dJS=%.2f", now.timeIntervalSince(last.wall), (s.now - last.sample.now) / 1000)
+                    + " dRAF=\(s.raf - last.sample.raf) dTimer=\(s.timers - last.sample.timers)"
+        }
+        last = (now, s)
+        return text
+    }
+
+    private static func describeHost(_ webView: WKWebView) -> String {
         let b = webView.bounds.size
         let app = UIApplication.shared
         let state = switch app.applicationState {
@@ -182,35 +215,15 @@ final class CFChallengeProbe {
         @unknown default: "unknown"
         }
         let bgLeft = app.backgroundTimeRemaining
-        parts.append("view=\(Int(b.width))x\(Int(b.height)) window=\(webView.window != nil) app=\(state)"
-                     + (bgLeft < 1e6 ? String(format: " bgLeft=%.0fs", bgLeft) : ""))
-
-        let cookies = await webView.configuration.websiteDataStore.httpCookieStore.allCookies()
-        let flagged: Set = ["cf_clearance", "cf_chl_rc_ni", "__cf_bm"]
-        parts.append("cookies=[\(cookies.map { flagged.contains($0.name) ? "\($0.name)*" : $0.name }.sorted().joined(separator: ","))]")
-        log(parts.joined(separator: " "))
-
-        if !sawClearance, cookies.contains(where: { $0.name == "cf_clearance" }) {
-            sawClearance = true
-            log("\(t) cf_clearance appeared after \(finishes) finish(es)")
-        }
-        return snapshot
-    }
-
-    func summary() -> String {
-        let snap = lastSnapshot.map { "onChallenge=\($0.onChallenge) cType=\($0.cType) title='\($0.title)'" } ?? "none"
-        return "navigations=\(navigations) finishes=\(finishes) lastStatus=\(lastStatus.map(String.init) ?? "n/a") lastSnapshot=\(snap) evalTimeouts=\(evalTimeouts) sawClearance=\(sawClearance)"
-    }
-
-    private static func describe(_ s: Sample) -> String {
-        let main = s.mainWidth.map { w in "\(Int(w))x\(Int(s.mainHeight ?? 0))" } ?? "none"
-        return "vp=\(Int(s.innerWidth))x\(Int(s.innerHeight))@\(s.devicePixelRatio) vis=\(s.visibilityState) focus=\(s.hasFocus) main=\(main) raf=\(s.raf) timers=\(s.timers)"
+        return "view=\(Int(b.width))x\(Int(b.height)) window=\(webView.window != nil) app=\(state)"
+            + (bgLeft < 1e6 ? String(format: " bgLeft=%.0fs", bgLeft) : "")
     }
 
     // MARK: Evaluation with a timeout
 
     enum EvalResult: CustomStringConvertible {
-        case value(String?)
+        case value(String)
+        case notAString
         case failed(String)
         case timedOut
 
@@ -218,7 +231,8 @@ final class CFChallengeProbe {
 
         var description: String {
             switch self {
-            case .value(let v): v == nil ? "nil" : "undecodable"
+            case .value: "undecodable"
+            case .notAString: "not a string"
             case .failed(let e): "eval failed: \(e)"
             case .timedOut: "eval timed out"
             }
@@ -226,27 +240,66 @@ final class CFChallengeProbe {
     }
 
     private func evaluate(_ js: String, in world: WKContentWorld, webView: WKWebView) async -> EvalResult {
-        final class Once { var done = false }
+        final class Once { var done = false; var timer: Task<Void, Never>? }
         let once = Once()
         let result = await withCheckedContinuation { (continuation: CheckedContinuation<EvalResult, Never>) in
             func finish(_ r: EvalResult) {
                 guard !once.done else { return }
                 once.done = true
+                once.timer?.cancel()
                 continuation.resume(returning: r)
+            }
+            once.timer = Task { @MainActor in
+                try? await Task.sleep(for: .seconds(2))
+                guard !Task.isCancelled else { return }
+                finish(.timedOut)
             }
             webView.evaluateJavaScript(js, in: nil, in: world) { result in
                 switch result {
-                case .success(let v): finish(.value(v as? String))
+                case .success(let v): finish((v as? String).map(EvalResult.value) ?? .notAString)
                 case .failure(let e): finish(.failed(e.localizedDescription))
                 }
-            }
-            Task { @MainActor in
-                try? await Task.sleep(for: .seconds(2))
-                finish(.timedOut)
             }
         }
         if case .timedOut = result { evalTimeouts += 1 }
         return result
+    }
+}
+
+/// Subclasses implement `didFinish`, which each handles differently.
+@MainActor
+class CFProbingNavigationDelegate: NSObject, WKNavigationDelegate {
+    let probe: CFChallengeProbe?
+
+    init(probe: CFChallengeProbe?) {
+        self.probe = probe
+        super.init()
+    }
+
+    func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
+        probe?.navigationStarted(webView.url)
+    }
+
+    func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
+        probe?.navigationCommitted(webView.url)
+    }
+
+    func webView(_ webView: WKWebView, decidePolicyFor navigationResponse: WKNavigationResponse) async -> WKNavigationResponsePolicy {
+        probe?.navigationResponse(navigationResponse)
+        // WebKit's own policy when this method is absent.
+        return navigationResponse.canShowMIMEType ? .allow : .cancel
+    }
+
+    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+        probe?.navigationFailed(error, provisional: false)
+    }
+
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        probe?.navigationFailed(error, provisional: true)
+    }
+
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        probe?.processTerminated()
     }
 }
 

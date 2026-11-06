@@ -21,12 +21,16 @@ import FAPages
 /// No interactive fallback is attempted — the resolver either succeeds within
 /// the timeout or returns `false`.
 @MainActor
-final class BackgroundCFChallengeResolver: NSObject, WKNavigationDelegate {
+final class BackgroundCFChallengeResolver: CFProbingNavigationDelegate {
     private var webView: WKWebView?
     private var continuation: CheckedContinuation<Bool, Never>?
     private var timeoutTask: Task<Void, Never>?
     private var tickTask: Task<Void, Never>?
-    private let probe = CFChallengeProbe(label: "background")
+    private let backgroundProbe = CFChallengeProbe(label: "background")
+
+    init() {
+        super.init(probe: backgroundProbe)
+    }
 
     func resolve(timeout: Duration = .seconds(20)) async -> Bool {
         await withCheckedContinuation { continuation in
@@ -59,18 +63,17 @@ final class BackgroundCFChallengeResolver: NSObject, WKNavigationDelegate {
                 while !Task.isCancelled {
                     try? await Task.sleep(for: .seconds(1))
                     guard let self, let webView = self.webView, !Task.isCancelled else { return }
-                    await self.probe.tick(webView: webView)
+                    await self.backgroundProbe.tick(webView: webView)
                 }
             }
 
             timeoutTask = Task { [weak self] in
                 try? await Task.sleep(for: timeout)
                 guard !Task.isCancelled else { return }
+                guard let self else { return }
                 logger.debug("[CFDIAG] CF background resolver: timeout after \(timeout)")
-                if let self {
-                    logger.debug("[CFPROBE] \(self.probe.label) timeout: \(self.probe.summary())")
-                }
-                self?.finish(success: false)
+                logger.debug("[CFPROBE] \(backgroundProbe.label) timeout: \(backgroundProbe.summary())")
+                finish(success: false)
             }
         }
     }
@@ -79,35 +82,10 @@ final class BackgroundCFChallengeResolver: NSObject, WKNavigationDelegate {
         let url = MainActor.assumeIsolated { webView.url }
         Task { @MainActor [weak self] in
             guard let self else { return }
-            probe.navigationFinished(url)
+            backgroundProbe.navigationFinished(url)
             guard let url else { return }
             await checkResolution(url: url, in: webView)
         }
-    }
-
-    func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
-        probe.navigationStarted(webView.url)
-    }
-
-    func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
-        probe.navigationCommitted(webView.url)
-    }
-
-    func webView(_ webView: WKWebView, decidePolicyFor navigationResponse: WKNavigationResponse) async -> WKNavigationResponsePolicy {
-        probe.navigationResponse(navigationResponse)
-        return navigationResponse.canShowMIMEType ? .allow : .cancel
-    }
-
-    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
-        probe.navigationFailed(error, provisional: false)
-    }
-
-    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
-        probe.navigationFailed(error, provisional: true)
-    }
-
-    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
-        probe.processTerminated()
     }
 
     private func checkResolution(url: URL, in webView: WKWebView) async {

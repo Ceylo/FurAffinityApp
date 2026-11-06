@@ -70,7 +70,7 @@ struct WebView: UIViewRepresentable {
     }
     
     @MainActor
-    class Coordinator: NSObject, WKNavigationDelegate, WKHTTPCookieStoreObserver {
+    class Coordinator: CFProbingNavigationDelegate, WKHTTPCookieStoreObserver {
         weak var request: WKNavigation?
 
         let parent: WebView
@@ -89,14 +89,14 @@ struct WebView: UIViewRepresentable {
             // clear → seed → load. Until that completes, suppress cookie
             // observer updates the same way the previous implementation did.
             self.monitorCookies = !webView.clearCookies && webView.seedCookies.isEmpty
-            super.init()
+            super.init(probe: webView.probe)
         }
 
         func startInitialLoad(in view: WKWebView, url: URL) {
             Task { [weak self] in
                 guard let self else { return }
                 if parent.clearCookies {
-                    parent.probe?.willClearDefaultCookieStore()
+                    probe?.willClearDefaultCookieStore()
                     await WebView.clearCookies()
                 }
                 if !parent.seedCookies.isEmpty {
@@ -115,36 +115,10 @@ struct WebView: UIViewRepresentable {
             let url = MainActor.assumeIsolated { webView.url }
             Task { @MainActor [weak self] in
                 guard let self else { return }
-                parent.probe?.navigationFinished(url)
+                probe?.navigationFinished(url)
                 guard let onPageLoaded = parent.onPageLoaded else { return }
                 await onPageLoaded(url, webView)
             }
-        }
-
-        func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
-            parent.probe?.navigationStarted(webView.url)
-        }
-
-        func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
-            parent.probe?.navigationCommitted(webView.url)
-        }
-
-        func webView(_ webView: WKWebView, decidePolicyFor navigationResponse: WKNavigationResponse) async -> WKNavigationResponsePolicy {
-            parent.probe?.navigationResponse(navigationResponse)
-            // WebKit's own policy when this method is absent.
-            return navigationResponse.canShowMIMEType ? .allow : .cancel
-        }
-
-        func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
-            parent.probe?.navigationFailed(error, provisional: false)
-        }
-
-        func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
-            parent.probe?.navigationFailed(error, provisional: true)
-        }
-
-        func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
-            parent.probe?.processTerminated()
         }
         
         deinit {
@@ -155,7 +129,7 @@ struct WebView: UIViewRepresentable {
         }
         
         func dismantle() {
-            parent.probe?.didUnmount()
+            probe?.didUnmount()
             if let store = observedCookieStore {
                 store.remove(self)
                 observedCookieStore = nil
