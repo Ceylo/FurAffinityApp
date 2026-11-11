@@ -55,23 +55,6 @@ struct RootView: View {
             } else {
                 LoggedInView()
             }
-
-            // Hidden background WebView: attempts to resolve a CloudFlare
-            // challenge passively (no visible sheet). Kept 1×1 and transparent
-            // but in the hierarchy so WebKit renders it and runs the challenge
-            // JS. Escalates to the sheet if checkbox detection fires or the
-            // safety-net timeout expires.
-            if challengeCoordinator.backgroundResolutionPending {
-                FAChallengeView(
-                    probeLabel: "hidden",
-                    onResolved: { CloudflareChallengeCoordinator.shared.markResolved() },
-                    onInteractionRequired: { CloudflareChallengeCoordinator.shared.markInteractionRequired() }
-                )
-                .frame(width: 1, height: 1)
-                .opacity(0.001)
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
-            }
         }
         .overlay(alignment: .top) {
             if challengeCoordinator.backgroundResolutionPending {

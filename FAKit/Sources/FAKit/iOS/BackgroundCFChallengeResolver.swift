@@ -31,6 +31,14 @@ final class BackgroundCFChallengeResolver: CFProbingNavigationDelegate {
     }
 
     func resolve(timeout: Duration = .seconds(20)) async -> Bool {
+        await withTaskCancellationHandler {
+            await start(timeout: timeout)
+        } onCancel: {
+            Task { @MainActor [weak self] in self?.finish(success: false) }
+        }
+    }
+
+    private func start(timeout: Duration) async -> Bool {
         await withCheckedContinuation { continuation in
             self.continuation = continuation
 
@@ -106,6 +114,7 @@ final class BackgroundCFChallengeResolver: CFProbingNavigationDelegate {
         }
 
         let allCookies = await webView.configuration.websiteDataStore.httpCookieStore.allCookies()
+        guard continuation != nil else { return }
         guard let clearance = allCookies.first(where: { $0.name == "cf_clearance" }) else {
             logger.warning("[CFDIAG] BackgroundCFChallengeResolver: FAHomePage parsed but no cf_clearance in WebView cookie store")
             return

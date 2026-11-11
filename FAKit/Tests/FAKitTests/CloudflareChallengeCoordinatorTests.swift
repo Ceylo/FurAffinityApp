@@ -59,6 +59,7 @@ struct CloudflareChallengeCoordinatorTests {
     @Test func markInteractionRequiredEscalatesToSheet() async throws {
         let coordinator = CloudflareChallengeCoordinator(
             isInBackground: { false },
+            foregroundResolve: nil,
             cookieProvider: Self.authCookies,
             safetyTimeout: .seconds(60)
         )
@@ -76,6 +77,7 @@ struct CloudflareChallengeCoordinatorTests {
     @Test func safetyTimeoutEscalatesToSheet() async throws {
         let coordinator = CloudflareChallengeCoordinator(
             isInBackground: { false },
+            foregroundResolve: nil,
             cookieProvider: Self.authCookies,
             safetyTimeout: .milliseconds(50)
         )
@@ -92,6 +94,7 @@ struct CloudflareChallengeCoordinatorTests {
     @Test func markResolvedReleasesParkedWaiter() async throws {
         let coordinator = CloudflareChallengeCoordinator(
             isInBackground: { false },
+            foregroundResolve: nil,
             cookieProvider: Self.authCookies,
             safetyTimeout: .seconds(60)
         )
@@ -107,6 +110,7 @@ struct CloudflareChallengeCoordinatorTests {
     @Test func markFailedMakesParkedWaiterThrow() async {
         let coordinator = CloudflareChallengeCoordinator(
             isInBackground: { false },
+            foregroundResolve: nil,
             cookieProvider: Self.authCookies,
             safetyTimeout: .seconds(60)
         )
@@ -126,6 +130,7 @@ struct CloudflareChallengeCoordinatorTests {
     @Test func concurrentWaitersAllReleasedByOneResolution() async throws {
         let coordinator = CloudflareChallengeCoordinator(
             isInBackground: { false },
+            foregroundResolve: nil,
             cookieProvider: Self.authCookies,
             safetyTimeout: .seconds(60)
         )
@@ -146,6 +151,7 @@ struct CloudflareChallengeCoordinatorTests {
     @Test func cancellationThrowsAndClearsFlags() async {
         let coordinator = CloudflareChallengeCoordinator(
             isInBackground: { false },
+            foregroundResolve: nil,
             cookieProvider: Self.authCookies,
             safetyTimeout: .seconds(60)
         )
@@ -159,6 +165,84 @@ struct CloudflareChallengeCoordinatorTests {
 
         while coordinator.backgroundResolutionPending { await Task.yield() }
         #expect(coordinator.backgroundResolutionPending == false)
+        #expect(coordinator.pending == false)
+    }
+
+    @MainActor final class PendingResolve {
+        var outcome: Bool?
+        var wasCancelled = false
+
+        func run() async -> Bool {
+            while outcome == nil {
+                if Task.isCancelled {
+                    wasCancelled = true
+                    return false
+                }
+                await Task.yield()
+            }
+            return outcome!
+        }
+    }
+
+    @Test func foregroundResolveSuccessSkipsSheet() async throws {
+        let coordinator = CloudflareChallengeCoordinator(
+            isInBackground: { false },
+            foregroundResolve: { true },
+            cookieProvider: Self.authCookies,
+            safetyTimeout: .seconds(60)
+        )
+        try await coordinator.awaitResolution()
+        #expect(coordinator.pending == false)
+        #expect(coordinator.backgroundResolutionPending == false)
+    }
+
+    @Test func foregroundResolveFailureEscalatesToSheet() async throws {
+        let coordinator = CloudflareChallengeCoordinator(
+            isInBackground: { false },
+            foregroundResolve: { false },
+            cookieProvider: Self.authCookies,
+            safetyTimeout: .seconds(60)
+        )
+        let task = Task { try await coordinator.awaitResolution() }
+        while !coordinator.pending { await Task.yield() }
+        #expect(coordinator.backgroundResolutionPending == false)
+
+        coordinator.markResolved()
+        try await task.value
+    }
+
+    @Test func foregroundResolveOutlivesSafetyTimeoutAndDismissesSheet() async throws {
+        let resolve = PendingResolve()
+        let coordinator = CloudflareChallengeCoordinator(
+            isInBackground: { false },
+            foregroundResolve: { await resolve.run() },
+            cookieProvider: Self.authCookies,
+            safetyTimeout: .milliseconds(50)
+        )
+        let task = Task { try await coordinator.awaitResolution() }
+        while !coordinator.pending { await Task.yield() }
+
+        resolve.outcome = true
+        try await task.value
+        #expect(coordinator.pending == false)
+        #expect(resolve.wasCancelled == false)
+    }
+
+    @Test func sheetResolutionCancelsForegroundResolve() async throws {
+        let resolve = PendingResolve()
+        let coordinator = CloudflareChallengeCoordinator(
+            isInBackground: { false },
+            foregroundResolve: { await resolve.run() },
+            cookieProvider: Self.authCookies,
+            safetyTimeout: .seconds(60)
+        )
+        let task = Task { try await coordinator.awaitResolution() }
+        while !coordinator.backgroundResolutionPending { await Task.yield() }
+
+        coordinator.markInteractionRequired()
+        coordinator.markResolved()
+        try await task.value
+        while !resolve.wasCancelled { await Task.yield() }
         #expect(coordinator.pending == false)
     }
 }
