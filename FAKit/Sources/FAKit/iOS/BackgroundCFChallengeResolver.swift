@@ -30,8 +30,13 @@ final class BackgroundCFChallengeResolver: CFProbingNavigationDelegate {
         super.init(probe: CFChallengeProbe(label: "background"))
     }
 
-    func resolve(timeout: Duration = .seconds(20)) async -> Bool {
-        await withTaskCancellationHandler {
+    private var ticks = true
+
+    /// `tick: false` drops the 1 s probe (an eval and a cookie read), sampling once
+    /// at the end instead — whether those wake-ups help the page clear is under test.
+    func resolve(timeout: Duration = .seconds(20), tick: Bool = true) async -> Bool {
+        ticks = tick
+        return await withTaskCancellationHandler {
             await start(timeout: timeout)
         } onCancel: {
             Task { @MainActor [weak self] in self?.finish(success: false) }
@@ -65,11 +70,13 @@ final class BackgroundCFChallengeResolver: CFProbingNavigationDelegate {
                 wv.load(URLRequest(url: FAURLs.homeUrl))
             }
 
-            tickTask = Task { [weak self] in
-                while !Task.isCancelled {
-                    try? await Task.sleep(for: .seconds(1))
-                    guard let self, let webView = self.webView, !Task.isCancelled else { return }
-                    await self.probe?.tick(webView: webView)
+            if ticks {
+                tickTask = Task { [weak self] in
+                    while !Task.isCancelled {
+                        try? await Task.sleep(for: .seconds(1))
+                        guard let self, let webView = self.webView, !Task.isCancelled else { return }
+                        await self.probe?.tick(webView: webView)
+                    }
                 }
             }
 
@@ -77,6 +84,10 @@ final class BackgroundCFChallengeResolver: CFProbingNavigationDelegate {
                 try? await Task.sleep(for: timeout)
                 guard !Task.isCancelled else { return }
                 guard let self else { return }
+                if !ticks, let webView = self.webView {
+                    await probe?.tick(webView: webView)
+                    guard continuation != nil else { return }
+                }
                 logger.debug("[CFDIAG] CF background resolver: timeout after \(timeout)")
                 if let probe {
                     logger.debug("[CFPROBE] \(probe.label) timeout: \(probe.summary())")
@@ -114,6 +125,9 @@ final class BackgroundCFChallengeResolver: CFProbingNavigationDelegate {
         }
 
         let allCookies = await webView.configuration.websiteDataStore.httpCookieStore.allCookies()
+        if !ticks {
+            await probe?.tick(webView: webView, cookies: allCookies)
+        }
         guard continuation != nil else { return }
         guard let clearance = allCookies.first(where: { $0.name == "cf_clearance" }) else {
             logger.warning("[CFDIAG] BackgroundCFChallengeResolver: FAHomePage parsed but no cf_clearance in WebView cookie store")
