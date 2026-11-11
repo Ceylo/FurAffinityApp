@@ -26,17 +26,17 @@ final class BackgroundCFChallengeResolver: CFProbingNavigationDelegate {
     private var continuation: CheckedContinuation<Bool, Never>?
     private var timeoutTask: Task<Void, Never>?
     private var tickTask: Task<Void, Never>?
-    init() {
-        super.init(probe: CFChallengeProbe(label: "background"))
-    }
-
-    private var ticks = true
+    private let ticks: Bool
 
     /// `tick: false` drops the 1 s probe (an eval and a cookie read), sampling once
     /// at the end instead — whether those wake-ups help the page clear is under test.
-    func resolve(timeout: Duration = .seconds(20), tick: Bool = true) async -> Bool {
+    init(label: String, tick: Bool = true) {
         ticks = tick
-        return await withTaskCancellationHandler {
+        super.init(probe: CFChallengeProbe(label: label))
+    }
+
+    func resolve(timeout: Duration = .seconds(20)) async -> Bool {
+        await withTaskCancellationHandler {
             await start(timeout: timeout)
         } onCancel: {
             Task { @MainActor [weak self] in self?.finish(success: false) }

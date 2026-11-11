@@ -93,14 +93,14 @@ public final class CloudflareChallengeCoordinator {
         let tick = Bool.random()
         let arm = tick ? "tick" : "noTick"
         logger.debug("[CFPROBE] background arm=\(arm)")
-        let resolved = await BackgroundCFChallengeResolver().resolve(tick: tick)
+        let resolved = await BackgroundCFChallengeResolver(label: "background", tick: tick).resolve()
         logger.debug("[CFPROBE] background arm=\(arm) resolved=\(resolved)")
         return resolved
     }
     // A visible 1×1 view never cleared a challenge passively (0 of 36), while this
     // headless one clears most.
     private static let defaultForegroundResolve: (@Sendable @MainActor () async -> Bool)? = {
-        await BackgroundCFChallengeResolver().resolve()
+        await BackgroundCFChallengeResolver(label: "foreground").resolve()
     }
     private static let defaultCookieProvider: @Sendable @MainActor () -> [HTTPCookie] = {
         HTTPCookieStorage.shared.cookies ?? []
