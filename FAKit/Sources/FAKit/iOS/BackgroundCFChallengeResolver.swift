@@ -11,8 +11,6 @@ import Foundation
 import WebKit
 import FAPages
 
-/// Headless WKWebView-based CloudFlare resolver for background contexts.
-///
 /// Loads the FA homepage in an off-screen WebView seeded with the current FA
 /// auth cookies. If CF resolves the managed challenge passively (as it often
 /// does for logged-in sessions), `FAHomePage` will parse successfully and the
@@ -67,6 +65,7 @@ final class BackgroundCFChallengeResolver: CFProbingNavigationDelegate {
                 for cookie in authCookies {
                     await dataStore.httpCookieStore.setCookie(cookie)
                 }
+                guard self.webView === wv else { return }
                 wv.load(URLRequest(url: FAURLs.homeUrl))
             }
 
@@ -75,7 +74,12 @@ final class BackgroundCFChallengeResolver: CFProbingNavigationDelegate {
                     while !Task.isCancelled {
                         try? await Task.sleep(for: .seconds(1))
                         guard let self, let webView = self.webView, !Task.isCancelled else { return }
-                        await self.probe?.tick(webView: webView)
+                        guard let probe = self.probe else { return }
+                        await probe.tick(webView: webView)
+                        if probe.interactionRequired, self.continuation != nil {
+                            logger.debug("[CFPROBE] \(probe.label) interaction required")
+                            self.finish(success: false)
+                        }
                     }
                 }
             }
@@ -84,10 +88,6 @@ final class BackgroundCFChallengeResolver: CFProbingNavigationDelegate {
                 try? await Task.sleep(for: timeout)
                 guard !Task.isCancelled else { return }
                 guard let self else { return }
-                if !ticks, let webView = self.webView {
-                    await probe?.tick(webView: webView)
-                    guard continuation != nil else { return }
-                }
                 logger.debug("[CFDIAG] CF background resolver: timeout after \(timeout)")
                 if let probe {
                     logger.debug("[CFPROBE] \(probe.label) timeout: \(probe.summary())")
@@ -125,9 +125,6 @@ final class BackgroundCFChallengeResolver: CFProbingNavigationDelegate {
         }
 
         let allCookies = await webView.configuration.websiteDataStore.httpCookieStore.allCookies()
-        if !ticks {
-            await probe?.tick(webView: webView, cookies: allCookies)
-        }
         guard continuation != nil else { return }
         guard let clearance = allCookies.first(where: { $0.name == "cf_clearance" }) else {
             logger.warning("[CFDIAG] BackgroundCFChallengeResolver: FAHomePage parsed but no cf_clearance in WebView cookie store")
@@ -149,6 +146,9 @@ final class BackgroundCFChallengeResolver: CFProbingNavigationDelegate {
         timeoutTask = nil
         tickTask?.cancel()
         tickTask = nil
+        if !ticks, let webView, let probe {
+            Task { await probe.tick(webView: webView) }
+        }
         webView?.navigationDelegate = nil
         webView = nil
         continuation?.resume(returning: success)

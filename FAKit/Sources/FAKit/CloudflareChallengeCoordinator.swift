@@ -49,8 +49,6 @@ public final class CloudflareChallengeCoordinator {
 
     /// `true` while the visible interactive challenge sheet should be presented.
     public private(set) var pending: Bool = false
-    /// `true` while the hidden background `FAChallengeView` should be mounted to
-    /// attempt a passive (no-UI) resolution before falling back to the sheet.
     public private(set) var backgroundResolutionPending: Bool = false
 
     private func setStages(pending: Bool, backgroundResolution: Bool) {
@@ -227,11 +225,10 @@ public final class CloudflareChallengeCoordinator {
         }
     }
 
-    /// Called when DOM inspection detects an interactive Turnstile checkbox,
-    /// meaning passive resolution won't happen. Escalates from the hidden
-    /// background WebView to the visible interactive sheet immediately.
     public func markInteractionRequired() {
         guard backgroundResolutionPending else { return }
+        resolveTask?.cancel()
+        resolveTask = nil
         logger.info("CloudFlare: interaction required detected; escalating to interactive sheet")
         escalateToInteractive()
     }

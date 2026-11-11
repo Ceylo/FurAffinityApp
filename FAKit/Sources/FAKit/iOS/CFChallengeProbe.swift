@@ -184,6 +184,12 @@ final class CFChallengeProbe {
         }
     }
 
+    var interactionRequired: Bool {
+        lastSnapshot.map {
+            FAInterstitial.interactionRequired(snapshot: $0, elapsed: Date().timeIntervalSince(startedAt))
+        } ?? false
+    }
+
     func summary() -> String {
         "navigations=\(navigations) finishes=\(finishes) lastStatus=\(lastStatus.map(String.init) ?? "n/a") lastSnapshot=\(lastSnapshot.map(Self.describe) ?? "none") evalTimeouts=\(evalTimeouts) sawClearance=\(sawClearance)"
     }
