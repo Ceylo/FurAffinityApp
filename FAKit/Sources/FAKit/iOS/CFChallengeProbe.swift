@@ -11,8 +11,8 @@ import Foundation
 import UIKit
 import WebKit
 
-/// `[CFPROBE]` logs for a Cloudflare challenge WebView. Logs only; it never changes
-/// how a challenge is handled.
+/// `[CFPROBE]` logs for a Cloudflare challenge WebView. Its evals also wake a hidden
+/// page, which `BackgroundCFChallengeResolver` relies on.
 @MainActor
 final class CFChallengeProbe {
     static let world = WKContentWorld.defaultClient

@@ -87,18 +87,19 @@ public final class CloudflareChallengeCoordinator {
     private static let defaultIsInBackground: @Sendable @MainActor () -> Bool = {
         UIApplication.shared.applicationState == .background
     }
-    private static let defaultBackgroundResolve: @Sendable @MainActor () async -> Bool = {
-        let tick = Bool.random()
-        let arm = tick ? "tick" : "noTick"
-        logger.debug("[CFPROBE] background arm=\(arm)")
-        let resolved = await BackgroundCFChallengeResolver(label: "background", tick: tick).resolve()
-        logger.debug("[CFPROBE] background arm=\(arm) resolved=\(resolved)")
-        return resolved
-    }
+    private static let defaultBackgroundResolve = headlessResolve(label: "background")
     // A visible 1×1 view never cleared a challenge passively (0 of 36), while this
     // headless one clears most.
-    private static let defaultForegroundResolve: (@Sendable @MainActor () async -> Bool)? = {
-        await BackgroundCFChallengeResolver(label: "foreground").resolve()
+    private static let defaultForegroundResolve: (@Sendable @MainActor () async -> Bool)? =
+        headlessResolve(label: "foreground")
+
+    private static func headlessResolve(label: String) -> @Sendable @MainActor () async -> Bool {
+        {
+            let start = ContinuousClock.now
+            let resolved = await BackgroundCFChallengeResolver(label: label).resolve()
+            logger.debug("[CFPROBE] \(label) resolved=\(resolved) after \(ContinuousClock.now - start)")
+            return resolved
+        }
     }
     private static let defaultCookieProvider: @Sendable @MainActor () -> [HTTPCookie] = {
         HTTPCookieStorage.shared.cookies ?? []

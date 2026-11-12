@@ -24,12 +24,8 @@ final class BackgroundCFChallengeResolver: CFProbingNavigationDelegate {
     private var continuation: CheckedContinuation<Bool, Never>?
     private var timeoutTask: Task<Void, Never>?
     private var tickTask: Task<Void, Never>?
-    private let ticks: Bool
 
-    /// `tick: false` drops the 1 s probe (an eval and a cookie read), sampling once
-    /// at the end instead — whether those wake-ups help the page clear is under test.
-    init(label: String, tick: Bool = true) {
-        ticks = tick
+    init(label: String) {
         super.init(probe: CFChallengeProbe(label: label))
     }
 
@@ -69,17 +65,17 @@ final class BackgroundCFChallengeResolver: CFProbingNavigationDelegate {
                 wv.load(URLRequest(url: FAURLs.homeUrl))
             }
 
-            if ticks {
-                tickTask = Task { [weak self] in
-                    while !Task.isCancelled {
-                        try? await Task.sleep(for: .seconds(1))
-                        guard let self, let webView = self.webView, !Task.isCancelled else { return }
-                        guard let probe = self.probe else { return }
-                        await probe.tick(webView: webView)
-                        if probe.interactionRequired, self.continuation != nil {
-                            logger.debug("[CFPROBE] \(probe.label) interaction required")
-                            self.finish(success: false)
-                        }
+            // Without these evals the hidden page's timers fall below WebKit's 1/s
+            // cap and the challenge rarely clears (5 of 28, against 13 of 15).
+            tickTask = Task { [weak self] in
+                while !Task.isCancelled {
+                    try? await Task.sleep(for: .seconds(1))
+                    guard let self, let webView = self.webView, !Task.isCancelled else { return }
+                    guard let probe = self.probe else { return }
+                    await probe.tick(webView: webView)
+                    if probe.interactionRequired, self.continuation != nil {
+                        logger.debug("[CFPROBE] \(probe.label) interaction required")
+                        self.finish(success: false)
                     }
                 }
             }
@@ -146,9 +142,6 @@ final class BackgroundCFChallengeResolver: CFProbingNavigationDelegate {
         timeoutTask = nil
         tickTask?.cancel()
         tickTask = nil
-        if !ticks, let webView, let probe {
-            Task { await probe.tick(webView: webView) }
-        }
         webView?.navigationDelegate = nil
         webView = nil
         continuation?.resume(returning: success)
