@@ -133,6 +133,11 @@ final class BackgroundCFChallengeResolver: CFProbingNavigationDelegate {
         }
         HTTPCookieStorage.shared.setCookie(clearance.normalizedForSharedStorage)
         logger.debug("[CFDIAG] CF background resolver: success — new clearance \(clearance.loggingDescription)")
+        if let probe {
+            // Whether succeeding on the tick's first sighting would have copied this same cookie.
+            let match = probe.firstClearance.map { $0 == clearance.value ? "true" : "false" } ?? "notSeen"
+            logger.debug("[CFPROBE] \(probe.label) clearance matchesFirstSeen=\(match)")
+        }
 
         finish(success: true)
     }

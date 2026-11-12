@@ -74,7 +74,8 @@ final class CFChallengeProbe {
     let label: String
     private let startedAt = Date()
     private var last: (wall: Date, sample: Sample)?
-    private var sawClearance = false
+    private(set) var firstClearance: String?
+    private var sawClearance: Bool { firstClearance != nil }
     private var lastSnapshot: FAInterstitial.CFDOMSnapshot?
     private var navigations = 0
     private var finishes = 0
@@ -178,9 +179,9 @@ final class CFChallengeProbe {
         parts.append("cookies=[\(cookies.map { flagged.contains($0.name) ? "\($0.name)*" : $0.name }.sorted().joined(separator: ","))]")
         log(parts.joined(separator: " "))
 
-        if !sawClearance, cookies.contains(where: { $0.name == "cf_clearance" }) {
-            sawClearance = true
-            log("\(t) cf_clearance appeared after \(finishes) finish(es)")
+        if !sawClearance, let clearance = cookies.first(where: { $0.name == "cf_clearance" }) {
+            firstClearance = clearance.value
+            log("\(t) cf_clearance appeared after \(finishes) finish(es): \(clearance.loggingDescription)")
         }
     }
 
