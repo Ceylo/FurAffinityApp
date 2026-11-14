@@ -133,7 +133,6 @@ enum BackgroundRefreshManager {
     // MARK: Fetch & Notify
     private static let runGate = BackgroundRefreshRunGate()
 
-    @discardableResult
     static func performFetchAndNotify(respectingBudget: Bool = true) async -> BackgroundRefreshOutcome {
         guard runGate.tryEnter() else {
             logger.info("Skipping background refresh: a run is already in progress")
@@ -345,7 +344,9 @@ enum BackgroundRefreshManager {
     /// both show the clearance works: removes the challenge notification and lets the next
     /// failure post one again.
     static func endChallengeOutage() {
-        Defaults[.challengeFailureStreak] = 0
+        if Defaults[.challengeFailureStreak] != 0 {
+            Defaults[.challengeFailureStreak] = 0
+        }
         guard Defaults[.challengeNotificationPosted] else { return }
         Defaults[.challengeNotificationPosted] = false
         UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: [challengeFailureNotificationIdentifier])
@@ -353,8 +354,9 @@ enum BackgroundRefreshManager {
 
     // The next run often clears a lone challenge, so only a second one in a row notifies.
     static func recordChallengeFailure() -> Bool {
-        Defaults[.challengeFailureStreak] += 1
-        return Defaults[.challengeFailureStreak] >= 2
+        let streak = Defaults[.challengeFailureStreak] + 1
+        Defaults[.challengeFailureStreak] = streak
+        return streak >= 2
     }
 
     private static func postChallengeFailureNotification(soundEnabled: Bool) async {

@@ -29,7 +29,7 @@ private final class BackgroundRefreshTaskRunner: @unchecked Sendable {
             run.record(outcome)
             let success = switch outcome {
             case .network, .serverError, .failed, .stoppedBySystem: false
-            default: !Task.isCancelled
+            default: true
             }
             complete(success: success)
         }

@@ -35,16 +35,23 @@ enum BackgroundRefreshOutcome: Codable, Equatable {
         var shouts = 0
         var journals = 0
 
-        var total: Int { submissions + notes + submissionComments + journalComments + shouts + journals }
+        var counts: [(count: Int, one: String, many: String)] {
+            [
+                (submissions, "submission", "submissions"),
+                (notes, "note", "notes"),
+                (submissionComments, "submission comment", "submission comments"),
+                (journalComments, "journal comment", "journal comments"),
+                (shouts, "shout", "shouts"),
+                (journals, "journal", "journals"),
+            ]
+        }
+
+        var total: Int { counts.reduce(0) { $0 + $1.count } }
     }
 
     init(classifying error: Error) {
         switch error {
-        case is CloudflareChallengeRequired:
-            self = .cloudflareChallenge
-        case is CancellationError:
-            self = .stoppedBySystem
-        case let error as URLError where error.code == .cancelled:
+        case _ where isCancellationError(error):
             self = .stoppedBySystem
         case let error as URLError:
             self = .network(error.localizedDescription)
@@ -87,7 +94,11 @@ enum BackgroundRefreshHistory {
         to history: [BackgroundRefreshRecord],
         now: Date
     ) -> [BackgroundRefreshRecord] {
-        history.filter { now.timeIntervalSince($0.start) < retention } + [record]
+        recent(history, now: now) + [record]
+    }
+
+    static func recent(_ history: [BackgroundRefreshRecord], now: Date) -> [BackgroundRefreshRecord] {
+        history.filter { now.timeIntervalSince($0.start) < retention }
     }
 
     static func append(_ record: BackgroundRefreshRecord) {

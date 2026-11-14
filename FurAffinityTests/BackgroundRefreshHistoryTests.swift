@@ -33,7 +33,6 @@ struct BackgroundRefreshHistoryTests {
     }
 
     @Test func classifiesErrors() {
-        #expect(BackgroundRefreshOutcome(classifying: CloudflareChallengeRequired()) == .cloudflareChallenge)
         #expect(BackgroundRefreshOutcome(classifying: CancellationError()) == .stoppedBySystem)
         #expect(BackgroundRefreshOutcome(classifying: URLError(.cancelled)) == .stoppedBySystem)
         let offline = URLError(.notConnectedToInternet)

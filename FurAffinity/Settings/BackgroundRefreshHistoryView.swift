@@ -21,9 +21,7 @@ struct BackgroundRefreshHistoryList: View {
     var now: Date
 
     private var days: [(day: Date, records: [BackgroundRefreshRecord])] {
-        let recent = records
-            .filter { now.timeIntervalSince($0.start) < BackgroundRefreshHistory.retention }
-            .sorted { $0.start > $1.start }
+        let recent = BackgroundRefreshHistory.recent(records, now: now).sorted { $0.start > $1.start }
         let calendar = Calendar.current
         var days: [(day: Date, records: [BackgroundRefreshRecord])] = []
         for record in recent {
@@ -129,17 +127,9 @@ struct BackgroundRefreshRow: View {
     }
 
     private static func describe(_ content: BackgroundRefreshOutcome.NewContent) -> String {
-        let parts: [(Int, String, String)] = [
-            (content.submissions, "submission", "submissions"),
-            (content.notes, "note", "notes"),
-            (content.submissionComments, "submission comment", "submission comments"),
-            (content.journalComments, "journal comment", "journal comments"),
-            (content.shouts, "shout", "shouts"),
-            (content.journals, "journal", "journals"),
-        ]
-        return parts
-            .filter { $0.0 > 0 }
-            .map { "\($0.0) \($0.0 == 1 ? $0.1 : $0.2)" }
+        content.counts
+            .filter { $0.count > 0 }
+            .map { "\($0.count) \($0.count == 1 ? $0.one : $0.many)" }
             .joined(separator: ", ")
     }
 
