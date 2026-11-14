@@ -73,7 +73,11 @@ final class BackgroundCFChallengeResolver: CFProbingNavigationDelegate {
                     guard let self, let webView = self.webView, !Task.isCancelled else { return }
                     guard let probe = self.probe else { return }
                     await probe.tick(webView: webView)
-                    if probe.interactionRequired, self.continuation != nil {
+                    guard self.continuation != nil else { return }
+                    if let clearance = probe.clearance {
+                        // Saves the reload's 0.5–1.2 s; on 7 of 7 runs the reload kept this cookie.
+                        self.adopt(clearance, via: "tick")
+                    } else if probe.interactionRequired {
                         logger.debug("[CFPROBE] \(probe.label) interaction required")
                         self.finish(success: false)
                     }
@@ -127,18 +131,16 @@ final class BackgroundCFChallengeResolver: CFProbingNavigationDelegate {
             return
         }
 
+        adopt(clearance, via: "didFinish")
+    }
+
+    private func adopt(_ clearance: HTTPCookie, via source: String) {
         let existing = (HTTPCookieStorage.shared.cookies ?? []).filter { $0.name == "cf_clearance" }
         for stale in existing {
             HTTPCookieStorage.shared.deleteCookie(stale)
         }
         HTTPCookieStorage.shared.setCookie(clearance.normalizedForSharedStorage)
-        logger.debug("[CFDIAG] CF background resolver: success — new clearance \(clearance.loggingDescription)")
-        if let probe {
-            // Whether succeeding on the tick's first sighting would have copied this same cookie.
-            let match = probe.firstClearance.map { $0 == clearance.value ? "true" : "false" } ?? "notSeen"
-            logger.debug("[CFPROBE] \(probe.label) clearance matchesFirstSeen=\(match)")
-        }
-
+        logger.debug("[CFDIAG] CF background resolver: success via \(source) — new clearance \(clearance.loggingDescription)")
         finish(success: true)
     }
 
