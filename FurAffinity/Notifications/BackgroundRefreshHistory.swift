@@ -16,11 +16,11 @@ enum BackgroundRefreshOutcome: Codable, Equatable {
     case serverError(String)
     case stoppedBySystem
     case interruptedByAppOpen
+    case notDue(next: Date)
     case skipped(SkipReason)
     case failed(String)
 
     enum SkipReason: String, Codable {
-        case notDue
         case notificationsOff
         case loggedOut
         case appInForeground

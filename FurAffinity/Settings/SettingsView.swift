@@ -78,6 +78,9 @@ struct SettingsView: View {
             }
             
             Section {
+                NavigationLink("Background refresh history") {
+                    BackgroundRefreshHistoryView()
+                }
                 Toggle("Send crash reports", isOn: $crashReportingEnabled)
                     .onChange(of: crashReportingEnabled) { _, enabled in
                         CrashReporting.settingChanged(enabled: enabled)

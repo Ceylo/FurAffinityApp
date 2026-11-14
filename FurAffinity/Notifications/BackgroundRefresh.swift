@@ -143,7 +143,7 @@ enum BackgroundRefreshManager {
 
         if respectingBudget, let nextSlot = await claimBudgetedFetch() {
             logger.info("Skipping background refresh: budget (next slot at \(nextSlot))")
-            return .skipped(.notDue)
+            return .notDue(next: nextSlot)
         }
 
         let settings = await UNUserNotificationCenter.current().notificationSettings()

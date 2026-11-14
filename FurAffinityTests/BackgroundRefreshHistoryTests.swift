@@ -18,7 +18,7 @@ struct BackgroundRefreshHistoryTests {
     let now = Date(timeIntervalSince1970: 1_800_000_000)
     let day: TimeInterval = 24 * 60 * 60
 
-    func record(_ start: Date, _ outcome: BackgroundRefreshOutcome = .skipped(.notDue)) -> BackgroundRefreshRecord {
+    func record(_ start: Date, _ outcome: BackgroundRefreshOutcome = .skipped(.loggedOut)) -> BackgroundRefreshRecord {
         BackgroundRefreshRecord(start: start, end: start + 5, outcome: outcome)
     }
 
@@ -69,6 +69,7 @@ struct BackgroundRefreshHistoryTests {
             record(now + 1, .network("offline")),
             record(now + 2, .skipped(.loggedOut)),
             record(now + 3, .interruptedByAppOpen),
+            record(now + 4, .notDue(next: now + 3_600)),
         ]
         let decoded = try JSONDecoder().decode([BackgroundRefreshRecord].self, from: JSONEncoder().encode(records))
         #expect(decoded == records)
