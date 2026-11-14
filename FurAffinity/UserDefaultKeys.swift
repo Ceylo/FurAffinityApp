@@ -46,6 +46,7 @@ extension Defaults.Keys {
     /// Background runs challenged since the clearance last worked, in a run or in the app.
     static let challengeFailureStreak = Key<Int>("challengeFailureStreak", default: 0)
     static let backgroundRefreshBudget = Key<BackgroundRefreshBudget>("backgroundRefreshBudget", default: .init())
+    static let backgroundRefreshHistory = Key<[BackgroundRefreshRecord]>("backgroundRefreshHistory", default: [])
     
     static let notifications = [
         notifySubmissions,

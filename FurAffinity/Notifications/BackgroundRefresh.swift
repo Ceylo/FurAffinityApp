@@ -133,16 +133,17 @@ enum BackgroundRefreshManager {
     // MARK: Fetch & Notify
     private static let runGate = BackgroundRefreshRunGate()
 
-    static func performFetchAndNotify(respectingBudget: Bool = true) async throws {
+    @discardableResult
+    static func performFetchAndNotify(respectingBudget: Bool = true) async -> BackgroundRefreshOutcome {
         guard runGate.tryEnter() else {
             logger.info("Skipping background refresh: a run is already in progress")
-            return
+            return .skipped(.alreadyRunning)
         }
         defer { runGate.leave() }
 
         if respectingBudget, let nextSlot = await claimBudgetedFetch() {
             logger.info("Skipping background refresh: budget (next slot at \(nextSlot))")
-            return
+            return .skipped(.notDue)
         }
 
         let settings = await UNUserNotificationCenter.current().notificationSettings()
@@ -150,7 +151,7 @@ enum BackgroundRefreshManager {
             logger.info(
                 "Skipping background refresh because authorization status is \(settings.authorizationStatus.rawValue)"
             )
-            return
+            return .skipped(.notificationsOff)
         }
         let soundEnabled = settings.soundSetting == .enabled
 
@@ -161,7 +162,7 @@ enum BackgroundRefreshManager {
             // Building the session fetches its first page, which can be challenged too.
             guard let session = try await makeBackgroundSession() else {
                 logger.info("No valid FA session for background refresh (user likely logged out)")
-                return
+                return .skipped(.loggedOut)
             }
             submissions = try await session.submissionPreviews(from: nil)
             notes = try await session.notePreviews(from: .inbox)
@@ -175,7 +176,10 @@ enum BackgroundRefreshManager {
             } else {
                 logger.warning("CF challenge not resolved in background; waiting for the next run")
             }
-            return
+            return .cloudflareChallenge
+        } catch {
+            logger.error("Background refresh failed: \(error)")
+            return BackgroundRefreshOutcome(classifying: error)
         }
 
         var latestNotificationIDs = LatestNotificationIDs.load()
@@ -213,13 +217,21 @@ enum BackgroundRefreshManager {
         // A run cancelled because the app came back has had its queue discarded already.
         guard !Task.isCancelled else {
             logger.info("Background refresh cancelled before queueing \(records.count) notifications")
-            return
+            return .stoppedBySystem
         }
         Defaults[.pendingNotificationQueue] = enqueue(records, into: Defaults[.pendingNotificationQueue])
         latestNotificationIDs.merge(LatestNotificationIDs(submissions: submissions, notes: notes, previews: previews))
         latestNotificationIDs.save()
 
         await flushQueue(soundEnabled: soundEnabled)
+        return .fetched(.init(
+            submissions: newSubmissions.count,
+            notes: newNotes.count,
+            submissionComments: newSubmissionComments.count,
+            journalComments: newJournalComments.count,
+            shouts: newShouts.count,
+            journals: newJournals.count
+        ))
     }
 
     static func applyPreferences(
