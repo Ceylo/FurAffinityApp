@@ -168,9 +168,13 @@ enum BackgroundRefreshManager {
             previews = try await session.notificationPreviews()
             endChallengeOutage()
         } catch is CloudflareChallengeRequired {
-            logger.warning("CF challenge not resolved in background; posting notification")
             // Leave the pending queue intact so a previously-stranded remainder isn't lost.
-            await postChallengeFailureNotification(soundEnabled: soundEnabled)
+            if recordChallengeFailure() {
+                logger.warning("CF challenge not resolved in background again; posting notification")
+                await postChallengeFailureNotification(soundEnabled: soundEnabled)
+            } else {
+                logger.warning("CF challenge not resolved in background; waiting for the next run")
+            }
             return
         }
 
@@ -329,13 +333,19 @@ enum BackgroundRefreshManager {
     /// both show the clearance works: removes the challenge notification and lets the next
     /// failure post one again.
     static func endChallengeOutage() {
+        Defaults[.challengeFailureStreak] = 0
         guard Defaults[.challengeNotificationPosted] else { return }
         Defaults[.challengeNotificationPosted] = false
         UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: [challengeFailureNotificationIdentifier])
     }
 
+    // The next run often clears a lone challenge, so only a second one in a row notifies.
+    static func recordChallengeFailure() -> Bool {
+        Defaults[.challengeFailureStreak] += 1
+        return Defaults[.challengeFailureStreak] >= 2
+    }
+
     private static func postChallengeFailureNotification(soundEnabled: Bool) async {
-        // Once per outage: a clearance that broke stays broken until the app is opened.
         guard !Defaults[.challengeNotificationPosted] else {
             return
         }
