@@ -27,6 +27,8 @@ needs to know:
 - **FAKit carries the skipstone plugin too**, so it owns the Android web layer
   (`FAKit/Sources/FAKit/Android/`); its basenames share the uniqueness rule below. The
   iOS app pays 37 MB Release instead of 27 for it.
+- **Skip CLI**: `Scripts/Android/skip <args>`, the version the manifests pin, never
+  Homebrew's `skip` — `build-and-run.md` § Run.
 - **Logging**: `#if canImport(os) import os #else import OSCompat`. `OSCompat` (in the
   sibling `FALogging/` package) must **not** be named `os`, and FAKit gates SwiftUI on
   `#if !os(Android)`, never `canImport` — `build-and-run.md` § Module-name poisoning.
@@ -90,7 +92,7 @@ Every in-app link routes **in-process** through `NavigationStream` (`Helper View
 `FASubmission.content` is an enum — `.image(ImageContent)`, `.text(TextContent)`, `.audio(AudioContent)` (typealiased from `FASubmissionPage`). `SubmissionView` switches on it to render `SubmissionMainImage`, `SubmissionTextContent`, or `SubmissionAudioContent`; text and audio are document-backed (Save to Files / Share the downloaded file), image is not.
 
 - **Text (story)**: `Submissions/Text Submissions/` — `StoryReaderView` renders `StoryDocument`-extracted rich text with a Reflowed/Original toggle (Original falls back to `QuickLookPreview` of the raw document) and landscape support (via `DeviceOrientationControl`). See [[project_pdfkit_lossy_extraction]].
-- **Audio (music)**: `Submissions/Audio Submissions/` — `AudioPlaybackController` streams via `AVPlayer` and publishes lock-screen playback via `MPNowPlayingInfoCenter`/`MPRemoteCommandCenter` (`MPMediaItemArtwork` must be built off-main, see [[project_mpartwork_isolation_crash]]); `AudioPlayerControls`/`AudioScrubber` are the inline UI.
+- **Audio (music)**: `Submissions/Audio Submissions/` — `AudioPlaybackController` streams via `AVPlayer` and publishes lock-screen playback via `MPNowPlayingInfoCenter`/`MPRemoteCommandCenter` (`MPMediaItemArtwork` must be built off-main, see [[project_mpartwork_isolation_crash]]); `AudioPlayerControls`/`AudioScrubber` are the inline UI, shared with Android (`Android/docs/screens.md` § Stories and music).
 
 ## Search / Explore
 
@@ -131,15 +133,25 @@ xcodebuild test -scheme FurAffinity -destination "id=$(Scripts/iOS/simulator.sh 
 ```
 
 `Scripts/iOS/simulator.sh` manages this worktree's *own* device — `FA <worktree
-directory>`, an `iPhone 17 / iOS 26.5` created on first use (`--help` for another
-device type, `--shutdown` to stop one). Each worktree gets its own so branches
-don't overwrite each other's app container; shut down the ones you aren't using.
+directory>`, an `iPhone 17 / iOS 27.2` created on first use (`--help` for another
+device type, `--shutdown` to stop one); a device on an older runtime is replaced.
+Each worktree gets its own so branches don't overwrite each other's app container;
+shut down the ones you aren't using.
 
-On Android, with the emulator running (`Scripts/Android/start-emulator.sh`):
+Verify UI changes in the running app yourself: `IOS_MANUAL_TESTING.md` covers taps
+and screenshots through Xcode's device-interaction tools, login seeding, deep links,
+notification taps, and arranging cache or cookie state.
+
+On Android:
 
 ```
 Scripts/Android/test.sh
 ```
+
+It runs on the PC's x86_64 emulator when `FA_REMOTE_EMULATOR_HOST` is set and it comes
+up, else on this host's (`Scripts/Android/start-emulator.sh`); `--local` forces this
+host. Before a release, `--release` runs it on this Mac's arm64 emulator, since x86_64
+misses ARM-only bugs — `Android/docs/remote-emulator.md`.
 
 It runs FAKit's package and the root package's `FurAffinityUITests` — the
 `FurAffinityTests` files that build for Android, picking their `@testable import` on
@@ -181,7 +193,8 @@ FAKit: FALogging (the sibling package, which also vends `OSCompat`), SwiftSoup, 
   files; the directory still carries the meaning.
 - Only remote-loading wrappers that own `@Environment(Model.self)` (e.g. `RemoteSubmissionView`) may depend on `Model`. Leaf/content views must receive what they need via inputs or injected closures — never reach into `Model`.
 - **Several worktrees at once.** iOS gets a simulator device per worktree
-  (`Scripts/iOS/simulator.sh`, above); Android keeps sharing the one emulator, and
+  (`Scripts/iOS/simulator.sh`, above); Android shares one emulator per host (the PC's
+  by default, `--local` for this one, each with its own lock), and
   instead gives each worktree its own **debug** app — `applicationIdSuffix` and
   launcher label derived from the worktree directory name in
   `Android/app/build.gradle.kts`. Run it with `Scripts/Android/run.sh`
@@ -208,7 +221,8 @@ FAKit: FALogging (the sibling package, which also vends `OSCompat`), SwiftSoup, 
   `info.plist`, only a path hash) and XcodeBuildMCP workspace.
   `Scripts/cleanup-worktree.py <name>` removes a merged worktree with all of them
   and its branch; `--orphans` sweeps what worktrees removed without it left, and
-  reports what it kept, why, and each branch's storage.
+  reports what it kept, why, and each branch's storage; it also sweeps the fork
+  worktrees in `SkipForks/wt` beside the main checkout.
 - **A bridged view's `@State`/`@Environment` must not be `private`.** skipstone
   generates the bridge from the property list it can see, so a private one is
   silently left out and the view never recomposes. Call sites carry a one-line

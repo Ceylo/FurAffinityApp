@@ -2,6 +2,14 @@
 
 ## Emulator
 
+**The default device is a Windows PC's x86_64 emulator**, when `FA_REMOTE_EMULATOR_HOST`
+names it and it comes up: `test.sh`, `run.sh`, `install-apk.sh`, `logs.sh` and
+`debug.sh` connect to it, start it if needed, and fall back to this host with a
+one-line reason when they can't. `--local` forces this host, `--remote` the PC. Its
+window is on the PC's desktop, driven with the PC's mouse and keyboard. Setup, wiring
+and timings: [remote-emulator.md](remote-emulator.md). The rest of this section is
+this host's emulator, which `test.sh --release` needs.
+
 Nothing in the Skip toolchain boots an AVD for you, and `adb` reports a booting
 emulator as **offline** just as it does a missing one. Boot one first and wait for it:
 
@@ -26,7 +34,8 @@ Troubleshooting:
 
 - **`offline` with the emulator window up**: `adb kill-server`. The script does this
   once by itself if a device is still offline halfway through its timeout.
-- **`emulator -list-avds` is empty**: `skip android sdk install` creates the AVD.
+- **`emulator -list-avds` is empty**: `Scripts/Android/skip android sdk install` creates
+  the AVD.
 - **AVD hangs on boot**: `adb emu kill`, then relaunch with `-no-snapshot-load`.
 
 ### Guest RAM
@@ -42,7 +51,7 @@ back, so a long-running emulator settles around 10 GB of host memory: restart it
 
 ```
 Scripts/Android/run.sh                 # Gradle build, install, start (see Run)
-skip android build                     # transpile + compile via SwiftPM, no Darwin bridge
+Scripts/Android/skip android build     # transpile + compile via SwiftPM, no Darwin bridge
 Scripts/Android/build-release-apk.sh   # release APK, see releasing.md
 ```
 
@@ -170,33 +179,37 @@ compile fails, so the build-slots plugin fails on the error lines in its output
 `os(Android)` guard; `skip android build` and `skip android test` never compile it,
 so their being green does not mean the app builds. See [shared
 sources](shared-sources.md#why-everything-unported-is-guarded). `run.sh` then runs
-`check-shared-globals.sh` and holds the emulator lock while it installs.
+`check-shared-globals.sh` and holds the emulator lock while it installs. It compiles
+the Swift for the device's ABI only (`SKIP_EXPORT_ARCHS`): x86_64 on the PC, arm64 here.
+The APK still packs the other ABIs' libraries from whatever the slot last built, so
+only the device's are current: hand testers `build-release-apk.sh`'s APK, never this one.
 
 **A build can fail for reasons that are not your change**, with `missing required
 module 'AndroidNDK'`/`'CJNI'` or `no such module 'OSLog'` in an unrelated dependency.
 See [Module-name poisoning](#module-name-poisoning) and [Wiping the build
 state](#wiping-the-build-state); don't bisect your sources against one such failure.
 
-A related trap with the same signature: a `from:` pin on `skip` drifts past the
-installed CLI and the build fails *inside a dependency* (`AndroidUserDefaults` …
-"must use a 'required' initializer"). The pin is `exact:` for that reason; keep it
-equal to `skip version`.
+**The skip CLI is the one the manifests pin (`Scripts/Android/skip`), never
+Homebrew's.** A CLI that differs from the `exact:` pin fails the build *inside a
+dependency* (`AndroidUserDefaults` … "must use a 'required' initializer").
 
-**Upgrading Skip** moves several things in one commit: `brew upgrade skip`
-(machine-wide), the `exact:` pin in `Package.swift`, `FAKit/Package.swift` and
-`Ceylo/Kingfisher`, and the upstream merges into the skip-ui / skip-fuse-ui / skip-web
-forks, all naming `github.com/skiptools/*` (see [forks.md § One location per
-identity](forks.md#one-location-per-identity)). Then `swift package update`, re-resolve
-the Xcode project's `Package.resolved`, and build from a clean `.build`. Diff the
-generated `SkipBridgeGenerated/*_Bridge.swift` against the previous build: a skipstone
-codegen change shows up there first. If the build warns that Skip's
-`SkipSettingsPlugin` changed, port the change to `Android/build-slots` and record the
-hash it prints in `SKIP_SETTINGS_PLUGIN_SHA256`. The root `Package.resolved` is
-committed — see [forks.md](forks.md) for refreshing a fork's pin.
+**Upgrading Skip** moves several things in one commit: the `exact:` pin in
+`Package.swift`, `FAKit/Package.swift` and `Ceylo/Kingfisher`, and the upstream merges
+into the skip-ui / skip-fuse-ui / skip-web forks, all naming `github.com/skiptools/*`
+(see [forks.md § One location per identity](forks.md#one-location-per-identity)). Then
+`swift package update`, re-resolve the Xcode project's `Package.resolved`, put the new
+skip revision **first** in `~/Library/org.swift.swiftpm/security/plugins.json` (Xcode
+honours only the first entry), and build from a clean `.build`. Diff the generated
+`SkipBridgeGenerated/*_Bridge.swift` against the previous build: a skipstone codegen
+change shows up there first. If the build warns that Skip's `SkipSettingsPlugin`
+changed, port the change to `Android/build-slots` and record the hash it prints in
+`SKIP_SETTINGS_PLUGIN_SHA256`. The root `Package.resolved` is committed — see
+[forks.md](forks.md) for refreshing a fork's pin.
 
 ### The shared emulator
 
-There is one AVD for every worktree. Anything that drives it from a second worktree
+There is one AVD for every worktree on each host, and each has its own lock: this
+host's `/tmp/fa-emulator.lock`, the PC's `/tmp/fa-emulator-remote.lock`. Anything that drives it from a second worktree
 goes through the lock:
 
 ```
@@ -328,10 +341,13 @@ url.absoluteString`. `Data` shows as `slice`; use `p data.count`.
 ## Test
 
 ```
-Scripts/Android/test.sh
+Scripts/Android/test.sh             # the PC's x86_64 emulator, or this host's
+Scripts/Android/test.sh --release   # this host's arm64 emulator, before a release
 ```
 
-It runs both Android test packages on the running emulator, under [the emulator
+It runs both Android test packages on [the PC's emulator](remote-emulator.md) by
+default (this host's with `--local`, or when the PC is unavailable), for the device's
+ABI, under [the emulator
 lock](#the-shared-emulator), and fails if either reports fewer cases than its floor in
 the script, so a run that silently finds no tests cannot pass:
 
@@ -348,6 +364,7 @@ Left out of the root package:
 | `LoggedInViewTabTests` | the UIKit tab bar; Android has `AndroidRootView.Tab` |
 | `ModelTests` (+ `MockFASession`) | `Model.init` observes `Defaults`, a Kotlin SharedPreferences listener on Android: it needs a JVM, which a native test executable lacks |
 | `AnimatedImageDecodeTests` | decoding builds a Bitmap-backed `UIImage`, which needs a JVM too |
+| `CloudflareChallengeRetryStrategyTests` | the strategy is iOS-only; Android images park in `FAImageStore` |
 | `SettingsMigrationTests.legacyUnmigrated…` | no pre-versioning Android install exists |
 
 `skip android test --apk` would supply the JVM, but its harness crashes on **any**
@@ -365,6 +382,28 @@ A native test is an `adb shell` process, not an app: it has no `context.cacheDir
 the script sets `XDG_CACHE_HOME`. And `UserDefaults` in a test file is SkipAndroidBridge's
 JNI-backed store (through `@testable import`); reach the Foundation one `Defaults` uses
 as `key.suite`.
+
+### Architecture coverage
+
+Day to day the tests run on **x86_64**, as CI's do (API 34). That misses what only
+arm64 shows, so a release first runs `test.sh --release` here ([releasing.md](releasing.md#before-a-release)):
+
+- **Memory ordering.** ARM's is weak, x86's strong, so a data race in an `@unchecked
+  Sendable` type or a hand-rolled lock can pass every x86_64 run.
+- **Per-arch builds**: the compiler, the Swift SDK and the NDK libraries are separate
+  binaries per arch, each with its own bugs.
+- **Floating point**: arm64 fuses multiply-adds (FMA), so the low bits of a result can
+  differ.
+
+Page size is the image, not the arch: the Mac and PC images are 16 KB, CI's API 34 is
+4 KB. And translated arm64 on the PC (`--arch aarch64` works there, via
+`ndk_translation`) runs on x86 memory ordering, so it is no substitute for arm64.
+
+| `test.sh` on | Wall |
+|---|---|
+| Mac, arm64 | ~39 s |
+| PC, x86_64 | ~51 s |
+| PC, arm64 translated | ~83 s |
 
 ### Toolchain vs. Xcode
 
@@ -387,7 +426,7 @@ finds, and FAKit has three.
 `build.yml`'s `Build Android App` job runs beside the iOS one, with no secrets:
 
 1. `Scripts/Android/ci-setup.sh`: swiftly, the skip CLI at the `exact:` pin
-   (`check-skip-version.sh --install`), and the Swift Android SDK. Not
+   (`Scripts/Android/skip-cli.sh`), and the Swift Android SDK. Not
    `skiptools/actions/setup-skip`, whose `brew install skip` compiled from source on the
    Intel runner for 20 of its 27 minutes. The toolchain and the SDK (8 GB) are
    downloaded each run: too big to cache usefully.
