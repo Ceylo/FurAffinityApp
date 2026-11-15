@@ -107,7 +107,7 @@ extension URLSession: HTTPDataSource {
                     throw CloudflareChallengeRequired()
                 }
 
-                throw Error.failureStatus(description:  "\(url): request failed with status \(httpResponse.statusCode) and response \(httpResponse)")
+                throw Error.failureStatus(description:  "\(url): request failed with status \(httpResponse.statusCode)")
             }
 
             if httpResponse.statusCode == 400 {

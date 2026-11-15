@@ -168,6 +168,8 @@ enum BackgroundRefreshManager {
             previews = try await session.notificationPreviews()
             endChallengeOutage()
         } catch is CloudflareChallengeRequired {
+            // An expired task fails the resolver too, which says nothing about the clearance.
+            guard !Task.isCancelled else { return .stoppedBySystem }
             // Leave the pending queue intact so a previously-stranded remainder isn't lost.
             if recordChallengeFailure() {
                 logger.warning("CF challenge not resolved in background again; posting notification")
@@ -177,7 +179,11 @@ enum BackgroundRefreshManager {
             }
             return .cloudflareChallenge
         } catch {
-            logger.error("Background refresh failed: \(error)")
+            if isCancellationError(error) {
+                logger.info("Background refresh cancelled: \(error)")
+            } else {
+                logger.error("Background refresh failed: \(error)")
+            }
             return BackgroundRefreshOutcome(classifying: error)
         }
 
@@ -352,11 +358,16 @@ enum BackgroundRefreshManager {
         UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: [challengeFailureNotificationIdentifier])
     }
 
-    // The next run often clears a lone challenge, so only a second one in a row notifies.
     static func recordChallengeFailure() -> Bool {
         let streak = Defaults[.challengeFailureStreak] + 1
         Defaults[.challengeFailureStreak] = streak
-        return streak >= 2
+        return shouldNotifyChallenge(streak: streak)
+    }
+
+    // The next run often clears a lone challenge, so only a second one with no success
+    // in between notifies; skips and network failures don't break the streak.
+    static func shouldNotifyChallenge(streak: Int) -> Bool {
+        streak >= 2
     }
 
     private static func postChallengeFailureNotification(soundEnabled: Bool) async {

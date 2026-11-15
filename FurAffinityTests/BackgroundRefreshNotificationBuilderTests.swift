@@ -611,20 +611,6 @@ struct BackgroundRefreshNotificationBuilderTests {
 
     // MARK: - Overlapping runs
 
-    @Test func challengeNotification_waitsForASecondFailureInARow() {
-        let saved = (Defaults[.challengeFailureStreak], Defaults[.challengeNotificationPosted])
-        defer { (Defaults[.challengeFailureStreak], Defaults[.challengeNotificationPosted]) = saved }
-        Defaults[.challengeFailureStreak] = 0
-        Defaults[.challengeNotificationPosted] = false
-
-        #expect(!BackgroundRefreshManager.recordChallengeFailure())
-        #expect(BackgroundRefreshManager.recordChallengeFailure())
-        #expect(BackgroundRefreshManager.recordChallengeFailure())
-
-        BackgroundRefreshManager.endChallengeOutage()
-        #expect(!BackgroundRefreshManager.recordChallengeFailure())
-    }
-
     @Test func runGate_refusesASecondRunUntilTheFirstLeaves() {
         let gate = BackgroundRefreshRunGate()
         #expect(gate.tryEnter())
@@ -642,6 +628,12 @@ struct BackgroundRefreshNotificationBuilderTests {
     }
 
     // MARK: - CloudFlare challenge failure notification
+
+    @Test func challengeNotification_waitsForASecondFailureInARow() {
+        #expect(!BackgroundRefreshManager.shouldNotifyChallenge(streak: 1))
+        #expect(BackgroundRefreshManager.shouldNotifyChallenge(streak: 2))
+        #expect(BackgroundRefreshManager.shouldNotifyChallenge(streak: 3))
+    }
 
     @Test func challengeFailureNotificationContent() {
         let content = BackgroundRefreshManager.buildChallengeFailureNotification()

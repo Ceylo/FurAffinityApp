@@ -10,7 +10,7 @@ import SwiftUI
 
 struct BackgroundRefreshHistoryView: View {
     var body: some View {
-        // Read once per push: runs only land while the app is in the background.
+        // Not @Default: Android's substitute only takes a Bool, so this doesn't observe the key.
         BackgroundRefreshHistoryList(records: Defaults[.backgroundRefreshHistory], now: Date())
             .navigationTitle("Background refreshes")
     }
