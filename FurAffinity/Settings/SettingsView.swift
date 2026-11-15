@@ -78,9 +78,6 @@ struct SettingsView: View {
             }
             
             Section {
-                NavigationLink("Background refresh history") {
-                    BackgroundRefreshHistoryView()
-                }
                 Toggle("Send crash reports", isOn: $crashReportingEnabled)
                     .onChange(of: crashReportingEnabled) { _, enabled in
                         CrashReporting.settingChanged(enabled: enabled)
@@ -109,6 +106,10 @@ struct SettingsView: View {
 
                 Button("Clear Application Logs", role: .destructive) {
                     PersistentLogStore.shared.clear()
+                }
+                
+                NavigationLink("Background refresh history") {
+                    BackgroundRefreshHistoryView()
                 }
 
                 Button("Delete cached files (\(cachedFileSize))") {
