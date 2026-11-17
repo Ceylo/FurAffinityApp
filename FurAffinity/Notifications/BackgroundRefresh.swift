@@ -150,9 +150,8 @@ enum BackgroundRefreshManager {
                 claimedAt = date
             }
         }
-        var reachedFA = false
         func refundIfFANotReached() async {
-            guard !reachedFA, let claimedAt else { return }
+            guard let claimedAt else { return }
             logger.info("Refunding the budgeted fetch: FA was not reached")
             await refundBudgetedFetch(claimedAt: claimedAt)
         }
@@ -175,7 +174,7 @@ enum BackgroundRefreshManager {
                 logger.info("No valid FA session for background refresh (user likely logged out)")
                 return .skipped(.loggedOut)
             }
-            reachedFA = true
+            claimedAt = nil
             submissions = try await session.submissionPreviews(from: nil)
             notes = try await session.notePreviews(from: .inbox)
             previews = try await session.notificationPreviews()

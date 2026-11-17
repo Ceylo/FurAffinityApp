@@ -89,9 +89,7 @@ public final class CloudflareChallengeCoordinator {
     }
     private static let defaultBackgroundResolve: @Sendable @MainActor () async -> Bool = {
         let held = Bool.random()
-        let arm = held ? "held" : "tick"
-        logger.debug("[CFPROBE] background arm=\(arm)")
-        return await headlessResolve(label: "background arm=\(arm)", holdsPendingCall: held)()
+        return await headlessResolve(label: "background arm=\(held ? "held" : "tick")", holdsPendingCall: held)()
     }
     // A visible 1×1 view never cleared a challenge passively (0 of 36), while this
     // headless one clears most.

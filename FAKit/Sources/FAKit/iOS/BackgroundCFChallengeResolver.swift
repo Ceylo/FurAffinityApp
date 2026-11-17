@@ -97,7 +97,7 @@ final class BackgroundCFChallengeResolver: CFProbingNavigationDelegate {
                                 contentWorld: CFChallengeProbe.world
                             )
                         } catch {
-                            try? await Task.sleep(for: .milliseconds(100))
+                            try? await Task.sleep(for: .seconds(1))
                         }
                     }
                 }

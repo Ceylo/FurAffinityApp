@@ -138,9 +138,7 @@ struct BackgroundRefreshBudget: Codable, Equatable, Defaults.Serializable {
     }
 
     mutating func refundFetch(at date: Date) {
-        if let index = fetchDates.firstIndex(of: date) {
-            fetchDates.remove(at: index)
-        }
+        fetchDates.removeAll { $0 == date }
     }
 
     func nextRunDate(after now: Date, calendar: Calendar) -> Date {
