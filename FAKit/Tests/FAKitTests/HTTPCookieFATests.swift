@@ -92,6 +92,17 @@ struct HTTPCookieFATests {
         #expect(cookie.isSecure)
     }
 
+    @Test func loggingDescriptionShowsOnlyTheClearanceExpiry() throws {
+        let expires = Date(timeIntervalSinceReferenceDate: 815_000_000)
+        let clearance = clearance(value: "abc123", expires: expires)
+        #expect(clearance.loggingDescription.hasSuffix(", expires=\(try #require(clearance.expiresDate).ISO8601Format())]"))
+        let other = try #require(HTTPCookie.plain(
+            name: "a", value: "v", domain: ".furaffinity.net", path: "/",
+            expires: expires, isSecure: true
+        ))
+        #expect(!other.loggingDescription.contains("expires="))
+    }
+
     @Test func normalizedClearanceReplaysFromStorageForFAURL() {
         let storage = HTTPCookieStorage.sharedCookieStorage(
             forGroupContainerIdentifier: "test.cf.normalize"
