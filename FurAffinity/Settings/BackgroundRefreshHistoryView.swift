@@ -9,10 +9,19 @@ import Defaults
 import SwiftUI
 
 struct BackgroundRefreshHistoryView: View {
+    // Not private: skipstone can't bridge a private @State/@Environment.
+    @State var records = Defaults[.backgroundRefreshHistory]
+    @State var now = Date()
+
     var body: some View {
-        // Not @Default: Android's substitute only takes a Bool, so this doesn't observe the key.
-        BackgroundRefreshHistoryList(records: Defaults[.backgroundRefreshHistory], now: Date())
+        BackgroundRefreshHistoryList(records: records, now: now)
             .navigationTitle("Background refreshes")
+            .task {
+                for await _ in Defaults.updates([.backgroundRefreshHistory]) {
+                    records = Defaults[.backgroundRefreshHistory]
+                    now = Date()
+                }
+            }
     }
 }
 
