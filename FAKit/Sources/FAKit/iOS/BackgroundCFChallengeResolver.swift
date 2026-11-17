@@ -24,8 +24,11 @@ final class BackgroundCFChallengeResolver: CFProbingNavigationDelegate {
     private var continuation: CheckedContinuation<Bool, Never>?
     private var timeoutTask: Task<Void, Never>?
     private var tickTask: Task<Void, Never>?
+    private var holdTask: Task<Void, Never>?
+    private let holdsPendingCall: Bool
 
-    init(label: String) {
+    init(label: String, holdsPendingCall: Bool = false) {
+        self.holdsPendingCall = holdsPendingCall
         super.init(probe: CFChallengeProbe(label: label))
     }
 
@@ -80,6 +83,22 @@ final class BackgroundCFChallengeResolver: CFProbingNavigationDelegate {
                     } else if probe.interactionRequired {
                         logger.debug("[CFPROBE] \(probe.label) interaction required")
                         self.finish(success: false)
+                    }
+                }
+            }
+
+            if holdsPendingCall {
+                holdTask = Task { [weak self] in
+                    while !Task.isCancelled {
+                        guard let webView = self?.webView else { return }
+                        do {
+                            _ = try await webView.callAsyncJavaScript(
+                                "await new Promise(r => setTimeout(r, 2000)); return 1",
+                                contentWorld: CFChallengeProbe.world
+                            )
+                        } catch {
+                            try? await Task.sleep(for: .milliseconds(100))
+                        }
                     }
                 }
             }
@@ -149,6 +168,8 @@ final class BackgroundCFChallengeResolver: CFProbingNavigationDelegate {
         timeoutTask = nil
         tickTask?.cancel()
         tickTask = nil
+        holdTask?.cancel()
+        holdTask = nil
         webView?.navigationDelegate = nil
         webView = nil
         continuation?.resume(returning: success)

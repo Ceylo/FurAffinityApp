@@ -87,17 +87,27 @@ public final class CloudflareChallengeCoordinator {
     private static let defaultIsInBackground: @Sendable @MainActor () -> Bool = {
         UIApplication.shared.applicationState == .background
     }
-    private static let defaultBackgroundResolve = headlessResolve(label: "background")
+    private static let defaultBackgroundResolve: @Sendable @MainActor () async -> Bool = {
+        let held = Bool.random()
+        let arm = held ? "held" : "tick"
+        logger.debug("[CFPROBE] background arm=\(arm)")
+        return await headlessResolve(label: "background arm=\(arm)", holdsPendingCall: held)()
+    }
     // A visible 1×1 view never cleared a challenge passively (0 of 36), while this
     // headless one clears most.
     private static let defaultForegroundResolve: (@Sendable @MainActor () async -> Bool)? =
         headlessResolve(label: "foreground")
 
-    private static func headlessResolve(label: String) -> @Sendable @MainActor () async -> Bool {
+    private static func headlessResolve(
+        label: String,
+        holdsPendingCall: Bool = false
+    ) -> @Sendable @MainActor () async -> Bool {
         {
             let start = ContinuousClock.now
-            let resolved = await BackgroundCFChallengeResolver(label: label).resolve()
-            logger.debug("[CFPROBE] \(label) resolved=\(resolved) after \(ContinuousClock.now - start)")
+            let resolver = BackgroundCFChallengeResolver(label: label, holdsPendingCall: holdsPendingCall)
+            let resolved = await resolver.resolve()
+            let summary = resolver.probe?.summary() ?? ""
+            logger.debug("[CFPROBE] \(label) resolved=\(resolved) after \(ContinuousClock.now - start) \(summary)")
             return resolved
         }
     }
