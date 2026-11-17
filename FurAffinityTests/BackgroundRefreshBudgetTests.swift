@@ -215,6 +215,36 @@ struct BackgroundRefreshBudgetTests {
         #expect(budget.fetchDates == [day + 12 * 3600, day + 24 * 3600])
     }
 
+    @Test func refundFetch_freesTheSlotAndTheCount() {
+        let slots = slots()
+        var budget = BackgroundRefreshBudget()
+        budget.recordFetch(at: slots[3])
+        budget.refundFetch(at: slots[3])
+        #expect(budget.fetchDates.isEmpty)
+        #expect(budget.decision(now: slots[3] + 15 * 60, calendar: calendar) == .fetch)
+    }
+
+    @Test func refundedClaims_doNotFillTheWindow() {
+        var budget = BackgroundRefreshBudget()
+        let claims = slots().map { $0 + 10 * 60 }
+        for claim in claims { budget.recordFetch(at: claim) }
+        let tomorrow = slots(on: date(2026, 6, 11))
+        let now = tomorrow[0]
+        #expect(budget.decision(now: now, calendar: calendar) == .skip(nextSlot: tomorrow[1]))
+        budget.refundFetch(at: claims[0])
+        budget.refundFetch(at: claims[2])
+        #expect(budget.decision(now: now, calendar: calendar) == .fetch)
+    }
+
+    @Test func refundFetch_findsAClaimAfterACodableRoundTrip() throws {
+        let claim = Date(timeIntervalSinceReferenceDate: 784_000_000.123456)
+        var budget = BackgroundRefreshBudget()
+        budget.recordFetch(at: claim)
+        var decoded = try JSONDecoder().decode(BackgroundRefreshBudget.self, from: JSONEncoder().encode(budget))
+        decoded.refundFetch(at: claim)
+        #expect(decoded.fetchDates.isEmpty)
+    }
+
     // MARK: - Next run date
     @Test func nextRunDate_isAtLeastThirtyMinutesAway() {
         let now = slots()[3] - 5 * 60

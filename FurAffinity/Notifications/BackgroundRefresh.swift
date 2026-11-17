@@ -140,9 +140,21 @@ enum BackgroundRefreshManager {
         }
         defer { runGate.leave() }
 
-        if respectingBudget, let nextSlot = await claimBudgetedFetch() {
-            logger.info("Skipping background refresh: budget (next slot at \(nextSlot))")
-            return .notDue(next: nextSlot)
+        var claimedAt: Date?
+        if respectingBudget {
+            switch await claimBudgetedFetch() {
+            case .refused(let nextSlot):
+                logger.info("Skipping background refresh: budget (next slot at \(nextSlot))")
+                return .notDue(next: nextSlot)
+            case .granted(let date):
+                claimedAt = date
+            }
+        }
+        var reachedFA = false
+        func refundIfFANotReached() async {
+            guard !reachedFA, let claimedAt else { return }
+            logger.info("Refunding the budgeted fetch: FA was not reached")
+            await refundBudgetedFetch(claimedAt: claimedAt)
         }
 
         let settings = await UNUserNotificationCenter.current().notificationSettings()
@@ -163,6 +175,7 @@ enum BackgroundRefreshManager {
                 logger.info("No valid FA session for background refresh (user likely logged out)")
                 return .skipped(.loggedOut)
             }
+            reachedFA = true
             submissions = try await session.submissionPreviews(from: nil)
             notes = try await session.notePreviews(from: .inbox)
             previews = try await session.notificationPreviews()
@@ -170,6 +183,7 @@ enum BackgroundRefreshManager {
         } catch is CloudflareChallengeRequired {
             // An expired task fails the resolver too, which says nothing about the clearance.
             guard !Task.isCancelled else { return .stoppedBySystem }
+            await refundIfFANotReached()
             // Leave the pending queue intact so a previously-stranded remainder isn't lost.
             if recordChallengeFailure() {
                 logger.warning("CF challenge not resolved in background again; posting notification")
@@ -184,7 +198,11 @@ enum BackgroundRefreshManager {
             } else {
                 logger.error("Background refresh failed: \(error)")
             }
-            return BackgroundRefreshOutcome(classifying: error)
+            let outcome = BackgroundRefreshOutcome(classifying: error)
+            if case .network = outcome {
+                await refundIfFANotReached()
+            }
+            return outcome
         }
 
         var latestNotificationIDs = LatestNotificationIDs.load()

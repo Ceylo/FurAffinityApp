@@ -137,6 +137,12 @@ struct BackgroundRefreshBudget: Codable, Equatable, Defaults.Serializable {
         fetchDates.removeAll { $0 <= date - Self.window }
     }
 
+    mutating func refundFetch(at date: Date) {
+        if let index = fetchDates.firstIndex(of: date) {
+            fetchDates.remove(at: index)
+        }
+    }
+
     func nextRunDate(after now: Date, calendar: Calendar) -> Date {
         let nextSlot = BackgroundRefreshSlots(profile: profile).nextSlot(after: now, calendar: calendar)
         return max(nextSlot, now + Self.minimumRunInterval)
@@ -154,15 +160,25 @@ extension BackgroundRefreshManager {
         Defaults[.backgroundRefreshBudget].lastForegroundEnd = Date()
     }
 
+    enum BudgetClaim {
+        case granted(at: Date)
+        case refused(nextSlot: Date)
+    }
+
     @MainActor
-    static func claimBudgetedFetch() -> Date? {
+    static func claimBudgetedFetch() -> BudgetClaim {
         var budget = Defaults[.backgroundRefreshBudget]
         let now = Date()
         if case .skip(let nextSlot) = budget.decision(now: now, calendar: .current) {
-            return nextSlot
+            return .refused(nextSlot: nextSlot)
         }
         budget.recordFetch(at: now)
         Defaults[.backgroundRefreshBudget] = budget
-        return nil
+        return .granted(at: now)
+    }
+
+    @MainActor
+    static func refundBudgetedFetch(claimedAt date: Date) {
+        Defaults[.backgroundRefreshBudget].refundFetch(at: date)
     }
 }
