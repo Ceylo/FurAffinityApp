@@ -310,7 +310,7 @@ platform supplies `schedule`, `makeBackgroundSession`, `enrich(_:for:)` and
 - **Scheduling.** `FABackgroundRefreshJobService` is a one-off JobScheduler job (network
   required, persisted across reboots) set for the shared `BackgroundRefreshBudget`'s next
   slot, so it runs about 10 times a day, in the hours the user opens the app. A run that
-  fails Cloudflare's challenge or the network before FA's first page doesn't count. As on iOS,
+  a challenge, the network or the system stops before FA's first page doesn't count. As on iOS,
   `backgroundRefreshLifecycle()` schedules it each time the app goes to the background,
   and each run schedules the next once it is over: scheduling a job's id stops a run of
   it. Not WorkManager: it runs due work directly in a live

@@ -108,9 +108,6 @@ final class BackgroundCFChallengeResolver: CFProbingNavigationDelegate {
                 guard !Task.isCancelled else { return }
                 guard let self else { return }
                 logger.debug("[CFDIAG] CF background resolver: timeout after \(timeout)")
-                if let probe {
-                    logger.debug("[CFPROBE] \(probe.label) timeout: \(probe.summary())")
-                }
                 finish(success: false)
             }
         }

@@ -180,9 +180,9 @@ enum BackgroundRefreshManager {
             previews = try await session.notificationPreviews()
             endChallengeOutage()
         } catch is CloudflareChallengeRequired {
+            await refundIfFANotReached()
             // An expired task fails the resolver too, which says nothing about the clearance.
             guard !Task.isCancelled else { return .stoppedBySystem }
-            await refundIfFANotReached()
             // Leave the pending queue intact so a previously-stranded remainder isn't lost.
             if recordChallengeFailure() {
                 logger.warning("CF challenge not resolved in background again; posting notification")
@@ -198,8 +198,9 @@ enum BackgroundRefreshManager {
                 logger.error("Background refresh failed: \(error)")
             }
             let outcome = BackgroundRefreshOutcome(classifying: error)
-            if case .network = outcome {
-                await refundIfFANotReached()
+            switch outcome {
+            case .network, .stoppedBySystem: await refundIfFANotReached()
+            default: break
             }
             return outcome
         }
