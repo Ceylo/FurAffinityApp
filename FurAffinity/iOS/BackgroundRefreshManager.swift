@@ -28,7 +28,7 @@ private final class BackgroundRefreshTaskRunner: @unchecked Sendable {
             let outcome = await BackgroundRefreshManager.performFetchAndNotify()
             run.record(outcome)
             let success = switch outcome {
-            case .network, .serverError, .failed, .stoppedBySystem: false
+            case .unreachable, .network, .serverError, .failed, .stoppedBySystem: false
             case .fetched, .cloudflareChallenge, .interruptedByAppOpen, .notDue, .skipped: true
             }
             BackgroundRefreshManager.schedule()

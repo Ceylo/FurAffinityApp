@@ -35,8 +35,8 @@ struct BackgroundRefreshHistoryTests {
     @Test func classifiesErrors() {
         #expect(BackgroundRefreshOutcome(classifying: CancellationError()) == .stoppedBySystem)
         #expect(BackgroundRefreshOutcome(classifying: URLError(.cancelled)) == .stoppedBySystem)
-        let offline = URLError(.notConnectedToInternet)
-        #expect(BackgroundRefreshOutcome(classifying: offline) == .network(offline.localizedDescription))
+        let timedOut = URLError(.timedOut)
+        #expect(BackgroundRefreshOutcome(classifying: timedOut) == .network(timedOut.localizedDescription))
         struct Unexpected: LocalizedError { var errorDescription: String? { "parse failed" } }
         #expect(BackgroundRefreshOutcome(classifying: Unexpected()) == .failed("parse failed"))
     }
@@ -44,9 +44,13 @@ struct BackgroundRefreshHistoryTests {
     @Test func classifiesPlatformErrors() {
         #if FA_SKIP_MODULE
         #expect(BackgroundRefreshOutcome(classifying: FANativeTransportError.transportFailed("reset")) == .network("reset"))
+        let noHost = "java.net.UnknownHostException: Unable to resolve host"
+        #expect(BackgroundRefreshOutcome(classifying: FANativeTransportError.transportFailed(noHost)) == .unreachable(noHost))
         let status = FAHTTPError.failureStatus(url: URL(string: "https://www.furaffinity.net/")!, code: 503)
         #expect(BackgroundRefreshOutcome(classifying: status) == .serverError(status.localizedDescription))
         #else
+        let offline = URLError(.notConnectedToInternet)
+        #expect(BackgroundRefreshOutcome(classifying: offline) == .unreachable(offline.localizedDescription))
         let status = URLSession.Error.failureStatus(description: "status 503")
         #expect(BackgroundRefreshOutcome(classifying: status) == .serverError("status 503"))
         #endif
@@ -69,6 +73,7 @@ struct BackgroundRefreshHistoryTests {
             record(now + 2, .skipped(.loggedOut)),
             record(now + 3, .interruptedByAppOpen),
             record(now + 4, .notDue(next: now + 3_600)),
+            record(now + 5, .unreachable("no route")),
         ]
         let decoded = try JSONDecoder().decode([BackgroundRefreshRecord].self, from: JSONEncoder().encode(records))
         #expect(decoded == records)

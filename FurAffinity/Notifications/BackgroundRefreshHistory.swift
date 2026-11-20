@@ -12,6 +12,7 @@ import Foundation
 enum BackgroundRefreshOutcome: Codable, Equatable {
     case fetched(NewContent)
     case cloudflareChallenge
+    case unreachable(String)
     case network(String)
     case serverError(String)
     case stoppedBySystem
@@ -53,11 +54,22 @@ enum BackgroundRefreshOutcome: Codable, Equatable {
         switch error {
         case _ where isCancellationError(error):
             self = .stoppedBySystem
+        case _ where BackgroundRefreshManager.isUnreachable(error):
+            self = .unreachable(Self.message(of: error))
         case let error as URLError:
             self = .network(error.localizedDescription)
         default:
             self = Self.platformOutcome(for: error) ?? .failed(error.localizedDescription)
         }
+    }
+
+    private static func message(of error: Error) -> String {
+        #if FA_SKIP_MODULE
+        if case let FANativeTransportError.transportFailed(message) = error {
+            return message
+        }
+        #endif
+        return error.localizedDescription
     }
 
     private static func platformOutcome(for error: Error) -> Self? {

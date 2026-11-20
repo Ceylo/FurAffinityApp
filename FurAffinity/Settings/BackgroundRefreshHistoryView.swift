@@ -103,6 +103,7 @@ struct BackgroundRefreshRow: View {
         case .fetched(let content):
             content.total == 0 ? "No new content" : "\(content.total) new: \(Self.describe(content))"
         case .cloudflareChallenge: "CloudFlare check not passed"
+        case .unreachable: "FurAffinity unreachable"
         case .network: "Network problem"
         case .serverError: "FurAffinity server error"
         case .stoppedBySystem: "Stopped by the system"
@@ -121,7 +122,7 @@ struct BackgroundRefreshRow: View {
 
     private var detail: String? {
         switch record.outcome {
-        case .network(let message), .serverError(let message), .failed(let message): message
+        case .unreachable(let message), .network(let message), .serverError(let message), .failed(let message): message
         default: nil
         }
     }
@@ -131,7 +132,7 @@ struct BackgroundRefreshRow: View {
         case .fetched(let content): content.total == 0 ? .gray : .green
         case .skipped, .notDue: .gray
         case .cloudflareChallenge, .stoppedBySystem, .interruptedByAppOpen: .orange
-        case .network, .serverError, .failed: .red
+        case .unreachable, .network, .serverError, .failed: .red
         }
     }
 
@@ -173,7 +174,8 @@ struct BackgroundRefreshRow: View {
             BackgroundRefreshRecord(start: now - 600, end: now - 594, outcome: .fetched(.init(submissions: 2, notes: 1))),
             BackgroundRefreshRecord(start: now - 4_000, end: now - 3_996, outcome: .fetched(.init())),
             BackgroundRefreshRecord(start: now - 9_000, end: now - 8_979, outcome: .cloudflareChallenge),
-            BackgroundRefreshRecord(start: now - 20_000, end: now - 19_998, outcome: .network("The Internet connection appears to be offline.")),
+            BackgroundRefreshRecord(start: now - 20_000, end: now - 19_998, outcome: .unreachable("The Internet connection appears to be offline.")),
+            BackgroundRefreshRecord(start: now - 30_000, end: now - 29_940, outcome: .network("The request timed out.")),
             BackgroundRefreshRecord(start: now - 90_000, end: now - 90_000, outcome: .notDue(next: now - 86_000)),
             BackgroundRefreshRecord(start: now - 100_000, end: now - 99_970, outcome: .stoppedBySystem),
         ], now: now)
