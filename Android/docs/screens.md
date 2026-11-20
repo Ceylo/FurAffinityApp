@@ -171,10 +171,13 @@ until the user first adjusts it, since the sheet first reports a height ~129 px 
 
 A story's cover, download and Save/Share come from the shared `SubmissionTextContent`.
 Only the reader is forked: `StoryReaderView` builds its `Content` through
-`StoryReaderView.Content.load(data:filename:documentUrl:)` on both platforms. The
-Android reader shows txt and md from FAKit's `StoryText`, one `Text` per line in a
-`LazyVStack` so Compose never measures a whole novel at once; other formats get "Open in
-another app" (`FAMediaBridge.open`).
+`StoryReaderView.Content.load(data:filename:documentUrl:)` on both platforms. Both read
+all five formats with FAKit's shared `StoryDocument`; on Android, pdf pages come from
+PdfBox-Android (`FAPDFTextBridge.kt`), and docx and rtf from FAKit's `ZipEntryReader` and
+`RTFTextParser`. The reader is a `fullScreenCover`, Material's full-screen dialog, since a
+sheet stops at 640 dp; "Open with…" sits in its overflow menu and shows the system
+chooser. As on an iPhone, a phone stays portrait except in the reader
+(`FAOrientationBridge.kt`); a tablet rotates freely.
 
 Music shares the iOS views; only `AudioPlaybackController` is forked, with the iOS API,
 and the play button, a Compose `FAPlayButton` shaped like the system media player's.
@@ -183,8 +186,7 @@ transport, which can't cancel an exchange and holds a permit for the whole trans
 Leaving the submission stops playback through `isPresented`, which a screen pushed on top
 leaves true, so music keeps playing under the comments or the user page, as on iOS.
 
-Not ported, each an Apple-only stack: pdf/rtf/docx reflow, the QuickLook "Original"
-view and the reader's landscape gate.
+Not ported, an Apple-only stack: the QuickLook "Original" view.
 
 A download still challenged after the repair fails instead of taking the WebView
 fallback, which reads back a page and so never returns a file.
@@ -309,8 +311,7 @@ platform supplies `schedule`, `makeBackgroundSession`, `enrich(_:for:)` and
 
 - **Scheduling.** `FABackgroundRefreshJobService` is a one-off JobScheduler job (network
   required, persisted across reboots) set for the shared `BackgroundRefreshBudget`'s next
-  slot, so it runs about 10 times a day, in the hours the user opens the app. A run that
-  a challenge, the network or the system stops before FA's first page doesn't count. As on iOS,
+  slot, so it runs about 10 times a day, in the hours the user opens the app. As on iOS,
   `backgroundRefreshLifecycle()` schedules it each time the app goes to the background,
   and each run schedules the next once it is over: scheduling a job's id stops a run of
   it. Not WorkManager: it runs due work directly in a live
@@ -322,6 +323,17 @@ platform supplies `schedule`, `makeBackgroundSession`, `enrich(_:for:)` and
   `Background refresh run started (standby bucket: …, charging: …, device idle: …)` line
   and an `ended after` one, or a `Skipping` one while the app is in the foreground: a
   tester's exported log shows the actual frequency.
+- **Retries.** Each run that claimed a budget slot logs `Background refresh outcome: …`. A
+  run that never reached furaffinity.net (DNS, no route, cancelled first) is refunded and
+  retried after 5 min; one whose Cloudflare challenge isn't passed before FA's first page is
+  refunded too, but owes no retry. One that did stays counted, so FA never sees more than 12 fetches a
+  day: its retry draws on an allowance of 2 more, and is admitted at once after an interruption,
+  5 min after a network failure, and 30 min after an FA error. Each failure like the last
+  doubles its delay, until it would pass the average gap between slots (2.4 h): the slots
+  then take over, and a completed run starts over. The app schedules no retry
+  sooner than 5 min; the immediate one is the system's own retry of a run it stopped, which
+  waits for that run to unwind rather than skip it as already running. Opening the app
+  drops an owed retry and its backoff.
 - **A session without a WebView.** JobScheduler may start the process cold, with no
   `FAWebSessionView` mounted, so `FAWebSession.makeBackgroundSession` reads the jar
   through `CookieManager` (`cookieJarHeaderProvider`, HttpOnly cookies included) and

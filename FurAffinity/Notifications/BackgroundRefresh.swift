@@ -140,20 +140,18 @@ enum BackgroundRefreshManager {
         }
         defer { runGate.leave() }
 
+        guard !Task.isCancelled else {
+            return .stoppedBySystem
+        }
         var claimedAt: Date?
         if respectingBudget {
             switch await claimBudgetedFetch() {
-            case .refused(let nextSlot):
+            case .denied(let nextSlot):
                 logger.info("Skipping background refresh: budget (next slot at \(nextSlot))")
                 return .notDue(next: nextSlot)
             case .granted(let date):
                 claimedAt = date
             }
-        }
-        func refundIfFANotReached() async {
-            guard let claimedAt else { return }
-            logger.info("Refunding the budgeted fetch: FA was not reached")
-            await refundBudgetedFetch(claimedAt: claimedAt)
         }
 
         let settings = await UNUserNotificationCenter.current().notificationSettings()
@@ -161,10 +159,38 @@ enum BackgroundRefreshManager {
             logger.info(
                 "Skipping background refresh because authorization status is \(settings.authorizationStatus.rawValue)"
             )
+            await settleBudgetedFetch(.completed, claimedAt: claimedAt)
             return .skipped(.notificationsOff)
         }
-        let soundEnabled = settings.soundSetting == .enabled
 
+        var sessionBuilt = false
+        do {
+            let outcome = try await fetchAndNotify(soundEnabled: settings.soundSetting == .enabled, sessionBuilt: &sessionBuilt)
+            await settleBudgetedFetch(outcome.budget, claimedAt: claimedAt)
+            return outcome.history
+        } catch {
+            let outcome: BackgroundRefreshBudget.Outcome = switch (isUnreachable(error), sessionBuilt) {
+            case (true, false): .unreachedFA
+            case (true, true): .unreachableAfterFA
+            case (false, _): Task.isCancelled || isCancellationError(error) ? .interrupted : .faError
+            }
+            await settleBudgetedFetch(outcome, claimedAt: claimedAt)
+            if isCancellationError(error) {
+                logger.info("Background refresh cancelled: \(error)")
+            } else {
+                logger.error("Background refresh failed: \(error)")
+            }
+            return BackgroundRefreshOutcome(classifying: error)
+        }
+    }
+
+    private static func fetchAndNotify(
+        soundEnabled: Bool,
+        sessionBuilt: inout Bool
+    ) async throws -> (budget: BackgroundRefreshBudget.Outcome, history: BackgroundRefreshOutcome) {
+        guard !Task.isCancelled else {
+            return (.unreachedFA, .stoppedBySystem)
+        }
         let submissions: [FASubmissionPreview]
         let notes: [FANotePreview]
         let previews: FANotificationPreviews
@@ -172,17 +198,16 @@ enum BackgroundRefreshManager {
             // Building the session fetches its first page, which can be challenged too.
             guard let session = try await makeBackgroundSession() else {
                 logger.info("No valid FA session for background refresh (user likely logged out)")
-                return .skipped(.loggedOut)
+                return (.completed, .skipped(.loggedOut))
             }
-            claimedAt = nil
+            sessionBuilt = true
             submissions = try await session.submissionPreviews(from: nil)
             notes = try await session.notePreviews(from: .inbox)
             previews = try await session.notificationPreviews()
             endChallengeOutage()
         } catch is CloudflareChallengeRequired {
-            await refundIfFANotReached()
             // An expired task fails the resolver too, which says nothing about the clearance.
-            guard !Task.isCancelled else { return .stoppedBySystem }
+            guard !Task.isCancelled else { return (.interrupted, .stoppedBySystem) }
             // Leave the pending queue intact so a previously-stranded remainder isn't lost.
             if recordChallengeFailure() {
                 logger.warning("CF challenge not resolved in background again; posting notification")
@@ -190,19 +215,7 @@ enum BackgroundRefreshManager {
             } else {
                 logger.warning("CF challenge not resolved in background; waiting for the next run")
             }
-            return .cloudflareChallenge
-        } catch {
-            if isCancellationError(error) {
-                logger.info("Background refresh cancelled: \(error)")
-            } else {
-                logger.error("Background refresh failed: \(error)")
-            }
-            let outcome = BackgroundRefreshOutcome(classifying: error)
-            switch outcome {
-            case .network, .stoppedBySystem: await refundIfFANotReached()
-            default: break
-            }
-            return outcome
+            return (sessionBuilt ? .completed : .challenged, .cloudflareChallenge)
         }
 
         var latestNotificationIDs = LatestNotificationIDs.load()
@@ -240,21 +253,21 @@ enum BackgroundRefreshManager {
         // A run cancelled because the app came back has had its queue discarded already.
         guard !Task.isCancelled else {
             logger.info("Background refresh cancelled before queueing \(records.count) notifications")
-            return .stoppedBySystem
+            return (.interrupted, .stoppedBySystem)
         }
         Defaults[.pendingNotificationQueue] = enqueue(records, into: Defaults[.pendingNotificationQueue])
         latestNotificationIDs.merge(LatestNotificationIDs(submissions: submissions, notes: notes, previews: previews))
         latestNotificationIDs.save()
 
-        await flushQueue(soundEnabled: soundEnabled)
-        return .fetched(.init(
+        let budgetOutcome = await flushQueue(soundEnabled: soundEnabled)
+        return (budgetOutcome, .fetched(.init(
             submissions: newSubmissions.count,
             notes: newNotes.count,
             submissionComments: newSubmissionComments.count,
             journalComments: newJournalComments.count,
             shouts: newShouts.count,
             journals: newJournals.count
-        ))
+        )))
     }
 
     static func applyPreferences(
@@ -671,7 +684,7 @@ enum BackgroundRefreshManager {
         }
     }
 
-    private static func flushQueue(soundEnabled: Bool) async {
+    private static func flushQueue(soundEnabled: Bool) async -> BackgroundRefreshBudget.Outcome {
         let outcome = await flushInOrder(
             Defaults[.pendingNotificationQueue],
             maxConcurrent: maxConcurrentPreparations,
@@ -682,5 +695,6 @@ enum BackgroundRefreshManager {
         if outcome.postedCount > 0 {
             logger.info("Scheduled \(outcome.postedCount) local notification(s) for background refresh")
         }
+        return outcome.cancelled ? .interrupted : .completed
     }
 }
