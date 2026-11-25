@@ -77,6 +77,8 @@ final class CFChallengeProbe {
     private(set) var clearance: HTTPCookie?
     private var sawClearance: Bool { clearance != nil }
     private var lastSnapshot: FAInterstitial.CFDOMSnapshot?
+    private var tickSnapshot: FAInterstitial.CFDOMSnapshot?
+    private var pageFinishedAt: Date?
     private var navigations = 0
     private var finishes = 0
     private var lastStatus: Int?
@@ -115,6 +117,7 @@ final class CFChallengeProbe {
 
     func navigationStarted(_ url: URL?) {
         navigations += 1
+        pageFinishedAt = nil
         log("\(t) nav#\(navigations) start \(url?.absoluteString ?? "nil")")
     }
 
@@ -124,6 +127,7 @@ final class CFChallengeProbe {
 
     func navigationFinished(_ url: URL?) {
         finishes += 1
+        pageFinishedAt = Date()
         log("\(t) finish#\(finishes) \(url?.absoluteString ?? "nil")")
     }
 
@@ -157,6 +161,7 @@ final class CFChallengeProbe {
         let snapshotResult = await snapshotEval
         let sampleResult = await sampleEval
         let snapshot = known ?? FAInterstitial.challengeSnapshot(fromEvaluated: snapshotResult?.value)
+        tickSnapshot = snapshot
         lastSnapshot = snapshot ?? lastSnapshot
 
         var parts = [t]
@@ -186,9 +191,8 @@ final class CFChallengeProbe {
     }
 
     var interactionRequired: Bool {
-        lastSnapshot.map {
-            FAInterstitial.interactionRequired(snapshot: $0, elapsed: Date().timeIntervalSince(startedAt))
-        } ?? false
+        guard let tickSnapshot, let pageFinishedAt else { return false }
+        return FAInterstitial.interactionRequired(snapshot: tickSnapshot, elapsed: Date().timeIntervalSince(pageFinishedAt))
     }
 
     func summary() -> String {
