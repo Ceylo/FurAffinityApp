@@ -77,11 +77,11 @@ SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Library/Android/sdk}}"
 ADB="$SDK/platform-tools/adb"
 # shellcheck source=Scripts/Android/adb-state.sh
 source "$(dirname "${BASH_SOURCE[0]}")/adb-state.sh"
-[[ -x "$ADB" ]] || die "$ADB is missing — run \`skip android sdk install\`"
+[[ -x "$ADB" ]] || die "$ADB is missing — run \`Scripts/Android/skip android sdk install\`"
 export ANDROID_HOME="$SDK"
 
 NDK="$(ls -d "$SDK"/ndk/* 2>/dev/null | sort -V | tail -1)"
-[[ -n "$NDK" ]] || die "no NDK in $SDK/ndk — install one with \`skip android sdk install\`"
+[[ -n "$NDK" ]] || die "no NDK in $SDK/ndk — install one with \`Scripts/Android/skip android sdk install\`"
 
 if [[ "$COMMAND" == cpu ]]; then
     [[ -f "$NDK/simpleperf/app_profiler.py" ]] || die "no simpleperf scripts under $NDK"
@@ -109,6 +109,11 @@ if [[ "$COMMAND" == cpu ]]; then
 fi
 
 # --- require a booted device ------------------------------------------------
+
+# Never the PC's emulator: its timings would measure the PC.
+# shellcheck source=Scripts/Android/android-target.sh
+source "$(dirname "${BASH_SOURCE[0]}")/android-target.sh"
+select_android_target local
 
 [[ "$(adb_state)" == device ]] \
     || die "no device — run Scripts/Android/start-emulator.sh (or set ANDROID_SERIAL)"

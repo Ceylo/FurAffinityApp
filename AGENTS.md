@@ -18,15 +18,17 @@ the whole tree, so every source it must not build carries `#if !FA_SKIP_MODULE`.
 far: login (shared `HomeView` + autologin), the Followed feed, the submission screen
 (images, stories, music, comments, Save/Share, "Send a Note"), Notifications (with the
 journal screen and swipe-to-delete behind an Undo snackbar), Notes, the user page with
-its gallery, favorites, journal list and watchlists, the Profile tab, Settings, and
-local notifications from a background refresh (`screens.md` § Local notifications). Not
-ported: Explore. `Android/README.md` indexes the topic docs under
+its gallery, favorites, journal list and watchlists, the Profile tab, Settings, Explore
+(search, its filters sheet and tag editor), and local notifications from a background
+refresh (`screens.md` § Local notifications). `Android/README.md` indexes the topic docs under
 `Android/docs/`; read the relevant one before touching Android code. What every session
 needs to know:
 
 - **FAKit carries the skipstone plugin too**, so it owns the Android web layer
   (`FAKit/Sources/FAKit/Android/`); its basenames share the uniqueness rule below. The
   iOS app pays 37 MB Release instead of 27 for it.
+- **Skip CLI**: `Scripts/Android/skip <args>`, the version the manifests pin, never
+  Homebrew's `skip` — `build-and-run.md` § Run.
 - **Logging**: `#if canImport(os) import os #else import OSCompat`. `OSCompat` (in the
   sibling `FALogging/` package) must **not** be named `os`, and FAKit gates SwiftUI on
   `#if !os(Android)`, never `canImport` — `build-and-run.md` § Module-name poisoning.
@@ -40,6 +42,10 @@ needs to know:
   `JSONSerialization`), `Kingfisher`, which builds for Android, so `FAImage` is a real
   `KFImage` on both platforms, and five for dependency identity only: `skip-web`,
   `skip-bridge`, `skip-model`, `skip-android-bridge`, `skip-fuse` — `forks.md`.
+- **Never go against Material Design on Android.** iOS parity stops at Material's spec:
+  before patching a fork for parity, check the patch keeps to Material 3; if it wouldn't,
+  use the Material pattern in the app instead (a reader that must fill a landscape phone
+  is a `.fullScreenCover`, not a sheet past Material's 640 dp cap).
 - **Pages and images share one `OkHttpClient`** on Android (`FAHttpClient.kt`), because
   Cloudflare judges a connection and a challenge is repaired by evicting it — `images.md`,
   `cloudflare-and-login.md`. HTTP/2 is measured and off.
@@ -60,7 +66,7 @@ needs to know:
 
 **App:**
 - `iOS/FurAffinityApp.swift`: entry point, Amplitude init, `@UIApplicationDelegateAdaptor`.
-- `iOS/AppDelegate.swift`: `OrientationGate`/`DeviceOrientationControl` — app is portrait everywhere except the landscape-capable story reader (iPhone only; iPad rotates freely).
+- `iOS/AppDelegate.swift`: `OrientationGate`/`DeviceOrientationControl` — app is portrait everywhere except the landscape-capable story reader (iPhone only; iPad rotates freely). Android: `FAOrientationBridge.kt`, phones only.
 - `Model.swift`: `@Observable @MainActor` — session, feeds, search results/query, notes, notifications, autorefresh, error storage.
 - `Helpers/FATarget.swift`: FA URL → navigation target.
 - `Helpers/iOS/InAppNavigation.swift` · `Helpers/Android/InAppNavigation+Android.swift`: `FATarget` → destination view.
@@ -75,7 +81,7 @@ needs to know:
 - `FAKit/iOS/FALoginView.swift`: login web view + cookie cache.
 - `FAPages/FAURLs.swift`: canonical FA URLs + parsing helpers.
 - `FAPages/FASearchPage.swift` + `FASearchQuery.swift`: search results parser and typed query (keywords, tag include/exclude, author `@lower` scope, rating/type/gender, date range, sort). `FAUsername.swift`: shared username validator.
-- `FAKit/StoryDocument/iOS/`: extracts reflowing rich text from downloaded story documents — `StoryDocument` (entry point, dispatches by extension: txt/md/rtf/pdf/docx), `PDFReflow`, `DocxTextParser`. Runs carry only font size + traits (no color) so the reader stays correct in light/dark. Bundled Roboto fonts live in `FAKit/Resources/Fonts/`.
+- `FAKit/StoryDocument/`: extracts reflowing rich text from downloaded story documents, shared by both platforms — `StoryDocument` (entry point, dispatches by extension: txt/md/rtf/pdf/docx; `paragraphs(from:)` for Android), `PDFReflow` (over `PDFPageText` pages from `iOS/PDFKitPageSource` or Android's PdfBox bridge), `DocxTextParser`, `RTFTextParser` (Android; iOS keeps the system importer). Runs carry neutral `StoryFont` size + traits (no color) so the reader stays correct in light/dark; `iOS/StoryDocument+UIKit` maps them to UIKit. Bundled Roboto fonts live in `FAKit/Resources/Fonts/`.
 
 `FAPages` parsers: immutable parsed fields, SwiftSoup init, log failures, throw on missing required HTML.
 
@@ -90,7 +96,7 @@ Every in-app link routes **in-process** through `NavigationStream` (`Helper View
 `FASubmission.content` is an enum — `.image(ImageContent)`, `.text(TextContent)`, `.audio(AudioContent)` (typealiased from `FASubmissionPage`). `SubmissionView` switches on it to render `SubmissionMainImage`, `SubmissionTextContent`, or `SubmissionAudioContent`; text and audio are document-backed (Save to Files / Share the downloaded file), image is not.
 
 - **Text (story)**: `Submissions/Text Submissions/` — `StoryReaderView` renders `StoryDocument`-extracted rich text with a Reflowed/Original toggle (Original falls back to `QuickLookPreview` of the raw document) and landscape support (via `DeviceOrientationControl`). See [[project_pdfkit_lossy_extraction]].
-- **Audio (music)**: `Submissions/Audio Submissions/` — `AudioPlaybackController` streams via `AVPlayer` and publishes lock-screen playback via `MPNowPlayingInfoCenter`/`MPRemoteCommandCenter` (`MPMediaItemArtwork` must be built off-main, see [[project_mpartwork_isolation_crash]]); `AudioPlayerControls`/`AudioScrubber` are the inline UI.
+- **Audio (music)**: `Submissions/Audio Submissions/` — `AudioPlaybackController` streams via `AVPlayer` and publishes lock-screen playback via `MPNowPlayingInfoCenter`/`MPRemoteCommandCenter` (`MPMediaItemArtwork` must be built off-main, see [[project_mpartwork_isolation_crash]]); `AudioPlayerControls`/`AudioScrubber` are the inline UI, shared with Android (`Android/docs/screens.md` § Stories and music).
 
 ## Search / Explore
 
@@ -131,15 +137,25 @@ xcodebuild test -scheme FurAffinity -destination "id=$(Scripts/iOS/simulator.sh 
 ```
 
 `Scripts/iOS/simulator.sh` manages this worktree's *own* device — `FA <worktree
-directory>`, an `iPhone 17 / iOS 26.5` created on first use (`--help` for another
-device type, `--shutdown` to stop one). Each worktree gets its own so branches
-don't overwrite each other's app container; shut down the ones you aren't using.
+directory>`, an `iPhone 17 / iOS 27.2` created on first use (`--help` for another
+device type, `--shutdown` to stop one); a device on an older runtime is replaced.
+Each worktree gets its own so branches don't overwrite each other's app container;
+shut down the ones you aren't using.
 
-On Android, with the emulator running (`Scripts/Android/start-emulator.sh`):
+Verify UI changes in the running app yourself: `IOS_MANUAL_TESTING.md` covers taps
+and screenshots through Xcode's device-interaction tools, login seeding, deep links,
+notification taps, and arranging cache or cookie state.
+
+On Android:
 
 ```
 Scripts/Android/test.sh
 ```
+
+It runs on the PC's x86_64 emulator when `FA_REMOTE_EMULATOR_HOST` is set and it comes
+up, else on this host's (`Scripts/Android/start-emulator.sh`); `--local` forces this
+host. Before a release, `--release` runs it on this Mac's arm64 emulator, since x86_64
+misses ARM-only bugs — `Android/docs/remote-emulator.md`.
 
 It runs FAKit's package and the root package's `FurAffinityUITests` — the
 `FurAffinityTests` files that build for Android, picking their `@testable import` on
@@ -151,7 +167,8 @@ the same script. Which files stay iOS-only, and why: `Android/docs/build-and-run
 ## Dependencies
 
 App: AmplitudeSwift, Defaults, Kingfisher, SwiftUI-Introspect, Version, swift-algorithms. (Wrapping layouts use the in-house `Helper Views/iOS/FlowLayout.swift` — WrappingHStack was dropped.)
-FAKit: FALogging (the sibling package, which also vends `OSCompat`), SwiftSoup, Cache, SwiftGraph, swift-collections, ZIPFoundation (DOCX unzip for `StoryDocument`).
+FAKit: FALogging (the sibling package, which also vends `OSCompat`), SwiftSoup, Cache, SwiftGraph, swift-collections.
+Android app: PdfBox-Android (story PDFs, `FAPDFTextBridge.kt`).
 
 ## Working Notes
 
@@ -181,7 +198,8 @@ FAKit: FALogging (the sibling package, which also vends `OSCompat`), SwiftSoup, 
   files; the directory still carries the meaning.
 - Only remote-loading wrappers that own `@Environment(Model.self)` (e.g. `RemoteSubmissionView`) may depend on `Model`. Leaf/content views must receive what they need via inputs or injected closures — never reach into `Model`.
 - **Several worktrees at once.** iOS gets a simulator device per worktree
-  (`Scripts/iOS/simulator.sh`, above); Android keeps sharing the one emulator, and
+  (`Scripts/iOS/simulator.sh`, above); Android shares one emulator per host (the PC's
+  by default, `--local` for this one, each with its own lock), and
   instead gives each worktree its own **debug** app — `applicationIdSuffix` and
   launcher label derived from the worktree directory name in
   `Android/app/build.gradle.kts`. Run it with `Scripts/Android/run.sh`
@@ -208,7 +226,8 @@ FAKit: FALogging (the sibling package, which also vends `OSCompat`), SwiftSoup, 
   `info.plist`, only a path hash) and XcodeBuildMCP workspace.
   `Scripts/cleanup-worktree.py <name>` removes a merged worktree with all of them
   and its branch; `--orphans` sweeps what worktrees removed without it left, and
-  reports what it kept, why, and each branch's storage.
+  reports what it kept, why, and each branch's storage; it also sweeps the fork
+  worktrees in `SkipForks/wt` beside the main checkout.
 - **A bridged view's `@State`/`@Environment` must not be `private`.** skipstone
   generates the bridge from the property list it can see, so a private one is
   silently left out and the view never recomposes. Call sites carry a one-line

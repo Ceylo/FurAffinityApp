@@ -45,6 +45,17 @@ extension BackgroundRefreshManager {
         try await FAWebSession.makeBackgroundSession(source: .submissionsFeed(from: nil))
     }
 
+    static func isUnreachable(_ error: any Error) -> Bool {
+        switch error as? FANativeTransportError {
+        case .bridgeUnavailable:
+            true
+        case .transportFailed(let message):
+            ["UnknownHostException", "NoRouteToHostException", "ConnectException", "ENETUNREACH", "Network is unreachable"].contains { message.contains($0) }
+        case .unreadableResult, nil:
+            false
+        }
+    }
+
     /// A mature submission's notification starts blurred, in this category; its Show
     /// button re-adds it revealed, in the other, whose Hide button blurs it again. iOS shows
     /// the clear image on a long-press instead, but Android expands the top notification on
@@ -53,6 +64,7 @@ extension BackgroundRefreshManager {
     private static let revealedSubmissionCategoryIdentifier = "fa.submission.revealed"
     private static let showActionIdentifier = "fa.show"
     private static let hideActionIdentifier = "fa.hide"
+    private static let notificationThreadIdentifier = "fa.notifications"
     /// The submission thumbnail Show reveals, fetched again from Kingfisher's cache.
     private static let thumbnailURLKey = "fa.thumbnail.url"
 
@@ -78,6 +90,7 @@ extension BackgroundRefreshManager {
         if let thumbnailURLString = record.thumbnailURLString {
             content.userInfo[thumbnailURLKey] = thumbnailURLString
         }
+        content.threadIdentifier = notificationThreadIdentifier
         return await communicationContent(content, author: record.author)
     }
 

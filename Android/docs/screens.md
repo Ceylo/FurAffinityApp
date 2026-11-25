@@ -10,9 +10,7 @@ So is the tab around it: `AndroidRootView`'s first tab mounts `SubmissionsTabVie
 `LoggedInView` does. It hides the navigation bar and floats the "…" control
 (`SubmissionsFeedActionView`) over the top-trailing corner on the glass surface — on
 Android an opaque M3 `surfaceContainer` under a 3 dp shadow ([forks.md § The feed-gaps
-patches](forks.md#the-feed-gaps-patches)). Only Explore is left out: `ExplorationView`,
-the mode switch and the filters sheet are fenced `#if !FA_SKIP_MODULE`, as is
-`@Namespace`, which SkipSwiftUI marks unavailable. Every floating control goes through
+patches](forks.md#the-feed-gaps-patches)). Every floating control goes through
 `floatingGlass` (`View+floatingGlass.swift`), which on Android in dark mode adds a 1 pt
 white shadow, since the surface's dark shadow vanishes over dark artwork.
 
@@ -173,18 +171,22 @@ until the user first adjusts it, since the sheet first reports a height ~129 px 
 
 A story's cover, download and Save/Share come from the shared `SubmissionTextContent`.
 Only the reader is forked: `StoryReaderView` builds its `Content` through
-`StoryReaderView.Content.load(data:filename:documentUrl:)` on both platforms. The
-Android reader shows txt and md from FAKit's `StoryText`, one `Text` per line in a
-`LazyVStack` so Compose never measures a whole novel at once; other formats get "Open in
-another app" (`FAMediaBridge.open`).
+`StoryReaderView.Content.load(data:filename:documentUrl:)` on both platforms. Both read
+all five formats with FAKit's shared `StoryDocument`; on Android, pdf pages come from
+PdfBox-Android (`FAPDFTextBridge.kt`), and docx and rtf from FAKit's `ZipEntryReader` and
+`RTFTextParser`. The reader is a `fullScreenCover`, Material's full-screen dialog, since a
+sheet stops at 640 dp; "Open with…" sits in its overflow menu and shows the system
+chooser. As on an iPhone, a phone stays portrait except in the reader
+(`FAOrientationBridge.kt`); a tablet rotates freely.
 
-Music has an Android `SubmissionAudioContent` with the iOS signature: the cover, and
-"Play in another app", which downloads the mp3 and hands it over; Save/Share light up
-once downloaded. It downloads only when asked, unlike iOS: the page transport can't
-cancel an exchange and holds a permit for the whole transfer.
+Music shares the iOS views; only `AudioPlaybackController` is forked, with the iOS API,
+and the play button, a Compose `FAPlayButton` shaped like the system media player's.
+The mp3 for Save/Share downloads on its own cancellable OkHttp call rather than the page
+transport, which can't cancel an exchange and holds a permit for the whole transfer.
+Leaving the submission stops playback through `isPresented`, which a screen pushed on top
+leaves true, so music keeps playing under the comments or the user page, as on iOS.
 
-Not ported, each an Apple-only stack: in-app playback and lock-screen controls,
-pdf/rtf/docx reflow, the QuickLook "Original" view and the reader's landscape gate.
+Not ported, an Apple-only stack: the QuickLook "Original" view.
 
 A download still challenged after the repair fails instead of taking the WebView
 fallback, which reads back a page and so never returns a file.
@@ -193,7 +195,7 @@ fallback, which reads back a page and so never returns a file.
 
 Each keeps the iOS name and signature so shared callers compile unchanged: `HTMLView`,
 `Zoomable`, `FlowLayout`, `MediaSaveHandler`, `fadingSheet`
-(`View+pullableScreenCover.swift`), `StoryReaderView`, `SubmissionAudioContent`, and the
+(`View+pullableScreenCover.swift`), `StoryReaderView`, `AudioPlaybackController`, and the
 no-ops in `SubmissionShims.swift`.
 
 `HTMLView` does real work: `FAKit` normalises FA's markup (`FAHTMLNormalizer`) and
@@ -321,6 +323,16 @@ platform supplies `schedule`, `makeBackgroundSession`, `enrich(_:for:)` and
   `Background refresh run started (standby bucket: …, charging: …, device idle: …)` line
   and an `ended after` one, or a `Skipping` one while the app is in the foreground: a
   tester's exported log shows the actual frequency.
+- **Retries.** Each run that claimed a budget slot logs `Background refresh outcome: …`. A
+  run that never reached furaffinity.net (DNS, no route, cancelled first) is refunded and
+  retried after 5 min. One that did stays counted, so FA never sees more than 12 fetches a
+  day: its retry draws on an allowance of 2 more, and is admitted at once after an interruption,
+  5 min after a network failure, and 30 min after an FA error. Each failure like the last
+  doubles its delay, until it would pass the average gap between slots (2.4 h): the slots
+  then take over, and a completed run starts over. The app schedules no retry
+  sooner than 5 min; the immediate one is the system's own retry of a run it stopped, which
+  waits for that run to unwind rather than skip it as already running. Opening the app
+  drops an owed retry and its backoff.
 - **A session without a WebView.** JobScheduler may start the process cold, with no
   `FAWebSessionView` mounted, so `FAWebSession.makeBackgroundSession` reads the jar
   through `CookieManager` (`cookieJarHeaderProvider`, HttpOnly cookies included) and
@@ -333,6 +345,9 @@ platform supplies `schedule`, `makeBackgroundSession`, `enrich(_:for:)` and
 - **Conversations.** `enrich` calls the shared `communicationContent`, as iOS does, so
   every notification is a conversation with its author, drawn with their avatar. The
   author's shortcut, in the launcher icon's long-press menu, opens their user page.
+- **Stacking.** `enrich` puts every feed notification in one `fa.notifications` thread, not
+  one per author, so one swipe clears them all. Android pulls out an author the user marks as
+  Priority.
 - **Images.** A submission's thumbnail is a message of its own, since an image message
   shows no text. SystemUI draws it at most 136dp tall (`messaging_image_max_height`). A
   mature one is blurred by
