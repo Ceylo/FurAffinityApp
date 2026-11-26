@@ -19,6 +19,7 @@ struct SubmissionTextContent: View {
     var textContent: FASubmission.TextContent
     var thumbnail: DynamicThumbnail?
     var thumbnailWidthOnHeightRatio: Float?
+    var blockReasons: [FABlockReason] = []
     @Binding var documentFileUrl: URL?
     var downloadDocument: (_ url: URL) async throws -> Data
 
@@ -46,6 +47,7 @@ struct SubmissionTextContent: View {
                 allowZoomableSheet: false,
                 fullResolutionMediaFileUrl: .constant(nil)
             )
+            .blockedContent(blockReasons, revealable: true)
             .overlay {
                 if isDownloading {
                     ZStack {
