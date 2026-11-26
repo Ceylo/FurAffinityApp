@@ -9,6 +9,7 @@ import Foundation
 import FAPages
 
 public typealias Rating = FAPages.Rating
+public typealias FABlockReason = FAPages.FABlockReason
 
 public struct FASubmission: Equatable, Sendable {
     public typealias Metadata = FASubmissionPage.Metadata
@@ -33,6 +34,8 @@ public struct FASubmission: Equatable, Sendable {
     public let comments: [FAComment]
     public let targetCommentId: Int?
     public let acceptsNewComments: Bool
+    public let blockReasons: [FABlockReason]
+    public var isBlocked: Bool { !blockReasons.isEmpty }
     
     public init(
         url: URL, previewImageUrl: URL,
@@ -43,7 +46,8 @@ public struct FASubmission: Equatable, Sendable {
         favoriteUrl: URL,
         comments: [FAComment],
         targetCommentId: Int?,
-        acceptsNewComments: Bool
+        acceptsNewComments: Bool,
+        blockReasons: [FABlockReason] = []
     ) {
         self.url = url
         self.previewImageUrl = previewImageUrl
@@ -55,6 +59,7 @@ public struct FASubmission: Equatable, Sendable {
         self.comments = comments
         self.targetCommentId = targetCommentId
         self.acceptsNewComments = acceptsNewComments
+        self.blockReasons = blockReasons
     }
     
     public func togglingFavorite() -> FASubmission {
@@ -68,7 +73,8 @@ public struct FASubmission: Equatable, Sendable {
             favoriteUrl: favoriteUrl,
             comments: comments,
             targetCommentId: targetCommentId,
-            acceptsNewComments: acceptsNewComments
+            acceptsNewComments: acceptsNewComments,
+            blockReasons: blockReasons
         )
     }
 }
@@ -86,7 +92,8 @@ extension FASubmission {
             favoriteUrl: page.favoriteUrl,
             comments: await FAComment.buildCommentsTree(page.comments),
             targetCommentId: page.targetCommentId,
-            acceptsNewComments: page.acceptsNewComments
+            acceptsNewComments: page.acceptsNewComments,
+            blockReasons: page.blockReasons
         )
     }
 }

@@ -19,8 +19,10 @@ public struct FASubmissionPreview: Hashable, Identifiable, Sendable {
     public var id: Int { sid }
     public var dynamicThumbnail: DynamicThumbnail { .init(thumbnailUrl: thumbnailUrl) }
     public let rating: Rating
+    public let blockReasons: [FABlockReason]
+    public var isBlocked: Bool { !blockReasons.isEmpty }
 
-    public init(sid: Int, url: URL, thumbnailUrl: URL, thumbnailWidthOnHeightRatio: Float, title: String, author: String, displayAuthor: String, rating: Rating) {
+    public init(sid: Int, url: URL, thumbnailUrl: URL, thumbnailWidthOnHeightRatio: Float, title: String, author: String, displayAuthor: String, rating: Rating, blockReasons: [FABlockReason] = []) {
         self.sid = sid
         self.url = url
         self.thumbnailUrl = thumbnailUrl
@@ -29,6 +31,7 @@ public struct FASubmissionPreview: Hashable, Identifiable, Sendable {
         self.author = author
         self.displayAuthor = displayAuthor
         self.rating = rating
+        self.blockReasons = blockReasons
     }
 }
 
@@ -41,7 +44,8 @@ public extension FASubmissionPreview {
                   title: submission.title,
                   author: submission.author,
                   displayAuthor: submission.displayAuthor,
-                  rating: submission.rating)
+                  rating: submission.rating,
+                  blockReasons: submission.blockReasons)
     }
 }
 
@@ -51,4 +55,24 @@ extension FASubmissionPreview: Comparable {
     }
 }
 
-extension FASubmissionPreview: Codable {}
+extension FASubmissionPreview: Codable {
+    enum CodingKeys: String, CodingKey {
+        case sid, url, thumbnailUrl, thumbnailWidthOnHeightRatio, title, author, displayAuthor, rating, blockReasons
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            sid: try container.decode(Int.self, forKey: .sid),
+            url: try container.decode(URL.self, forKey: .url),
+            thumbnailUrl: try container.decode(URL.self, forKey: .thumbnailUrl),
+            thumbnailWidthOnHeightRatio: try container.decode(Float.self, forKey: .thumbnailWidthOnHeightRatio),
+            title: try container.decode(String.self, forKey: .title),
+            author: try container.decode(String.self, forKey: .author),
+            displayAuthor: try container.decode(String.self, forKey: .displayAuthor),
+            rating: try container.decode(Rating.self, forKey: .rating),
+            // Absent from previews stored before blocklists were parsed.
+            blockReasons: try container.decodeIfPresent([FABlockReason].self, forKey: .blockReasons) ?? []
+        )
+    }
+}
