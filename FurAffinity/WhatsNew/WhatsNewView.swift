@@ -59,6 +59,7 @@ extension View {
                 )
             }
         }
+        .task { model.checkWhatsNew() }
     }
 }
 

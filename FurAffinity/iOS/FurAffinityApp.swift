@@ -119,9 +119,7 @@ struct FurAffinityApp: App {
         if let name = UserDefaults.standard.string(forKey: "FACrashTest") {
             CrashTest.run(name, runID: UserDefaults.standard.string(forKey: "FACrashTestRun") ?? "")
         }
-        let model = Model()
-        model.checkWhatsNew()
-        _model = State(initialValue: model)
+        _model = State(initialValue: Model())
         let device = UIDevice.current
         let appState = UIApplication.shared.applicationState
         logAppLaunch(

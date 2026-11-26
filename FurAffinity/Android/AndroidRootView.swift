@@ -209,7 +209,6 @@ struct AndroidRootView: View {
         }
         .whatsNewSheet(model: model, challengePending: challengeCoordinator.pending)
         .task {
-            model.checkWhatsNew()
             // FAKit's defaults can't reach either of these on Android: there is
             // no UIApplication, and the cookies live in the WebView's own jar.
             CloudflareChallengeCoordinator.shared.configure(

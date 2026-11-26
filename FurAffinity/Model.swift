@@ -76,7 +76,7 @@ class Model: NotificationsNuker, NotificationsDeleter {
     
     private(set) var appInfo = AppInformation()
     var whatsNewRelease: Release?
-    @ObservationIgnored private var pendingWhatsNewTag: String?
+    @ObservationIgnored private var whatsNewFetchPending = false
     @ObservationIgnored private var checkedWhatsNew = false
     private var lastAppInfoUpdate: Date?
     
@@ -171,17 +171,22 @@ class Model: NotificationsNuker, NotificationsDeleter {
         tag = tag.map { Defaults[.debugWhatsNewTag] ?? $0 }
 #endif
         guard let tag else { return }
-        pendingWhatsNewTag = tag
+        whatsNewFetchPending = true
         Task {
             do {
                 whatsNewRelease = try await appInfo.release(tagged: tag)
                 logger.info("What's New: \(tag) \(whatsNewRelease == nil ? "has no release" : "fetched")")
-                pendingWhatsNewTag = nil
-                Defaults[.lastSeenVersion] = FAAppVersion.string
+                whatsNewFetchPending = false
+                markVersionSeen()
             } catch {
                 logger.error("What's New: fetching \(tag) failed, retrying next launch: \(error)")
             }
         }
+    }
+
+    private func markVersionSeen() {
+        guard !whatsNewFetchPending else { return }
+        Defaults[.lastSeenVersion] = FAAppVersion.string
     }
 
     private func processNewSession() async throws {
@@ -205,9 +210,7 @@ class Model: NotificationsNuker, NotificationsDeleter {
             return
         }
         
-        if pendingWhatsNewTag == nil {
-            Defaults[.lastSeenVersion] = FAAppVersion.string
-        }
+        markVersionSeen()
         _ = try await fetchSubmissionPreviews()
         _ = try await fetchNotePreviews(from: .inbox)
         try await fetchNotificationPreviews()

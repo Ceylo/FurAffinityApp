@@ -17,13 +17,7 @@ enum ReleaseNotes {
     enum Platform {
         case iOS, android
 
-        static var current: Platform {
-#if os(Android)
-            .android
-#else
-            .iOS
-#endif
-        }
+        static var current: Platform { isAndroidBuild ? .android : .iOS }
 
         fileprivate var name: String {
             switch self {
@@ -39,9 +33,9 @@ enum ReleaseNotes {
             let names = section.platformNames
             return !names.isEmpty && !names.contains(platform.name)
         }
-        if sections.count(where: { !$0.platformNames.isEmpty }) == 1,
-           let index = sections.firstIndex(where: { !$0.platformNames.isEmpty }) {
-            sections[index].blocks.removeFirst()
+        let platformSections = sections.indices.filter { !sections[$0].platformNames.isEmpty }
+        if platformSections.count == 1 {
+            sections[platformSections[0]].blocks.removeFirst()
         }
         if !includingPreamble, sections.first?.isPreamble == true {
             sections.removeFirst()
@@ -83,10 +77,7 @@ enum ReleaseNotes {
     private struct Section {
         var blocks: [Block]
 
-        var isPreamble: Bool {
-            guard case .heading(level: 1, _) = blocks.first else { return true }
-            return false
-        }
+        var isPreamble: Bool { blocks.first?.isTopHeading != true }
 
         var platformNames: Set<String> {
             guard case .heading(level: 1, let title) = blocks.first else { return [] }
@@ -98,9 +89,7 @@ enum ReleaseNotes {
     private static func sections(of blocks: [Block]) -> [Section] {
         var sections: [Section] = []
         for block in blocks {
-            if case .heading(level: 1, _) = block {
-                sections.append(Section(blocks: [block]))
-            } else if sections.isEmpty {
+            if sections.isEmpty || block.isTopHeading {
                 sections.append(Section(blocks: [block]))
             } else {
                 sections[sections.count - 1].blocks.append(block)
@@ -111,5 +100,11 @@ enum ReleaseNotes {
 
     private static func trimmed(_ text: Substring) -> String {
         text.trimmingCharacters(in: .whitespaces)
+    }
+}
+
+private extension ReleaseNotes.Block {
+    var isTopHeading: Bool {
+        if case .heading(level: 1, _) = self { true } else { false }
     }
 }

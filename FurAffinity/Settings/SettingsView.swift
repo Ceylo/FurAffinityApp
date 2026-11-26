@@ -36,15 +36,20 @@ struct SettingsView: View {
                 ReleaseNotesView(blocks: ReleaseNotes.blocks(
                     from: release.body, for: .current, includingPreamble: true
                 ))
-                if let url = URL(string: release.html_url) {
-                    Link(destination: url) {
-                        Label("Get " + release.name, systemImage: "square.and.arrow.down")
-                    }
-                }
+                downloadLink(for: release)
             }
             .padding()
         }
         .navigationTitle(release.name)
+    }
+
+    @ViewBuilder
+    private func downloadLink(for release: Release) -> some View {
+        if let url = URL(string: release.html_url) {
+            Link(destination: url) {
+                Label("Get " + release.name, systemImage: "square.and.arrow.down")
+            }
+        }
     }
 
     private var content: some View {
@@ -63,12 +68,8 @@ struct SettingsView: View {
                     NavigationLink("What's New in \(latestRelease.version.shortDescription)") {
                         releaseNotes(of: latestRelease)
                     }
-                    if let url = URL(string: latestRelease.html_url) {
-                        Link(destination: url) {
-                            Label("Get " + latestRelease.name, systemImage: "square.and.arrow.down")
-                        }
+                    downloadLink(for: latestRelease)
                         .padding(.bottom, 5)
-                    }
                 }
             }
             
