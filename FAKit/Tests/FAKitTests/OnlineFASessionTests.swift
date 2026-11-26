@@ -125,7 +125,7 @@ struct OnlineFASessionTests {
             FAURLs.latest72SubmissionsUrl: testData("www.furaffinity.net:msg:submissions-blocked-tag.html")
         ])
         let previews = try await session.submissionPreviews(from: nil)
-        #expect(previews.filter(\.isBlocked).map(\.sid) == [67157955])
+        #expect(previews.filter { !$0.blockReasons.isEmpty }.map(\.sid) == [67157955])
         #expect(previews.first { $0.sid == 67157955 }?.blockReasons == [.tags(["streams"])])
     }
 

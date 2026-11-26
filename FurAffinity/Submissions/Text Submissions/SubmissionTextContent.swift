@@ -19,7 +19,7 @@ struct SubmissionTextContent: View {
     var textContent: FASubmission.TextContent
     var thumbnail: DynamicThumbnail?
     var thumbnailWidthOnHeightRatio: Float?
-    var blockReasons: [FABlockReason] = []
+    var blockReasons: [FABlockReason]
     @Binding var documentFileUrl: URL?
     var downloadDocument: (_ url: URL) async throws -> Data
 
@@ -147,6 +147,7 @@ struct SubmissionTextContent: View {
             textContent: text,
             thumbnail: nil,
             thumbnailWidthOnHeightRatio: nil,
+            blockReasons: [],
             documentFileUrl: .constant(nil),
             downloadDocument: { try await OfflineFASession.default.file(at: $0) }
         )

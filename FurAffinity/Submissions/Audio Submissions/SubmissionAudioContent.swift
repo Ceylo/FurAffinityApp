@@ -23,7 +23,7 @@ struct SubmissionAudioContent: View {
     var author: String
     var thumbnail: DynamicThumbnail?
     var thumbnailWidthOnHeightRatio: Float?
-    var blockReasons: [FABlockReason] = []
+    var blockReasons: [FABlockReason]
     @Binding var controller: AudioPlaybackController?
     var downloadDocument: (_ url: URL) async throws -> Data
 
@@ -95,6 +95,7 @@ struct SubmissionAudioContent: View {
             author: submission.author,
             thumbnail: nil,
             thumbnailWidthOnHeightRatio: nil,
+            blockReasons: [],
             controller: $controller,
             downloadDocument: { try await OfflineFASession.default.file(at: $0) }
         )

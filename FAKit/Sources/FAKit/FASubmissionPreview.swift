@@ -20,7 +20,6 @@ public struct FASubmissionPreview: Hashable, Identifiable, Sendable {
     public var dynamicThumbnail: DynamicThumbnail { .init(thumbnailUrl: thumbnailUrl) }
     public let rating: Rating
     public let blockReasons: [FABlockReason]
-    public var isBlocked: Bool { !blockReasons.isEmpty }
 
     public init(sid: Int, url: URL, thumbnailUrl: URL, thumbnailWidthOnHeightRatio: Float, title: String, author: String, displayAuthor: String, rating: Rating, blockReasons: [FABlockReason] = []) {
         self.sid = sid
