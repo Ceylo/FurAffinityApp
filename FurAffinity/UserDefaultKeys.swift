@@ -17,7 +17,6 @@ extension Defaults.Keys {
     static let lastViewedSubmissionID = Key<Int?>("lastViewedSubmissionID")
     /// Last Explore search criteria, seeded into the next session.
     static let lastSearchQuery = Key<FASearchQuery>("lastSearchQuery", default: .default)
-    /// Last app version run by someone logged in; What's New shows when it's older.
     static let lastSeenVersion = Key<String?>("lastSeenVersion")
 #if DEBUG
     static let debugWhatsNewTag = Key<String?>("FAWhatsNewTag")

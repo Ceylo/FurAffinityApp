@@ -46,7 +46,7 @@ extension View {
             get: { model.whatsNewRelease != nil && !challengePending },
             set: { isPresented in
                 if !isPresented && !challengePending {
-                    model.whatsNewRelease = nil
+                    model.dismissWhatsNew()
                 }
             }
         )) {
@@ -55,7 +55,7 @@ extension View {
                     version: release.version.shortDescription,
                     notes: release.body,
                     releaseURL: URL(string: release.html_url),
-                    onContinue: { model.whatsNewRelease = nil }
+                    onContinue: { model.dismissWhatsNew() }
                 )
             }
         }

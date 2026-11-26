@@ -75,8 +75,8 @@ class Model: NotificationsNuker, NotificationsDeleter {
     @ObservationIgnored private(set) var notificationDeletion: StagedDeletion<StagedNotification>!
     
     private(set) var appInfo = AppInformation()
-    var whatsNewRelease: Release?
-    @ObservationIgnored private var whatsNewFetchPending = false
+    private(set) var whatsNewRelease: Release?
+    @ObservationIgnored private var whatsNewPending = false
     @ObservationIgnored private var checkedWhatsNew = false
     private var lastAppInfoUpdate: Date?
     
@@ -171,21 +171,33 @@ class Model: NotificationsNuker, NotificationsDeleter {
         tag = tag.map { Defaults[.debugWhatsNewTag] ?? $0 }
 #endif
         guard let tag else { return }
-        whatsNewFetchPending = true
+        whatsNewPending = true
         Task {
             do {
-                whatsNewRelease = try await appInfo.release(tagged: tag)
-                logger.info("What's New: \(tag) \(whatsNewRelease == nil ? "has no release" : "fetched")")
-                whatsNewFetchPending = false
-                markVersionSeen()
+                let release = try await appInfo.release(tagged: tag)
+                let hasNotes = release.map {
+                    !ReleaseNotes.blocks(from: $0.body, for: .current, includingPreamble: false).isEmpty
+                } ?? false
+                logger.info("What's New: \(tag) \(hasNotes ? "fetched" : "has nothing to show")")
+                if hasNotes {
+                    whatsNewRelease = release
+                } else {
+                    dismissWhatsNew()
+                }
             } catch {
                 logger.error("What's New: fetching \(tag) failed, retrying next launch: \(error)")
             }
         }
     }
 
+    func dismissWhatsNew() {
+        whatsNewRelease = nil
+        whatsNewPending = false
+        markVersionSeen()
+    }
+
     private func markVersionSeen() {
-        guard !whatsNewFetchPending else { return }
+        guard !whatsNewPending else { return }
         Defaults[.lastSeenVersion] = FAAppVersion.string
     }
 

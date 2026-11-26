@@ -92,10 +92,12 @@ class AppInformation {
     }
 
     func release(tagged tag: String) async throws -> Release? {
-        let (body, response) = try await URLSession.shared.data(for: Self.releasesRequest("tags/\(tag)"))
+        let request = Self.releasesRequest("tags/\(tag)")
+        let (body, response) = try await URLSession.shared.data(for: request)
         let status = (response as? HTTPURLResponse)?.statusCode
         if status == 404 { return nil }
         guard let status, (200...299).contains(status) else {
+            logger.error("What's New: \(request.url!) answered \(response)")
             throw URLError(.badServerResponse)
         }
         return try JSONDecoder().decode(Release.self, from: body)
