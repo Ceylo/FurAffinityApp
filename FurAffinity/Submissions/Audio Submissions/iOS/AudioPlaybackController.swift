@@ -26,7 +26,8 @@ final class AudioPlaybackController {
     private let streamUrl: URL
     private let title: String
     private let author: String
-    private let coverImageUrl: URL
+    /// Nil while the cover is blocked: no unblurred art on the lock screen.
+    private let coverImageUrl: URL?
     private let downloadUrl: URL
     private let downloadDocument: (_ url: URL) async throws -> Data
     private let errorStorage: ErrorStorage
@@ -71,7 +72,7 @@ final class AudioPlaybackController {
         streamUrl: URL,
         title: String,
         author: String,
-        coverImageUrl: URL,
+        coverImageUrl: URL?,
         downloadUrl: URL,
         downloadDocument: @escaping (_ url: URL) async throws -> Data,
         errorStorage: ErrorStorage
@@ -380,6 +381,7 @@ final class AudioPlaybackController {
     }
 
     private func loadArtwork() async {
+        guard let coverImageUrl else { return }
         do {
             let image = try await KingfisherManager.shared.retrieveFAImage(
                 with: coverImageUrl
@@ -389,7 +391,7 @@ final class AudioPlaybackController {
             info[MPMediaItemPropertyArtwork] = artwork
             MPNowPlayingInfoCenter.default().nowPlayingInfo = info
         } catch {
-            logger.error("Now Playing artwork load failed for \(self.coverImageUrl): \(error)")
+            logger.error("Now Playing artwork load failed for \(coverImageUrl): \(error)")
         }
     }
 

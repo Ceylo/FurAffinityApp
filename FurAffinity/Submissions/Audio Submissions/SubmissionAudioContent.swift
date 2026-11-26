@@ -65,7 +65,7 @@ struct SubmissionAudioContent: View {
             streamUrl: audioContent.streamUrl,
             title: title,
             author: author,
-            coverImageUrl: audioContent.coverImageUrl,
+            coverImageUrl: blockReasons.isEmpty ? audioContent.coverImageUrl : nil,
             downloadUrl: audioContent.downloadUrl,
             downloadDocument: downloadDocument,
             errorStorage: errorStorage

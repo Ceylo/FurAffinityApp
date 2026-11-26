@@ -20,7 +20,8 @@ final class AudioPlaybackController {
     private let streamUrl: URL
     private let title: String
     private let author: String
-    private let coverImageUrl: URL
+    /// Nil while the cover is blocked: no unblurred art on the lock screen.
+    private let coverImageUrl: URL?
     private let downloadUrl: URL
     private let errorStorage: ErrorStorage
     private let fileUrl: URL
@@ -41,7 +42,7 @@ final class AudioPlaybackController {
         streamUrl: URL,
         title: String,
         author: String,
-        coverImageUrl: URL,
+        coverImageUrl: URL?,
         downloadUrl: URL,
         downloadDocument _: @escaping (_ url: URL) async throws -> Data,
         errorStorage: ErrorStorage
@@ -75,11 +76,13 @@ final class AudioPlaybackController {
             }
         }
         var artworkPath = ""
-        do {
-            artworkPath = try await KingfisherManager.shared
-                .retrieveFAImageFile(with: coverImageUrl).path
-        } catch {
-            logger.error("Now Playing artwork load failed for \(self.coverImageUrl): \(error)")
+        if let coverImageUrl {
+            do {
+                artworkPath = try await KingfisherManager.shared
+                    .retrieveFAImageFile(with: coverImageUrl).path
+            } catch {
+                logger.error("Now Playing artwork load failed for \(coverImageUrl): \(error)")
+            }
         }
         bridge.prepare(url: streamUrl, title: title, artist: author, artworkPath: artworkPath)
     }
