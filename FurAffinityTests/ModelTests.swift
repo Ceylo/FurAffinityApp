@@ -347,7 +347,10 @@ struct ModelTests {
     }
 
     // MARK: - FA+ invitation
+}
 
+@MainActor @Suite(.serialized)
+struct ModelFAPlusTests {
     @Test func checkFAPlus_invitesThenStaysQuietAfterDismissal() async throws {
         let keys: [Defaults.Keys] = [.faPlusFirstLaunch, .faPlusLastCheck, .faPlusLastStatus,
                                      .faPlusInvitationLastDismissal, .faPlusLearnMoreTapped]
@@ -373,5 +376,24 @@ struct ModelTests {
         #expect(relaunched.faPlusOverlay == nil)
         await relaunched.checkFAPlus(now: now.addingTimeInterval(41 * day))
         #expect(relaunched.faPlusOverlay == .invitation)
+    }
+
+    @Test func learnAboutFAPlus_rechecksOnTheNextForeground() async throws {
+        let keys: [Defaults.Keys] = [.faPlusFirstLaunch, .faPlusLastCheck, .faPlusLastStatus,
+                                     .faPlusInvitationLastDismissal, .faPlusLearnMoreTapped]
+        defer { Defaults.reset(keys) }
+        Defaults.reset(keys)
+        Defaults[.faPlusFirstLaunch] = Date().addingTimeInterval(-8 * 24 * 3600)
+
+        let mock = MockFASession()
+        mock.mockFAPlusStatus = .inactive
+        let model = Model()
+        try await model.setSession(mock)
+        #expect(model.faPlusOverlay == .invitation)
+
+        model.learnAboutFAPlus()
+        mock.mockFAPlusStatus = .active
+        await model.checkFAPlus()
+        #expect(model.faPlusOverlay == .thanks)
     }
 }

@@ -272,6 +272,10 @@ class Model: NotificationsNuker, NotificationsDeleter {
         }
     }
 
+    var displayedFAPlusOverlay: FAPlusOverlay? {
+        submissionDeletion.staged.isEmpty && notificationDeletion.staged.isEmpty ? faPlusOverlay : nil
+    }
+
     func dismissFAPlusOverlay(now: Date = .now) {
         if faPlusOverlay == .invitation {
             Defaults[.faPlusInvitationLastDismissal] = now
@@ -281,6 +285,7 @@ class Model: NotificationsNuker, NotificationsDeleter {
 
     func learnAboutFAPlus(now: Date = .now) {
         Defaults[.faPlusLearnMoreTapped] = now
+        lastFAPlusAttempt = nil
         dismissFAPlusOverlay(now: now)
     }
     

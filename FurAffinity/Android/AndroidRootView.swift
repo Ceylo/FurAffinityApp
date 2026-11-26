@@ -181,7 +181,7 @@ struct AndroidRootView: View {
         }
         .overlay(alignment: .bottom) {
             FAPlusInvitationOverlay(
-                overlay: model.faPlusOverlay,
+                overlay: model.displayedFAPlusOverlay,
                 bottomInset: 88,
                 onLearnMore: { model.learnAboutFAPlus() },
                 onDismiss: { model.dismissFAPlusOverlay() }

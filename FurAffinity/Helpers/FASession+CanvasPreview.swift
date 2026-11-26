@@ -159,7 +159,7 @@ class OfflineFASession: FASession {
     }
 
     func faPlusStatus() async throws -> FAPlusStatus {
-        .inactive
+        .active
     }
 }
 

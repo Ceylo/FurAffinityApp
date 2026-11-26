@@ -126,7 +126,7 @@ struct LoggedInView: View {
         }
         .overlay(alignment: .bottom) {
             FAPlusInvitationOverlay(
-                overlay: model.faPlusOverlay,
+                overlay: model.displayedFAPlusOverlay,
                 bottomInset: 64,
                 onLearnMore: { model.learnAboutFAPlus() },
                 onDismiss: { model.dismissFAPlusOverlay() }

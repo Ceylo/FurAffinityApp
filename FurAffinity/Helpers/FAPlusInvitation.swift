@@ -29,12 +29,13 @@ struct FAPlusInvitationSchedule {
     }
 
     func shouldCheck(now: Date) -> Bool {
-        guard now.timeIntervalSince(firstLaunch) >= Self.onboardingGrace else { return false }
         func elapsed(since date: Date?, _ delay: TimeInterval) -> Bool {
             date.map { now.timeIntervalSince($0) >= delay } ?? true
         }
         return learnMoreIsRecent(now: now)
-            || (elapsed(since: lastCheck, Self.interval) && elapsed(since: lastDismissal, Self.interval))
+            || (elapsed(since: firstLaunch, Self.onboardingGrace)
+                && elapsed(since: lastCheck, Self.interval)
+                && elapsed(since: lastDismissal, Self.interval))
     }
 
     /// An inactive status right after "Learn about FA+" stays silent: the user
