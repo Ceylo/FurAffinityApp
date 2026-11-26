@@ -74,6 +74,9 @@ class Model: NotificationsNuker, NotificationsDeleter {
     private(set) var displayedNotificationCount = 0
     @ObservationIgnored private(set) var notificationDeletion: StagedDeletion<StagedNotification>!
     
+    private(set) var faPlusOverlay: FAPlusOverlay?
+    @ObservationIgnored private var isCheckingFAPlus = false
+
     private(set) var appInfo = AppInformation()
     private var lastAppInfoUpdate: Date?
     
@@ -174,6 +177,7 @@ class Model: NotificationsNuker, NotificationsDeleter {
             isLoadingSearch = false
             searchLoadFailed = false
             Defaults[.lastViewedSubmissionID] = nil
+            faPlusOverlay = nil
             return
         }
         
@@ -181,6 +185,7 @@ class Model: NotificationsNuker, NotificationsDeleter {
         _ = try await fetchNotePreviews(from: .inbox)
         try await fetchNotificationPreviews()
         await updateAppInfo()
+        await checkFAPlus()
     }
     
     static func shouldAutoRefresh(with lastRefreshDate: Date?) -> Bool {
@@ -220,6 +225,60 @@ class Model: NotificationsNuker, NotificationsDeleter {
         if Self.shouldAutoRefresh(with: lastAppInfoUpdate) {
             await updateAppInfo()
         }
+
+        await checkFAPlus()
+    }
+
+    // MARK: - FA+ invitation
+    func checkFAPlus(now: Date = .now) async {
+        guard let session, !isCheckingFAPlus, faPlusOverlay == nil else { return }
+        if Defaults[.faPlusFirstLaunch] == nil {
+            Defaults[.faPlusFirstLaunch] = now
+        }
+        let schedule = FAPlusInvitationSchedule(
+            firstLaunch: Defaults[.faPlusFirstLaunch] ?? now,
+            lastCheck: Defaults[.faPlusLastCheck],
+            lastDismissal: Defaults[.faPlusInvitationLastDismissal],
+            learnMoreTapped: Defaults[.faPlusLearnMoreTapped]
+        )
+        guard schedule.shouldCheck(now: now) else { return }
+
+        isCheckingFAPlus = true
+        defer { isCheckingFAPlus = false }
+        do {
+            let status = try await session.faPlusStatus()
+            let outcome = FAPlusInvitationSchedule.outcome(
+                previous: Defaults[.faPlusLastStatus],
+                new: status,
+                learnMoreRecent: schedule.learnMoreIsRecent(now: now)
+            )
+            logger.info("FA+ status: \(status.rawValue), outcome: \(String(describing: outcome))")
+            Defaults[.faPlusLastCheck] = now
+            Defaults[.faPlusLastStatus] = status
+            switch outcome {
+            case .invite:
+                faPlusOverlay = .invitation
+            case .thank:
+                Defaults[.faPlusLearnMoreTapped] = nil
+                faPlusOverlay = .thanks
+            case .none:
+                break
+            }
+        } catch {
+            logger.error("FA+ status check failed: \(error)")
+        }
+    }
+
+    func dismissFAPlusOverlay(now: Date = .now) {
+        if faPlusOverlay == .invitation {
+            Defaults[.faPlusInvitationLastDismissal] = now
+        }
+        faPlusOverlay = nil
+    }
+
+    func learnAboutFAPlus(now: Date = .now) {
+        Defaults[.faPlusLearnMoreTapped] = now
+        dismissFAPlusOverlay(now: now)
     }
     
     // MARK: - Submissions feed

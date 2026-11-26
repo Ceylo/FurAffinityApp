@@ -11,6 +11,7 @@ import FAKit
 
 // Persist the whole search query (Codable) so Explore filters are remembered.
 extension FASearchQuery: Defaults.Serializable {}
+extension FAPlusStatus: Defaults.Serializable {}
 
 extension Defaults.Keys {
     // MARK: - Persistence
@@ -86,6 +87,13 @@ extension Defaults.Keys {
     
     // MARK: - Sharing
     static let addMessageToSharedItems = Key<Bool>("addMessageToSharedItems", default: true)
+
+    // MARK: - FA+ invitation
+    static let faPlusFirstLaunch = Key<Date?>("faPlusFirstLaunch")
+    static let faPlusLastCheck = Key<Date?>("faPlusLastCheck")
+    static let faPlusLastStatus = Key<FAPlusStatus?>("faPlusLastStatus")
+    static let faPlusInvitationLastDismissal = Key<Date?>("faPlusInvitationLastDismissal")
+    static let faPlusLearnMoreTapped = Key<Date?>("faPlusLearnMoreTapped")
 
     // MARK: - Privacy
     /// Read once at launch by `CrashReporting.start`.

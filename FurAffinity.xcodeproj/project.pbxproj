@@ -194,7 +194,9 @@
 		9D6D2A76FD5B02CB4A37F1BA /* CrashReporting.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF3D71C0280E404172EB9D4B /* CrashReporting.swift */; };
 		9D9673BCD0A3A58360370D7B /* ExplorationView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33F4DE8504EE8E5896B9AA6A /* ExplorationView.swift */; };
 		A1F3C0DF5D1E7E0000C0FFEE /* StagedDeletion.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1F3C0DE5D1E7E0000C0FFEE /* StagedDeletion.swift */; };
+		EB4E1E3A210E7AB46BADDF55 /* FAPlusInvitation.swift in Sources */ = {isa = PBXBuildFile; fileRef = B4E696DBA278EC460E89C921 /* FAPlusInvitation.swift */; };
 		A1F3C0E15D1E7E0000C0FFEE /* StagedDeletionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1F3C0E05D1E7E0000C0FFEE /* StagedDeletionTests.swift */; };
+		0E49FA94DC9B66DA2EE6BD84 /* FAPlusInvitationScheduleTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4FEDA9D399985B4F3942EB23 /* FAPlusInvitationScheduleTests.swift */; };
 		A5C8D8E39F388B8044875B83 /* PendingNotificationRecord.swift in Sources */ = {isa = PBXBuildFile; fileRef = E47802CF8DFEA36285E68BE4 /* PendingNotificationRecord.swift */; };
 		649742C15FF321D0256897BA /* BackgroundRefreshBudget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3613610A785D35107A432745 /* BackgroundRefreshBudget.swift */; };
 		CA19BAC695A56D83147D59BC /* BackgroundRefresh.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E9A40409D52322946C2DDC0 /* BackgroundRefresh.swift */; };
@@ -431,7 +433,9 @@
 		A1B2C3D4E5F6A7B8C9D0E1F2 /* AnimatedImageDecodeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnimatedImageDecodeTests.swift; sourceTree = "<group>"; };
 		E8B4D2F6A0C3E5B7D9F1A2B3 /* ImageDownloadStatusTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImageDownloadStatusTests.swift; sourceTree = "<group>"; };
 		A1F3C0DE5D1E7E0000C0FFEE /* StagedDeletion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StagedDeletion.swift; sourceTree = "<group>"; };
+		B4E696DBA278EC460E89C921 /* FAPlusInvitation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FAPlusInvitation.swift; sourceTree = "<group>"; };
 		A1F3C0E05D1E7E0000C0FFEE /* StagedDeletionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StagedDeletionTests.swift; sourceTree = "<group>"; };
+		4FEDA9D399985B4F3942EB23 /* FAPlusInvitationScheduleTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FAPlusInvitationScheduleTests.swift; sourceTree = "<group>"; };
 		A264CEDCBC3A6A5E7A2CA5AC /* CrashReportingConfigurationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CrashReportingConfigurationTests.swift; sourceTree = "<group>"; };
 		B79E11159F519494B0FF9A24 /* ScrollToTopButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScrollToTopButton.swift; sourceTree = "<group>"; };
 		CE0000010000000000000001 /* NotificationSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationSettingsView.swift; sourceTree = "<group>"; };
@@ -663,6 +667,7 @@
 				87BF3EE22C9329C8000A837E /* ListItemTracking.swift */,
 				975BF67388B39A4FFD13BFFC /* ScrollToTopReveal.swift */,
 				A1F3C0DE5D1E7E0000C0FFEE /* StagedDeletion.swift */,
+				B4E696DBA278EC460E89C921 /* FAPlusInvitation.swift */,
 				875FDC7D2D21D2D300CF8AE5 /* DelayedToggle.swift */,
 				8774EE732DFB78B90074E015 /* Replying.swift */,
 				58119C7E67EC670409E1D1CC /* GeometryProxy+FASize.swift */,
@@ -764,6 +769,7 @@
 				87AA5555AABB555500555556 /* InFlightCoalescerTests.swift */,
 				085339753F4396E50CFF5CFC /* ScrollToTopRevealTests.swift */,
 				A1F3C0E05D1E7E0000C0FFEE /* StagedDeletionTests.swift */,
+				4FEDA9D399985B4F3942EB23 /* FAPlusInvitationScheduleTests.swift */,
 				3F9D3B91DBCDF30C8FE6F26D /* UserProfileControlTests.swift */,
 			);
 			path = FurAffinityTests;
@@ -1181,6 +1187,7 @@
 				87BF3EE32C9329C8000A837E /* ListItemTracking.swift in Sources */,
 				6D4CB5C6AA2E7312794D0B23 /* ScrollToTopReveal.swift in Sources */,
 				A1F3C0DF5D1E7E0000C0FFEE /* StagedDeletion.swift in Sources */,
+				EB4E1E3A210E7AB46BADDF55 /* FAPlusInvitation.swift in Sources */,
 				87346B372B0A658F000407C7 /* RemoteView.swift in Sources */,
 				87D252062C906AB700E07AE1 /* withAsync.swift in Sources */,
 				8750BF382ED9053800B860C8 /* View+throwingRefreshable.swift in Sources */,
@@ -1270,6 +1277,7 @@
 				87AA6666AABB666600666667 /* InFlightCoalescerTests.swift in Sources */,
 				968EE0B6CABE98FF4DF58CFD /* ScrollToTopRevealTests.swift in Sources */,
 				A1F3C0E15D1E7E0000C0FFEE /* StagedDeletionTests.swift in Sources */,
+				0E49FA94DC9B66DA2EE6BD84 /* FAPlusInvitationScheduleTests.swift in Sources */,
 				CA549BBA4B716355A7E765CF /* UserProfileControlTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

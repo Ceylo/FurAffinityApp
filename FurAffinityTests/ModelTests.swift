@@ -3,6 +3,7 @@
 //  FurAffinityTests
 //
 
+import Defaults
 import FAKit
 import Foundation
 import Testing
@@ -343,5 +344,30 @@ struct ModelTests {
         // Keep observers alive across the write. Reaching here without aborting
         // means the event was delivered safely on the main actor.
         withExtendedLifetime(model) {}
+    }
+
+    // MARK: - FA+ invitation
+
+    @Test func checkFAPlus_invitesThenStaysQuietAfterDismissal() async throws {
+        let keys: [Defaults.Keys] = [.faPlusFirstLaunch, .faPlusLastCheck, .faPlusLastStatus,
+                                     .faPlusInvitationLastDismissal, .faPlusLearnMoreTapped]
+        Defaults.reset(keys)
+        defer { Defaults.reset(keys) }
+        let now = Date()
+        Defaults[.faPlusFirstLaunch] = now.addingTimeInterval(-8 * 24 * 3600)
+
+        let mock = MockFASession()
+        let model = Model()
+        try await model.setSession(mock)
+        mock.mockFAPlusStatus = .inactive
+
+        await model.checkFAPlus(now: now)
+        #expect(model.faPlusOverlay == .invitation)
+        #expect(Defaults[.faPlusLastStatus] == .inactive)
+
+        model.dismissFAPlusOverlay(now: now)
+        #expect(model.faPlusOverlay == nil)
+        await model.checkFAPlus(now: now.addingTimeInterval(24 * 3600))
+        #expect(model.faPlusOverlay == nil)
     }
 }
