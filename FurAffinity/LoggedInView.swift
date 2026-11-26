@@ -19,6 +19,7 @@ struct LoggedInView: View {
     @State private var notesNavigationStack = NavigationPath()
     @State private var notificationsNavigationStack = NavigationPath()
     @State private var userpageNavigationStack = NavigationPath()
+    @Environment(\.openURL) private var openURL
 
     enum Tab {
         case submissions
@@ -124,6 +125,9 @@ struct LoggedInView: View {
             }
             ErrorDisplay()
         }
+        .overlay(alignment: .bottom) {
+            faPlusCard
+        }
         .onOpenURL { url in
             FATarget(with: url).map(handleTarget)
         }
@@ -147,6 +151,28 @@ struct LoggedInView: View {
             await model.autorefreshIfNeeded()
         }
         .backgroundRefreshLifecycle()
+    }
+}
+
+extension LoggedInView {
+    private var faPlusCard: some View {
+        ZStack {
+            if let overlay = model.faPlusOverlay {
+                FAPlusInvitationCard(
+                    overlay: overlay,
+                    onLearnMore: {
+                        model.learnAboutFAPlus()
+                        openURL(FAURLs.plusUrl)
+                    },
+                    onDismiss: { model.dismissFAPlusOverlay() }
+                )
+                .padding(.horizontal)
+                .padding(.bottom, 64)
+                .id("faPlusCard")
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+        .animation(.easeInOut(duration: 0.35), value: model.faPlusOverlay != nil)
     }
 }
 

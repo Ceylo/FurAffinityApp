@@ -26,6 +26,8 @@ struct AndroidRootView: View {
     @State var userpagePath = [FATarget]()
     @State var selectedTab: Tab = .submissions
     @State var notificationCoordinator = NotificationCoordinator.shared
+    // Not private: skipstone can't bridge a private @State/@Environment.
+    @Environment(\.openURL) var openURL
 
     enum Tab {
         case submissions
@@ -50,6 +52,26 @@ struct AndroidRootView: View {
             selectedTab = .notifications
             notificationsPath.append(target)
         }
+    }
+
+    private var faPlusCard: some View {
+        ZStack {
+            if model.session != nil, let overlay = model.faPlusOverlay {
+                FAPlusInvitationCard(
+                    overlay: overlay,
+                    onLearnMore: {
+                        model.learnAboutFAPlus()
+                        openURL(FAURLs.plusUrl)
+                    },
+                    onDismiss: { model.dismissFAPlusOverlay() }
+                )
+                .padding(.horizontal)
+                .padding(.bottom, 88)
+                .id("faPlusCard")
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+        .animation(.easeInOut(duration: 0.35), value: model.faPlusOverlay != nil)
     }
 
     var body: some View {
@@ -178,6 +200,9 @@ struct AndroidRootView: View {
                 // and schedules the background refresh.
                 .backgroundRefreshLifecycle()
             }
+        }
+        .overlay(alignment: .bottom) {
+            faPlusCard
         }
         // Above the TabView so they also cover pushed screens.
         .overlay(alignment: .top) {
