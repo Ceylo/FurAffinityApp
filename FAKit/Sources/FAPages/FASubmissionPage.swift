@@ -136,6 +136,7 @@ public struct FASubmissionPage: FAPage {
     public let comments: [FAPageComment]
     public let targetCommentId: Int?
     public let acceptsNewComments: Bool
+    public let blockReasons: [FABlockReason]
 }
 
 /// Parses the `submission-content-stats` table into a `category → value` dictionary.
@@ -188,6 +189,7 @@ extension FASubmissionPage {
             let fullViewUrl = try URL(unsafeString: "https:" + fullViewStr)
 
             self.previewImageUrl = previewUrl
+            self.blockReasons = try FAContentBlocklist(doc).reasons(for: submissionImgNode)
 
             let optionButtons = try submissionContentNode
                 .select("div.submission-content-inner div#submission-options a.button")
