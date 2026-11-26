@@ -48,7 +48,14 @@ struct ImageLoadFailure: Equatable {
     var technicalSummary: String
     var rawDescription: String
 
-    init(_ error: any Error, url: URL?) {
+    /// Nil for a cancelled load: a replaced load still reports, and it is no failure.
+    init?(_ error: any Error, url: URL?) {
+        if let error = error as? KingfisherError, error.isTaskCancelled { return nil }
+        if case let .responseError(.URLSessionError(underlying))? = error as? KingfisherError,
+           (underlying as NSError).domain == NSURLErrorDomain,
+           (underlying as NSError).code == NSURLErrorCancelled {
+            return nil
+        }
         rawDescription = error.localizedDescription
         var host = url?.host
         let (kind, facts): (Kind, String)
@@ -56,7 +63,8 @@ struct ImageLoadFailure: Equatable {
         switch error {
         case let error as KingfisherError:
             switch error {
-            case let .responseError(.invalidHTTPStatusCode(response)):
+            case let .responseError(.invalidHTTPStatusCode(response)),
+                 let .responseError(.cancelledByDelegate(response as HTTPURLResponse)):
                 host = host ?? response.url?.host
                 (kind, facts) = Self.classify(
                     status: response.statusCode,
@@ -64,7 +72,7 @@ struct ImageLoadFailure: Equatable {
                 )
             case let .responseError(.URLSessionError(underlying)):
                 (kind, facts) = Self.classify(underlying)
-            case .processorError, .imageSettingError:
+            case .processorError, .imageSettingError(.dataProviderError):
                 (kind, facts) = (.undecodable, "Kingfisher \(Self.caseName(of: error))")
             default:
                 (kind, facts) = (.other, "Kingfisher \(Self.caseName(of: error))")

@@ -106,7 +106,7 @@ extension ImageLoadFailure.Kind {
         case .cloudflareChallenge:
             "furaffinity.net wants to check you're human, and the check wasn't completed. Retry to verify."
         case .serverError: "The server answered with an error. This is usually temporary."
-        case .httpStatus: "The server refused this image."
+        case .httpStatus: "The server didn't return this image."
         case .timedOut: "furaffinity.net didn't respond in time."
         case .offline: "Check your internet connection."
         case .undecodable: "The downloaded data isn't a valid image."
@@ -120,7 +120,7 @@ private extension ImageLoadFailure {
         var failure = ImageLoadFailure(
             NSError(domain: NSURLErrorDomain, code: NSURLErrorUnknown),
             url: URL(string: "https://t.furaffinity.net/1@600-1.jpg")
-        )
+        )!
         failure.kind = kind
         failure.technicalSummary = summary
         return failure
@@ -157,7 +157,7 @@ private extension ImageLoadFailure {
         failure: ImageLoadFailure(
             KingfisherError.responseError(reason: .URLSessionError(error: timeout)),
             url: URL(string: "https://t.furaffinity.net/1@600-1.jpg")
-        ),
+        )!,
         widthOnHeightRatio: 4 / 3,
         retry: {},
         showsDetails: true
