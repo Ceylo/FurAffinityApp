@@ -13,7 +13,7 @@ struct WhatsNewView: View {
     var body: some View {
         VStack(spacing: 0) {
             ScrollView {
-                VStack(alignment: .leading, spacing: 24) {
+                VStack(alignment: .leading, spacing: 28) {
                     Text("What's New in \(announcement.version)")
                         .font(.largeTitle)
                         .fontWeight(.bold)
@@ -22,8 +22,9 @@ struct WhatsNewView: View {
                         Link("Full release notes", destination: releaseURL)
                     }
                 }
-                .padding()
-                .padding(.top, 16)
+                .padding(.horizontal, 28)
+                .padding(.top, 40)
+                .padding(.bottom, 24)
             }
 
             Button(action: onContinue) {
@@ -32,7 +33,8 @@ struct WhatsNewView: View {
             }
             .buttonStyle(.borderedProminent)
             .controlSize(.large)
-            .padding()
+            .padding(.horizontal, 28)
+            .padding(.vertical, 16)
         }
     }
 }

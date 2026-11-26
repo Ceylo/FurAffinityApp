@@ -9,10 +9,10 @@ struct ReleaseNotesView: View {
     let blocks: [ReleaseNotes.Block]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 12) {
             ForEach(blocks.indices, id: \.self) { index in
                 row(blocks[index])
-                    .padding(.top, index > 0 && blocks[index].headingLevel != nil ? 8 : 0)
+                    .padding(.top, index > 0 && blocks[index].headingLevel != nil ? 16 : 0)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -23,16 +23,19 @@ struct ReleaseNotesView: View {
         switch block {
         case let .heading(level, text):
             Text(markdown: text)
-                .font(level == 1 ? .title3 : .headline)
+                .font(level == 1 ? .title2 : .title3)
                 .fontWeight(.bold)
         case let .bullet(depth, text):
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
                 Text("•")
+                    .foregroundStyle(.secondary)
                 Text(markdown: text)
+                    .lineSpacing(3)
             }
-            .padding(.leading, CGFloat(depth) * 16)
+            .padding(.leading, CGFloat(depth) * 20)
         case let .paragraph(text):
             Text(markdown: text)
+                .lineSpacing(3)
         }
     }
 }
