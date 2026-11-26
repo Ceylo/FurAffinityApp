@@ -4,24 +4,21 @@
 //
 
 import SwiftUI
+import FAKit
 
 struct WhatsNewView: View {
-    let version: String
-    let notes: String
-    let releaseURL: URL?
+    let announcement: WhatsNew.Announcement
     let onContinue: () -> Void
 
     var body: some View {
         VStack(spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
-                    Text("What's New in \(version)")
+                    Text("What's New in \(announcement.version)")
                         .font(.largeTitle)
                         .fontWeight(.bold)
-                    ReleaseNotesView(blocks: ReleaseNotes.blocks(
-                        from: notes, for: .current, includingPreamble: false
-                    ))
-                    if let releaseURL {
+                    ReleaseNotesView(blocks: announcement.blocks)
+                    if let releaseURL = announcement.releaseURL {
                         Link("Full release notes", destination: releaseURL)
                     }
                 }
@@ -41,22 +38,18 @@ struct WhatsNewView: View {
 }
 
 extension View {
-    func whatsNewSheet(model: Model, challengePending: Bool) -> some View {
-        sheet(isPresented: Binding(
-            get: { model.whatsNewRelease != nil && !challengePending },
+    func whatsNewSheet(model: Model) -> some View {
+        let challenge = CloudflareChallengeCoordinator.shared
+        return sheet(isPresented: Binding(
+            get: { model.whatsNew != nil && !challenge.pending },
             set: { isPresented in
-                if !isPresented && !challengePending {
+                if !isPresented && !challenge.pending {
                     model.dismissWhatsNew()
                 }
             }
         )) {
-            if let release = model.whatsNewRelease {
-                WhatsNewView(
-                    version: release.version.shortDescription,
-                    notes: release.body,
-                    releaseURL: URL(string: release.html_url),
-                    onContinue: { model.dismissWhatsNew() }
-                )
+            if let announcement = model.whatsNew {
+                WhatsNewView(announcement: announcement, onContinue: { model.dismissWhatsNew() })
             }
         }
         .task { model.checkWhatsNew() }
@@ -66,9 +59,11 @@ extension View {
 #if DEBUG
 #Preview {
     WhatsNewView(
-        version: "1.20",
-        notes: ReleaseNotes.fixture_1_20,
-        releaseURL: URL(string: "https://github.com/Ceylo/FurAffinityApp/releases/tag/1.20"),
+        announcement: WhatsNew.Announcement(
+            version: "1.20",
+            blocks: ReleaseNotes.blocks(from: ReleaseNotes.fixture_1_20, for: .current, includingPreamble: false),
+            releaseURL: URL(string: "https://github.com/Ceylo/FurAffinityApp/releases/tag/1.20")
+        ),
         onContinue: {}
     )
 }

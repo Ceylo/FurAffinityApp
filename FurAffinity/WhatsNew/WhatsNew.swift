@@ -13,4 +13,18 @@ enum WhatsNew {
         guard let lastSeenVersion = Version(tolerant: lastSeen) else { return nil }
         return lastSeenVersion < currentVersion ? current : nil
     }
+
+    struct Announcement {
+        let version: String
+        let blocks: [ReleaseNotes.Block]
+        let releaseURL: URL?
+    }
+}
+
+extension WhatsNew.Announcement {
+    init?(release: Release) {
+        let blocks = ReleaseNotes.blocks(from: release.body, for: .current, includingPreamble: false)
+        guard !blocks.isEmpty else { return nil }
+        self.init(version: release.version.shortDescription, blocks: blocks, releaseURL: URL(string: release.html_url))
+    }
 }

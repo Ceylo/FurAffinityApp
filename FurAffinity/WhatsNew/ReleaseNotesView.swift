@@ -12,7 +12,7 @@ struct ReleaseNotesView: View {
         VStack(alignment: .leading, spacing: 8) {
             ForEach(blocks.indices, id: \.self) { index in
                 row(blocks[index])
-                    .padding(.top, index > 0 && blocks[index].isHeading ? 8 : 0)
+                    .padding(.top, index > 0 && blocks[index].headingLevel != nil ? 8 : 0)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -34,12 +34,6 @@ struct ReleaseNotesView: View {
         case let .paragraph(text):
             Text(markdown: text)
         }
-    }
-}
-
-private extension ReleaseNotes.Block {
-    var isHeading: Bool {
-        if case .heading = self { true } else { false }
     }
 }
 

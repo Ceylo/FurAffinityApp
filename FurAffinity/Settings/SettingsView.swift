@@ -30,28 +30,6 @@ struct SettingsView: View {
         }
     }
 
-    private func releaseNotes(of release: Release) -> some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 24) {
-                ReleaseNotesView(blocks: ReleaseNotes.blocks(
-                    from: release.body, for: .current, includingPreamble: true
-                ))
-                downloadLink(for: release)
-            }
-            .padding()
-        }
-        .navigationTitle(release.name)
-    }
-
-    @ViewBuilder
-    private func downloadLink(for release: Release) -> some View {
-        if let url = URL(string: release.html_url) {
-            Link(destination: url) {
-                Label("Get " + release.name, systemImage: "square.and.arrow.down")
-            }
-        }
-    }
-
     private var content: some View {
         Form {
             Section("App information") {
@@ -66,9 +44,9 @@ struct SettingsView: View {
                    let isUpToDate = model.appInfo.isUpToDate,
                    !isUpToDate {
                     NavigationLink("What's New in \(latestRelease.version.shortDescription)") {
-                        releaseNotes(of: latestRelease)
+                        ReleaseNotesPage(release: latestRelease)
                     }
-                    downloadLink(for: latestRelease)
+                    ReleaseDownloadLink(release: latestRelease)
                         .padding(.bottom, 5)
                 }
             }
@@ -181,6 +159,35 @@ struct SettingsView: View {
                 }
             } onCancel: {
                 logger.warning("logout was cancelled")
+            }
+        }
+    }
+}
+
+struct ReleaseNotesPage: View {
+    let release: Release
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 24) {
+                ReleaseNotesView(blocks: ReleaseNotes.blocks(
+                    from: release.body, for: .current, includingPreamble: true
+                ))
+                ReleaseDownloadLink(release: release)
+            }
+            .padding()
+        }
+        .navigationTitle(release.name)
+    }
+}
+
+struct ReleaseDownloadLink: View {
+    let release: Release
+
+    var body: some View {
+        if let url = URL(string: release.html_url) {
+            Link(destination: url) {
+                Label("Get " + release.name, systemImage: "square.and.arrow.down")
             }
         }
     }

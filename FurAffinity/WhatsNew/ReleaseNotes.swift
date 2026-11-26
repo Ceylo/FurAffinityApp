@@ -77,7 +77,7 @@ enum ReleaseNotes {
     private struct Section {
         var blocks: [Block]
 
-        var isPreamble: Bool { blocks.first?.isTopHeading != true }
+        var isPreamble: Bool { blocks.first?.headingLevel != 1 }
 
         var platformNames: Set<String> {
             guard case .heading(level: 1, let title) = blocks.first else { return [] }
@@ -89,7 +89,7 @@ enum ReleaseNotes {
     private static func sections(of blocks: [Block]) -> [Section] {
         var sections: [Section] = []
         for block in blocks {
-            if sections.isEmpty || block.isTopHeading {
+            if sections.isEmpty || block.headingLevel == 1 {
                 sections.append(Section(blocks: [block]))
             } else {
                 sections[sections.count - 1].blocks.append(block)
@@ -103,8 +103,8 @@ enum ReleaseNotes {
     }
 }
 
-private extension ReleaseNotes.Block {
-    var isTopHeading: Bool {
-        if case .heading(level: 1, _) = self { true } else { false }
+extension ReleaseNotes.Block {
+    var headingLevel: Int? {
+        if case let .heading(level, _) = self { level } else { nil }
     }
 }

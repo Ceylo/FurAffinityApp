@@ -75,7 +75,7 @@ class Model: NotificationsNuker, NotificationsDeleter {
     @ObservationIgnored private(set) var notificationDeletion: StagedDeletion<StagedNotification>!
     
     private(set) var appInfo = AppInformation()
-    private(set) var whatsNewRelease: Release?
+    private(set) var whatsNew: WhatsNew.Announcement?
     @ObservationIgnored private var whatsNewPending = false
     @ObservationIgnored private var checkedWhatsNew = false
     private var lastAppInfoUpdate: Date?
@@ -174,14 +174,9 @@ class Model: NotificationsNuker, NotificationsDeleter {
         whatsNewPending = true
         Task {
             do {
-                let release = try await appInfo.release(tagged: tag)
-                let hasNotes = release.map {
-                    !ReleaseNotes.blocks(from: $0.body, for: .current, includingPreamble: false).isEmpty
-                } ?? false
-                logger.info("What's New: \(tag) \(hasNotes ? "fetched" : "has nothing to show")")
-                if hasNotes {
-                    whatsNewRelease = release
-                } else {
+                whatsNew = try await appInfo.release(tagged: tag).flatMap(WhatsNew.Announcement.init)
+                logger.info("What's New: \(tag) \(whatsNew != nil ? "fetched" : "has nothing to show")")
+                if whatsNew == nil {
                     dismissWhatsNew()
                 }
             } catch {
@@ -191,13 +186,8 @@ class Model: NotificationsNuker, NotificationsDeleter {
     }
 
     func dismissWhatsNew() {
-        whatsNewRelease = nil
+        whatsNew = nil
         whatsNewPending = false
-        markVersionSeen()
-    }
-
-    private func markVersionSeen() {
-        guard !whatsNewPending else { return }
         Defaults[.lastSeenVersion] = FAAppVersion.string
     }
 
@@ -222,7 +212,9 @@ class Model: NotificationsNuker, NotificationsDeleter {
             return
         }
         
-        markVersionSeen()
+        if !whatsNewPending {
+            Defaults[.lastSeenVersion] = FAAppVersion.string
+        }
         _ = try await fetchSubmissionPreviews()
         _ = try await fetchNotePreviews(from: .inbox)
         try await fetchNotificationPreviews()
