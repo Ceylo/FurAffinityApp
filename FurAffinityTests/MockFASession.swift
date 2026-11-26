@@ -185,4 +185,8 @@ final class MockFASession: FASession {
     func watchlist(for username: String, page: Int, direction: FAWatchlist.WatchDirection) async throws -> FAWatchlist {
         throw ModelError.disconnected
     }
+
+    func faPlusStatus() async throws -> FAPlusStatus {
+        throw ModelError.disconnected
+    }
 }

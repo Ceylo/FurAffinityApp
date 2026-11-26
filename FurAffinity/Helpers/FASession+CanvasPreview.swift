@@ -157,6 +157,10 @@ class OfflineFASession: FASession {
     func watchlist(for username: String, page: Int, direction: FAWatchlist.WatchDirection) async throws -> FAWatchlist {
         FAWatchlist.demo
     }
+
+    func faPlusStatus() async throws -> FAPlusStatus {
+        .inactive
+    }
 }
 
 extension OfflineFASession {

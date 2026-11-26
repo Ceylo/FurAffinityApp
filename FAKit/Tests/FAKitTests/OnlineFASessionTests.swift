@@ -163,4 +163,12 @@ struct OnlineFASessionTests {
         #expect(!user.name.isEmpty)
         #expect(!user.displayName.isEmpty)
     }
+
+    @Test
+    func faPlusStatus_readsThePlusPage() async throws {
+        let session = try await makeLoggedInSession(extraData: [
+            FAURLs.plusUrl: testData("www.furaffinity.net:plus:inactive.html")
+        ])
+        #expect(try await session.faPlusStatus() == .inactive)
+    }
 }

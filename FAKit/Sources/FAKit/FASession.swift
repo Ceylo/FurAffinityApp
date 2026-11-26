@@ -73,6 +73,8 @@ public enum NotesBox: String, CaseIterable, Sendable {
     }
 }
 
+public typealias FAPlusStatus = FAPlusPage.Status
+
 @MainActor
 public protocol FASession: AnyObject, Equatable {
     var username: String { get }
@@ -127,6 +129,9 @@ public protocol FASession: AnyObject, Equatable {
     func user(for url: URL) async throws -> FAUser
     func toggleWatch(for user: FAUser) async throws -> FAUser
     func watchlist(for username: String, page: Int, direction: FAWatchlist.WatchDirection) async throws -> FAWatchlist
+
+    // MARK: - FA+
+    func faPlusStatus() async throws -> FAPlusStatus
 }
 
 extension FASession {
