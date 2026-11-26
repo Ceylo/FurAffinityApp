@@ -13,7 +13,7 @@ extension Text {
         // Android's Foundation has no AttributedString(markdown:); SkipUI renders the key's markdown.
         self.init(LocalizedStringKey(markdown))
         #else
-        self.init(try! AttributedString(markdown: markdown))
+        self.init((try? AttributedString(markdown: markdown)) ?? AttributedString(markdown))
         #endif
     }
 }

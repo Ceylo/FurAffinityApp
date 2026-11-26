@@ -43,14 +43,11 @@ struct SettingsView: View {
                 if let latestRelease = model.appInfo.latestRelease,
                    let isUpToDate = model.appInfo.isUpToDate,
                    !isUpToDate {
-                    Text(latestRelease.body.trimmingCharacters(in: .newlines))
-                        .font(.caption)
-                    if let url = URL(string: latestRelease.html_url) {
-                        Link(destination: url) {
-                            Label("Get " + latestRelease.name, systemImage: "square.and.arrow.down")
-                        }
-                        .padding(.bottom, 5)
+                    NavigationLink("What's New in \(latestRelease.version.shortDescription)") {
+                        ReleaseNotesPage(release: latestRelease)
                     }
+                    ReleaseDownloadLink(release: latestRelease)
+                        .padding(.bottom, 5)
                 }
             }
             
@@ -162,6 +159,35 @@ struct SettingsView: View {
                 }
             } onCancel: {
                 logger.warning("logout was cancelled")
+            }
+        }
+    }
+}
+
+struct ReleaseNotesPage: View {
+    let release: Release
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 24) {
+                ReleaseNotesView(blocks: ReleaseNotes.blocks(
+                    from: release.body ?? "", for: .current, includingPreamble: true
+                ))
+                ReleaseDownloadLink(release: release)
+            }
+            .padding()
+        }
+        .navigationTitle(release.name)
+    }
+}
+
+struct ReleaseDownloadLink: View {
+    let release: Release
+
+    var body: some View {
+        if let url = URL(string: release.html_url) {
+            Link(destination: url) {
+                Label("Get " + release.name, systemImage: "square.and.arrow.down")
             }
         }
     }

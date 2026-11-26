@@ -17,6 +17,10 @@ extension Defaults.Keys {
     static let lastViewedSubmissionID = Key<Int?>("lastViewedSubmissionID")
     /// Last Explore search criteria, seeded into the next session.
     static let lastSearchQuery = Key<FASearchQuery>("lastSearchQuery", default: .default)
+    static let lastSeenVersion = Key<String?>("lastSeenVersion")
+#if DEBUG
+    static let debugWhatsNewTag = Key<String?>("FAWhatsNewTag")
+#endif
     
     // MARK: - Display
     static let animateAvatars = Key<Bool>("animateAvatars", default: true)
@@ -97,6 +101,7 @@ extension Defaults.Keys {
     // MARK: - Convenience
     static let all = [
         lastViewedSubmissionID,
+        lastSeenVersion,
         animateAvatars,
         storyReaderShowsOriginalDocument,
         settingsSchemaVersion,

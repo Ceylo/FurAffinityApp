@@ -75,6 +75,9 @@ class Model: NotificationsNuker, NotificationsDeleter {
     @ObservationIgnored private(set) var notificationDeletion: StagedDeletion<StagedNotification>!
     
     private(set) var appInfo = AppInformation()
+    private(set) var whatsNew: WhatsNew.Announcement?
+    @ObservationIgnored private var whatsNewPending = false
+    @ObservationIgnored private var checkedWhatsNew = false
     private var lastAppInfoUpdate: Date?
     
     /// This store any error encountered in the app, be it from model or views logic.
@@ -156,6 +159,38 @@ class Model: NotificationsNuker, NotificationsDeleter {
         }
     }
     
+    func checkWhatsNew() {
+        guard !checkedWhatsNew else { return }
+        checkedWhatsNew = true
+        var tag = WhatsNew.versionToAnnounce(
+            lastSeen: Defaults[.lastSeenVersion],
+            current: FAAppVersion.string,
+            usedBefore: Defaults[.lastViewedSubmissionID] != nil
+        )
+#if DEBUG
+        tag = tag.map { Defaults[.debugWhatsNewTag] ?? $0 }
+#endif
+        guard let tag else { return }
+        whatsNewPending = true
+        Task {
+            do {
+                whatsNew = try await appInfo.release(tagged: tag).flatMap(WhatsNew.Announcement.init)
+                logger.info("What's New: \(tag) \(whatsNew != nil ? "fetched" : "has nothing to show")")
+                if whatsNew == nil {
+                    dismissWhatsNew()
+                }
+            } catch {
+                logger.error("What's New: fetching \(tag) failed, retrying next launch: \(error)")
+            }
+        }
+    }
+
+    func dismissWhatsNew() {
+        whatsNew = nil
+        whatsNewPending = false
+        Defaults[.lastSeenVersion] = FAAppVersion.string
+    }
+
     private func processNewSession() async throws {
         guard session != nil else {
             lastSubmissionPreviewsFetchDate = nil
@@ -177,6 +212,9 @@ class Model: NotificationsNuker, NotificationsDeleter {
             return
         }
         
+        if !whatsNewPending {
+            Defaults[.lastSeenVersion] = FAAppVersion.string
+        }
         _ = try await fetchSubmissionPreviews()
         _ = try await fetchNotePreviews(from: .inbox)
         try await fetchNotificationPreviews()
