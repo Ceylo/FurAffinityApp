@@ -78,6 +78,19 @@ struct SettingsView: View {
             }
             
             Section {
+                LabeledContent("FA+ subscription", value: faPlusStatusText)
+                if model.faPlusLastStatus == .active {
+                    Text("Thanks for supporting Fur Affinity! ❤️")
+                } else {
+                    Link("Subscribe to FA+", destination: FAURLs.plusUrl)
+                }
+            } header: {
+                Text("Support Fur Affinity")
+            } footer: {
+                Text("This app doesn't display furaffinity.net's ads. An FA+ subscription is the direct way to keep the site running.")
+            }
+
+            Section {
                 Toggle("Send crash reports", isOn: $crashReportingEnabled)
                     .onChange(of: crashReportingEnabled) { _, enabled in
                         CrashReporting.settingChanged(enabled: enabled)
@@ -127,6 +140,14 @@ struct SettingsView: View {
         }
     }
     
+    private var faPlusStatusText: String {
+        switch model.faPlusLastStatus {
+        case .active: "Active"
+        case .inactive: "Inactive"
+        case .unknown, nil: "…"
+        }
+    }
+
     private func exportLogs(range: LogExportRange) {
         dumpingLogs = true
         Task.detached {

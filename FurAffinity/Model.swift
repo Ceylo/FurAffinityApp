@@ -75,6 +75,9 @@ class Model: NotificationsNuker, NotificationsDeleter {
     @ObservationIgnored private(set) var notificationDeletion: StagedDeletion<StagedNotification>!
     
     private(set) var faPlusOverlay: FAPlusOverlay?
+    private(set) var faPlusLastStatus: FAPlusStatus? = Defaults[.faPlusLastStatus] {
+        didSet { Defaults[.faPlusLastStatus] = faPlusLastStatus }
+    }
     @ObservationIgnored private var isCheckingFAPlus = false
 
     private(set) var appInfo = AppInformation()
@@ -248,13 +251,13 @@ class Model: NotificationsNuker, NotificationsDeleter {
         do {
             let status = try await session.faPlusStatus()
             let outcome = FAPlusInvitationSchedule.outcome(
-                previous: Defaults[.faPlusLastStatus],
+                previous: faPlusLastStatus,
                 new: status,
                 learnMoreRecent: schedule.learnMoreIsRecent(now: now)
             )
             logger.info("FA+ status: \(status.rawValue), outcome: \(String(describing: outcome))")
             Defaults[.faPlusLastCheck] = now
-            Defaults[.faPlusLastStatus] = status
+            faPlusLastStatus = status
             switch outcome {
             case .invite:
                 faPlusOverlay = .invitation
