@@ -75,6 +75,9 @@ class Model: NotificationsNuker, NotificationsDeleter {
     @ObservationIgnored private(set) var notificationDeletion: StagedDeletion<StagedNotification>!
     
     private(set) var appInfo = AppInformation()
+    var whatsNewRelease: Release?
+    @ObservationIgnored private var pendingWhatsNewTag: String?
+    @ObservationIgnored private var checkedWhatsNew = false
     private var lastAppInfoUpdate: Date?
     
     /// This store any error encountered in the app, be it from model or views logic.
@@ -156,6 +159,31 @@ class Model: NotificationsNuker, NotificationsDeleter {
         }
     }
     
+    func checkWhatsNew() {
+        guard !checkedWhatsNew else { return }
+        checkedWhatsNew = true
+        var tag = WhatsNew.versionToAnnounce(
+            lastSeen: Defaults[.lastSeenVersion],
+            current: FAAppVersion.string,
+            usedBefore: Defaults[.lastViewedSubmissionID] != nil
+        )
+#if DEBUG
+        tag = tag.map { Defaults[.debugWhatsNewTag] ?? $0 }
+#endif
+        guard let tag else { return }
+        pendingWhatsNewTag = tag
+        Task {
+            do {
+                whatsNewRelease = try await appInfo.release(tagged: tag)
+                logger.info("What's New: \(tag) \(whatsNewRelease == nil ? "has no release" : "fetched")")
+                pendingWhatsNewTag = nil
+                Defaults[.lastSeenVersion] = FAAppVersion.string
+            } catch {
+                logger.error("What's New: fetching \(tag) failed, retrying next launch: \(error)")
+            }
+        }
+    }
+
     private func processNewSession() async throws {
         guard session != nil else {
             lastSubmissionPreviewsFetchDate = nil
@@ -177,6 +205,9 @@ class Model: NotificationsNuker, NotificationsDeleter {
             return
         }
         
+        if pendingWhatsNewTag == nil {
+            Defaults[.lastSeenVersion] = FAAppVersion.string
+        }
         _ = try await fetchSubmissionPreviews()
         _ = try await fetchNotePreviews(from: .inbox)
         try await fetchNotificationPreviews()

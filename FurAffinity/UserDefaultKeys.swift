@@ -19,6 +19,9 @@ extension Defaults.Keys {
     static let lastSearchQuery = Key<FASearchQuery>("lastSearchQuery", default: .default)
     /// Last app version run by someone logged in; What's New shows when it's older.
     static let lastSeenVersion = Key<String?>("lastSeenVersion")
+#if DEBUG
+    static let debugWhatsNewTag = Key<String?>("FAWhatsNewTag")
+#endif
     
     // MARK: - Display
     static let animateAvatars = Key<Bool>("animateAvatars", default: true)

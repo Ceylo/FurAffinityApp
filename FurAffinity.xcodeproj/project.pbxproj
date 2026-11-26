@@ -191,6 +191,7 @@
 		87FE0DA72974609E005713DB /* SubmissionsFeedActionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87FE0DA62974609E005713DB /* SubmissionsFeedActionView.swift */; };
 		87FE0DA929747C0C005713DB /* AppInformation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87FE0DA829747C0C005713DB /* AppInformation.swift */; };
 		F2BB5F9CEB03A8ED12B4FAD2 /* WhatsNew.swift in Sources */ = {isa = PBXBuildFile; fileRef = 420F513BD48D544C9226FBFA /* WhatsNew.swift */; };
+		E7776F4BA4F1DA60F4E54944 /* WhatsNewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1ED15774F4F671371D63E7E /* WhatsNewView.swift */; };
 		193803323E81B4C38A5F3E45 /* ReleaseNotesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E4A73F4D9C4D2323B6D312A1 /* ReleaseNotesView.swift */; };
 		AE55358AE36217ADD9566F20 /* ReleaseNotesFixture.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2D9067813F736AEA7864F221 /* ReleaseNotesFixture.swift */; };
 		0A9FAAA137D4D4561E6641A4 /* ReleaseNotes.swift in Sources */ = {isa = PBXBuildFile; fileRef = F955F954815FF2429B717F03 /* ReleaseNotes.swift */; };
@@ -432,6 +433,7 @@
 		87FE0DA62974609E005713DB /* SubmissionsFeedActionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubmissionsFeedActionView.swift; sourceTree = "<group>"; };
 		87FE0DA829747C0C005713DB /* AppInformation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppInformation.swift; sourceTree = "<group>"; };
 		420F513BD48D544C9226FBFA /* WhatsNew.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WhatsNew.swift; sourceTree = "<group>"; };
+		F1ED15774F4F671371D63E7E /* WhatsNewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WhatsNewView.swift; sourceTree = "<group>"; };
 		E4A73F4D9C4D2323B6D312A1 /* ReleaseNotesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReleaseNotesView.swift; sourceTree = "<group>"; };
 		2D9067813F736AEA7864F221 /* ReleaseNotesFixture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReleaseNotesFixture.swift; sourceTree = "<group>"; };
 		F955F954815FF2429B717F03 /* ReleaseNotes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReleaseNotes.swift; sourceTree = "<group>"; };
@@ -506,6 +508,7 @@
 		8738069E79F846D027504772 /* WhatsNew */ = {
 			isa = PBXGroup;
 			children = (
+				F1ED15774F4F671371D63E7E /* WhatsNewView.swift */,
 				E4A73F4D9C4D2323B6D312A1 /* ReleaseNotesView.swift */,
 				2D9067813F736AEA7864F221 /* ReleaseNotesFixture.swift */,
 				F955F954815FF2429B717F03 /* ReleaseNotes.swift */,
@@ -1224,6 +1227,7 @@
 				876C137329D5F8E3001EB05B /* UserView.swift in Sources */,
 				87FE0DA929747C0C005713DB /* AppInformation.swift in Sources */,
 				F2BB5F9CEB03A8ED12B4FAD2 /* WhatsNew.swift in Sources */,
+				E7776F4BA4F1DA60F4E54944 /* WhatsNewView.swift in Sources */,
 				193803323E81B4C38A5F3E45 /* ReleaseNotesView.swift in Sources */,
 				AE55358AE36217ADD9566F20 /* ReleaseNotesFixture.swift in Sources */,
 				0A9FAAA137D4D4561E6641A4 /* ReleaseNotes.swift in Sources */,

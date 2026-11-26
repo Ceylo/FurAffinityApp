@@ -96,6 +96,7 @@ struct RootView: View {
         ) {
             CloudflareChallengeSheet()
         }
+        .whatsNewSheet(model: model, challengePending: challengeCoordinator.pending)
         .onChange(of: scenePhase, initial: true) { oldPhase, newPhase in
             logger.info("App scenePhase: \(oldPhase) -> \(newPhase)")
         }
@@ -118,7 +119,9 @@ struct FurAffinityApp: App {
         if let name = UserDefaults.standard.string(forKey: "FACrashTest") {
             CrashTest.run(name, runID: UserDefaults.standard.string(forKey: "FACrashTestRun") ?? "")
         }
-        _model = State(initialValue: Model())
+        let model = Model()
+        model.checkWhatsNew()
+        _model = State(initialValue: model)
         let device = UIDevice.current
         let appState = UIApplication.shared.applicationState
         logAppLaunch(
