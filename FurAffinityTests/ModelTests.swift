@@ -351,10 +351,9 @@ struct ModelTests {
     @Test func checkFAPlus_invitesThenStaysQuietAfterDismissal() async throws {
         let keys: [Defaults.Keys] = [.faPlusFirstLaunch, .faPlusLastCheck, .faPlusLastStatus,
                                      .faPlusInvitationLastDismissal, .faPlusLearnMoreTapped]
-        Defaults.reset(keys)
         defer { Defaults.reset(keys) }
-        let now = Date()
-        Defaults[.faPlusFirstLaunch] = now.addingTimeInterval(-8 * 24 * 3600)
+        // Past what other suites' setSession calls stamp in the shared Defaults.
+        let now = Date().addingTimeInterval(400 * 24 * 3600)
 
         let mock = MockFASession()
         let model = Model()
@@ -363,7 +362,7 @@ struct ModelTests {
 
         await model.checkFAPlus(now: now)
         #expect(model.faPlusOverlay == .invitation)
-        #expect(Defaults[.faPlusLastStatus] == .inactive)
+        #expect(model.faPlusLastStatus == .inactive)
 
         model.dismissFAPlusOverlay(now: now)
         #expect(model.faPlusOverlay == nil)

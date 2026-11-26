@@ -144,7 +144,7 @@ struct SettingsView: View {
         switch model.faPlusLastStatus {
         case .active: "Active"
         case .inactive: "Inactive"
-        case .unknown, nil: "…"
+        case nil: "…"
         }
     }
 

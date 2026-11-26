@@ -12,7 +12,6 @@ public struct FAPlusPage: FAPage {
     public enum Status: String, Sendable, Codable {
         case active
         case inactive
-        case unknown
     }
 
     public let status: Status
@@ -27,15 +26,13 @@ extension FAPlusPage {
             let doc = try SwiftSoup.parse(html, url.absoluteString)
             _ = try FALoggedInUser(doc).unwrap()
 
-            let node = try doc.select("span.faplus-status").first()
-            if let node, node.hasClass("faplus-status__active") {
+            let node = try doc.select("span.faplus-status").first().unwrap()
+            if node.hasClass("faplus-status__active") {
                 self.init(status: .active)
-            } else if let node, node.hasClass("faplus-status__inactive") {
+            } else if node.hasClass("faplus-status__inactive") {
                 self.init(status: .inactive)
             } else {
-                let classes = try node?.className() ?? "no span.faplus-status"
-                logger.error("\(#file) - unrecognized FA+ status: \(classes)")
-                self.init(status: .unknown)
+                throw FAPagesError.unexpectedStructure
             }
         } catch {
             logger.error("\(#file) - failed decoding or parsing: \(error)")

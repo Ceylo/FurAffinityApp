@@ -235,11 +235,10 @@ class Model: NotificationsNuker, NotificationsDeleter {
     // MARK: - FA+ invitation
     func checkFAPlus(now: Date = .now) async {
         guard let session, !isCheckingFAPlus, faPlusOverlay == nil else { return }
-        if Defaults[.faPlusFirstLaunch] == nil {
-            Defaults[.faPlusFirstLaunch] = now
-        }
+        let firstLaunch = Defaults[.faPlusFirstLaunch] ?? now
+        Defaults[.faPlusFirstLaunch] = firstLaunch
         let schedule = FAPlusInvitationSchedule(
-            firstLaunch: Defaults[.faPlusFirstLaunch] ?? now,
+            firstLaunch: firstLaunch,
             lastCheck: Defaults[.faPlusLastCheck],
             lastDismissal: Defaults[.faPlusInvitationLastDismissal],
             learnMoreTapped: Defaults[.faPlusLearnMoreTapped]
@@ -248,25 +247,20 @@ class Model: NotificationsNuker, NotificationsDeleter {
 
         isCheckingFAPlus = true
         defer { isCheckingFAPlus = false }
+        Defaults[.faPlusLastCheck] = now
         do {
             let status = try await session.faPlusStatus()
-            let outcome = FAPlusInvitationSchedule.outcome(
+            let overlay = FAPlusInvitationSchedule.overlay(
                 previous: faPlusLastStatus,
                 new: status,
                 learnMoreRecent: schedule.learnMoreIsRecent(now: now)
             )
-            logger.info("FA+ status: \(status.rawValue), outcome: \(String(describing: outcome))")
-            Defaults[.faPlusLastCheck] = now
+            logger.info("FA+ status: \(status.rawValue), overlay: \(String(describing: overlay))")
             faPlusLastStatus = status
-            switch outcome {
-            case .invite:
-                faPlusOverlay = .invitation
-            case .thank:
+            if overlay == .thanks {
                 Defaults[.faPlusLearnMoreTapped] = nil
-                faPlusOverlay = .thanks
-            case .none:
-                break
             }
+            faPlusOverlay = overlay
         } catch {
             logger.error("FA+ status check failed: \(error)")
         }

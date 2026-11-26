@@ -43,20 +43,20 @@ struct FAPlusInvitationScheduleTests {
         let schedule = FAPlusInvitationSchedule(
             firstLaunch: start, lastCheck: tapped, lastDismissal: tapped, learnMoreTapped: tapped
         )
-        #expect(schedule.shouldCheck(now: tapped + 1))
+        #expect(!schedule.shouldCheck(now: tapped + 15 * 60 - 1))
+        #expect(schedule.shouldCheck(now: tapped + 15 * 60))
         #expect(schedule.learnMoreIsRecent(now: tapped + day - 1))
         #expect(!schedule.shouldCheck(now: tapped + day))
     }
 
     @Test
-    func outcomes() {
+    func overlays() {
         typealias S = FAPlusInvitationSchedule
-        #expect(S.outcome(previous: nil, new: .inactive, learnMoreRecent: false) == .invite)
-        #expect(S.outcome(previous: .inactive, new: .inactive, learnMoreRecent: true) == .none)
-        #expect(S.outcome(previous: .inactive, new: .active, learnMoreRecent: false) == .thank)
-        #expect(S.outcome(previous: .active, new: .active, learnMoreRecent: true) == .thank)
-        #expect(S.outcome(previous: .active, new: .active, learnMoreRecent: false) == .none)
-        #expect(S.outcome(previous: nil, new: .active, learnMoreRecent: false) == .none)
-        #expect(S.outcome(previous: .inactive, new: .unknown, learnMoreRecent: true) == .none)
+        #expect(S.overlay(previous: nil, new: .inactive, learnMoreRecent: false) == .invitation)
+        #expect(S.overlay(previous: .inactive, new: .inactive, learnMoreRecent: true) == nil)
+        #expect(S.overlay(previous: .inactive, new: .active, learnMoreRecent: false) == .thanks)
+        #expect(S.overlay(previous: .active, new: .active, learnMoreRecent: true) == .thanks)
+        #expect(S.overlay(previous: .active, new: .active, learnMoreRecent: false) == nil)
+        #expect(S.overlay(previous: nil, new: .active, learnMoreRecent: false) == nil)
     }
 }

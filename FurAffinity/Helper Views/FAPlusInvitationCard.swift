@@ -6,37 +6,60 @@
 //
 
 import SwiftUI
+import FAKit
+
+struct FAPlusInvitationOverlay: View {
+    var overlay: FAPlusOverlay?
+    var bottomInset: CGFloat
+    var onLearnMore: () -> Void
+    var onDismiss: () -> Void
+
+    var body: some View {
+        ZStack {
+            if let overlay {
+                FAPlusInvitationCard(overlay: overlay, onLearnMore: onLearnMore, onDismiss: onDismiss)
+                    .padding(.horizontal)
+                    .padding(.bottom, bottomInset)
+                    .id("faPlusCard")
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+        .animation(.easeInOut(duration: 0.35), value: overlay != nil)
+    }
+}
 
 struct FAPlusInvitationCard: View {
     var overlay: FAPlusOverlay
     var onLearnMore: () -> Void
     var onDismiss: () -> Void
+    // Not private: skipstone can't bridge a private @State/@Environment.
+    @Environment(\.openURL) var openURL
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Group {
-                switch overlay {
-                case .invitation:
-                    Text("Support Fur Affinity")
-                        .font(.headline)
-                case .thanks:
-                    Text("Thanks for choosing to support Fur Affinity! You're the best ❤️")
-                        .font(.subheadline)
-                }
-            }
-            .padding(.trailing, 28)
+            switch overlay {
+            case .invitation:
+                Text("Support Fur Affinity")
+                    .font(.headline)
+                    .padding(.trailing, 28)
 
-            if overlay == .invitation {
                 Text("This app doesn't show furaffinity.net's ads, and ads help pay for the site, which costs over $20,000 a month to run. An FA+ subscription funds Fur Affinity directly, and gives you ad-free browsing and other perks on the website.")
                     .font(.subheadline)
                     .fixedSize(horizontal: false, vertical: true)
 
                 HStack {
-                    Button("Learn about FA+", action: onLearnMore)
-                        .buttonStyle(.glassProminent)
+                    Button("Learn about FA+") {
+                        onLearnMore()
+                        openURL(FAURLs.plusUrl)
+                    }
+                    .buttonStyle(.glassProminent)
                     Button("Not now", action: onDismiss)
                         .buttonStyle(.glass)
                 }
+            case .thanks:
+                Text("Thanks for choosing to support Fur Affinity! You're the best ❤️")
+                    .font(.subheadline)
+                    .padding(.trailing, 28)
             }
         }
         .padding(16)
