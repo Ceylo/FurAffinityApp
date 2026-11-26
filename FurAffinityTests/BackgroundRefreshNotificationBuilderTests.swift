@@ -23,7 +23,8 @@ struct BackgroundRefreshNotificationBuilderTests {
         author: String = "author",
         display: String? = nil,
         title: String = "Submission Title",
-        rating: Rating = .general
+        rating: Rating = .general,
+        blockReasons: [FABlockReason] = []
     ) -> FASubmissionPreview {
         .init(
             sid: id,
@@ -33,7 +34,8 @@ struct BackgroundRefreshNotificationBuilderTests {
             title: title,
             author: author,
             displayAuthor: display ?? author.capitalized,
-            rating: rating
+            rating: rating,
+            blockReasons: blockReasons
         )
     }
 
@@ -596,6 +598,25 @@ struct BackgroundRefreshNotificationBuilderTests {
         let peak = await tracker.peak
         #expect(peak <= 4)
         #expect(peak >= 1)
+    }
+
+    // MARK: - Preferences
+
+    @Test func applyPreferences_dropsBlockedSubmissions() {
+        let saved = Defaults[.notifySubmissions]
+        defer { Defaults[.notifySubmissions] = saved }
+        Defaults[.notifySubmissions] = true
+
+        let filtered = BackgroundRefreshManager.applyPreferences(
+            newSubmissions: [
+                makeSubmission(id: 1),
+                makeSubmission(id: 2, blockReasons: [.tags(["streams"])]),
+                makeSubmission(id: 3, blockReasons: [.user]),
+            ],
+            newNotes: [], newSubmissionComments: [], newJournalComments: [],
+            newShouts: [], newJournals: []
+        )
+        #expect(filtered.submissions.map(\.sid) == [1])
     }
 
     // MARK: - Discard on app use

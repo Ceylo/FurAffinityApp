@@ -263,7 +263,7 @@ enum BackgroundRefreshManager {
         journals: [FANotificationPreview]
     ) {
         (
-            submissions: Defaults[.notifySubmissions] ? newSubmissions : [],
+            submissions: Defaults[.notifySubmissions] ? newSubmissions.filter { !$0.isBlocked } : [],
             notes: Defaults[.notifyNotes] ? newNotes : [],
             submissionComments: Defaults[.notifySubmissionComments] ? newSubmissionComments : [],
             journalComments: Defaults[.notifyJournalComments] ? newJournalComments : [],
