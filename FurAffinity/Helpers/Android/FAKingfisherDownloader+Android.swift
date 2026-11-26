@@ -140,7 +140,7 @@ final class FAOkHttpDownloader: ImageDownloader, @unchecked Sendable {
 
         switch loaded {
         case .noBytes:
-            return (.failure(.responseError(reason: .URLSessionError(error: FAImageError.loadFailed(url)))), nil)
+            return (.failure(.responseError(reason: .URLSessionError(error: FAImageError.unavailable))), nil)
         case let .undecodable(data):
             return (.failure(.processorError(
                 reason: .processingFailed(processor: options.processor, item: .data(data))
@@ -231,16 +231,6 @@ private final class RecentLoads: @unchecked Sendable {
             } else {
                 index += 1
             }
-        }
-    }
-}
-
-enum FAImageError: LocalizedError {
-    case loadFailed(URL)
-
-    var errorDescription: String? {
-        switch self {
-        case let .loadFailed(url): "Image load failed for \(url)"
         }
     }
 }
