@@ -30,6 +30,23 @@ struct SettingsView: View {
         }
     }
 
+    private func releaseNotes(of release: Release) -> some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 24) {
+                ReleaseNotesView(blocks: ReleaseNotes.blocks(
+                    from: release.body, for: .current, includingPreamble: true
+                ))
+                if let url = URL(string: release.html_url) {
+                    Link(destination: url) {
+                        Label("Get " + release.name, systemImage: "square.and.arrow.down")
+                    }
+                }
+            }
+            .padding()
+        }
+        .navigationTitle(release.name)
+    }
+
     private var content: some View {
         Form {
             Section("App information") {
@@ -43,8 +60,9 @@ struct SettingsView: View {
                 if let latestRelease = model.appInfo.latestRelease,
                    let isUpToDate = model.appInfo.isUpToDate,
                    !isUpToDate {
-                    Text(latestRelease.body.trimmingCharacters(in: .newlines))
-                        .font(.caption)
+                    NavigationLink("What's New in \(latestRelease.version.shortDescription)") {
+                        releaseNotes(of: latestRelease)
+                    }
                     if let url = URL(string: latestRelease.html_url) {
                         Link(destination: url) {
                             Label("Get " + latestRelease.name, systemImage: "square.and.arrow.down")
