@@ -25,7 +25,7 @@ struct Release: Decodable {
     private let published_at: String
     private let tag_name: String
     let name: String
-    let body: String
+    let body: String?
     
     var version: Version {
         Version(tolerant: tag_name) ?? Version(0,0,0)

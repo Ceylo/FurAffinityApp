@@ -23,7 +23,7 @@ enum WhatsNew {
 
 extension WhatsNew.Announcement {
     init?(release: Release) {
-        let blocks = ReleaseNotes.blocks(from: release.body, for: .current, includingPreamble: false)
+        let blocks = ReleaseNotes.blocks(from: release.body ?? "", for: .current, includingPreamble: false)
         guard !blocks.isEmpty else { return nil }
         self.init(version: release.version.shortDescription, blocks: blocks, releaseURL: URL(string: release.html_url))
     }

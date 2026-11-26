@@ -171,7 +171,7 @@ struct ReleaseNotesPage: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
                 ReleaseNotesView(blocks: ReleaseNotes.blocks(
-                    from: release.body, for: .current, includingPreamble: true
+                    from: release.body ?? "", for: .current, includingPreamble: true
                 ))
                 ReleaseDownloadLink(release: release)
             }

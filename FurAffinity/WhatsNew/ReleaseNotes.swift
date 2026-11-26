@@ -29,6 +29,9 @@ enum ReleaseNotes {
 
     static func blocks(from markdown: String, for platform: Platform, includingPreamble: Bool) -> [Block] {
         var sections = sections(of: parse(markdown))
+        if !includingPreamble, sections.count > 1, sections[0].isPreamble {
+            sections.removeFirst()
+        }
         sections.removeAll { section in
             let names = section.platformNames
             return !names.isEmpty && !names.contains(platform.name)
@@ -36,9 +39,6 @@ enum ReleaseNotes {
         let platformSections = sections.indices.filter { !sections[$0].platformNames.isEmpty }
         if platformSections.count == 1 {
             sections[platformSections[0]].blocks.removeFirst()
-        }
-        if !includingPreamble, sections.first?.isPreamble == true {
-            sections.removeFirst()
         }
         return sections.flatMap(\.blocks)
     }

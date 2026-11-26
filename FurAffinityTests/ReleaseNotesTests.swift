@@ -60,4 +60,18 @@ struct ReleaseNotesTests {
         let blocks = ReleaseNotes.blocks(from: "# Notes\n- a\n# Android\n- b", for: .iOS, includingPreamble: false)
         #expect(blocks == [.heading(level: 1, text: "Notes"), .bullet(depth: 0, text: "a")])
     }
+
+    @Test func lonePlatformSection_withoutPreamble_isKept() {
+        let blocks = ReleaseNotes.blocks(from: "# iOS\n## Bugfixes\n- a\n# Android\n- b", for: .iOS, includingPreamble: false)
+        #expect(blocks == [.heading(level: 2, text: "Bugfixes"), .bullet(depth: 0, text: "a")])
+    }
+
+    @Test func bodyWithoutTopHeading_isAllNotes() {
+        let blocks = ReleaseNotes.blocks(from: "## Bugfixes\n- a", for: .iOS, includingPreamble: false)
+        #expect(blocks == [.heading(level: 2, text: "Bugfixes"), .bullet(depth: 0, text: "a")])
+    }
+
+    @Test func preambleBeforeOtherPlatformOnly_showsNothing() {
+        #expect(ReleaseNotes.blocks(from: "Intro\n# Android\n- b", for: .iOS, includingPreamble: false).isEmpty)
+    }
 }

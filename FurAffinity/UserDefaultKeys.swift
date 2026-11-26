@@ -101,6 +101,7 @@ extension Defaults.Keys {
     // MARK: - Convenience
     static let all = [
         lastViewedSubmissionID,
+        lastSeenVersion,
         animateAvatars,
         storyReaderShowsOriginalDocument,
         settingsSchemaVersion,
