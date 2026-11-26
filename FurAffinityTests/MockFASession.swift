@@ -18,6 +18,7 @@ final class MockFASession: FASession {
     var mockNotificationPreviews: FANotificationPreviews
     var shouldDeleteFail: Bool
     var mockFAPlusStatus: FAPlusStatus?
+    private(set) var faPlusStatusRequests = 0
     /// Every `deleteSubmissionPreviews` batch received, in order.
     private(set) var deletedSubmissionPreviewBatches: [[FASubmissionPreview]] = []
     /// Every notification deletion received, in order.
@@ -188,6 +189,7 @@ final class MockFASession: FASession {
     }
 
     func faPlusStatus() async throws -> FAPlusStatus {
+        faPlusStatusRequests += 1
         guard let mockFAPlusStatus else { throw ModelError.disconnected }
         return mockFAPlusStatus
     }

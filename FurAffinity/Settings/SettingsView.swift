@@ -79,7 +79,19 @@ struct SettingsView: View {
             }
             
             Section {
-                LabeledContent("FA+ subscription", value: faPlusStatusText)
+                LabeledContent("FA+ subscription") {
+                    HStack(spacing: 12) {
+                        Text(faPlusStatusText)
+                        Button {
+                            Task { await model.refreshFAPlusStatus(force: true) }
+                        } label: {
+                            Image(systemName: "arrow.clockwise")
+                        }
+                        .buttonStyle(.borderless)
+                        .disabled(model.faPlusStatusFetch == .fetching)
+                        .accessibilityLabel("Refresh FA+ status")
+                    }
+                }
                 if model.faPlusLastStatus == .active {
                     Text("Thanks for supporting Fur Affinity! ❤️")
                 } else {
@@ -142,13 +154,18 @@ struct SettingsView: View {
         .onAppear {
             updateCachedFileSize()
         }
+        .task {
+            await model.refreshFAPlusStatus()
+        }
     }
     
     private var faPlusStatusText: String {
-        switch model.faPlusLastStatus {
-        case .active: "Active"
-        case .inactive: "Inactive"
-        case nil: "Unknown"
+        switch (model.faPlusStatusFetch, model.faPlusLastStatus) {
+        case (.fetching, _): "Checking…"
+        case (.failed, _): "Couldn't check"
+        case (.idle, .active): "Active"
+        case (.idle, .inactive): "Inactive"
+        case (.idle, nil): "Unknown"
         }
     }
 

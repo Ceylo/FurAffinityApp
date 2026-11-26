@@ -76,8 +76,12 @@ class Model: NotificationsNuker, NotificationsDeleter {
     
     private(set) var faPlusOverlay: FAPlusOverlay?
     private(set) var faPlusLastStatus: FAPlusStatus? = Defaults[.faPlusLastStatus] {
-        didSet { Defaults[.faPlusLastStatus] = faPlusLastStatus }
+        didSet {
+            Defaults[.faPlusLastStatus] = faPlusLastStatus
+            Defaults[.faPlusLastStatusDate] = faPlusLastStatus == nil ? nil : .now
+        }
     }
+    private(set) var faPlusStatusFetch = FAPlusStatusFetch.idle
     @ObservationIgnored private var lastFAPlusAttempt: Date?
 
     private(set) var appInfo = AppInformation()
@@ -182,6 +186,7 @@ class Model: NotificationsNuker, NotificationsDeleter {
             Defaults[.lastViewedSubmissionID] = nil
             faPlusOverlay = nil
             faPlusLastStatus = nil
+            faPlusStatusFetch = .idle
             lastFAPlusAttempt = nil
             Defaults.reset(.faPlusLastCheck, .faPlusLearnMoreTapped)
             return
@@ -274,6 +279,26 @@ class Model: NotificationsNuker, NotificationsDeleter {
 
     var displayedFAPlusOverlay: FAPlusOverlay? {
         submissionDeletion.staged.isEmpty && notificationDeletion.staged.isEmpty ? faPlusOverlay : nil
+    }
+
+    func refreshFAPlusStatus(force: Bool = false) async {
+        guard let session, faPlusStatusFetch != .fetching else { return }
+        if !force, let date = Defaults[.faPlusLastStatusDate],
+           -date.timeIntervalSinceNow < 24 * 3600 {
+            faPlusStatusFetch = .idle
+            return
+        }
+        faPlusStatusFetch = .fetching
+        do {
+            let status = try await session.faPlusStatus()
+            guard self.session === session else { return }
+            faPlusLastStatus = status
+            faPlusStatusFetch = .idle
+        } catch {
+            guard self.session === session else { return }
+            logger.error("FA+ status refresh failed: \(error)")
+            faPlusStatusFetch = .failed
+        }
     }
 
     func dismissFAPlusOverlay(now: Date = .now) {

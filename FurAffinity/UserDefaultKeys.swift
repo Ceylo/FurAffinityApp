@@ -92,6 +92,7 @@ extension Defaults.Keys {
     static let faPlusFirstLaunch = Key<Date?>("faPlusFirstLaunch")
     static let faPlusLastCheck = Key<Date?>("faPlusLastCheck")
     static let faPlusLastStatus = Key<FAPlusStatus?>("faPlusLastStatus")
+    static let faPlusLastStatusDate = Key<Date?>("faPlusLastStatusDate")
     static let faPlusInvitationLastDismissal = Key<Date?>("faPlusInvitationLastDismissal")
     static let faPlusLearnMoreTapped = Key<Date?>("faPlusLearnMoreTapped")
 

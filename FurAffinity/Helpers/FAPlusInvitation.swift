@@ -13,6 +13,12 @@ enum FAPlusOverlay: Equatable {
     case thanks
 }
 
+enum FAPlusStatusFetch: Equatable {
+    case idle
+    case fetching
+    case failed
+}
+
 struct FAPlusInvitationSchedule {
     static let onboardingGrace: TimeInterval = 7 * 24 * 3600
     static let interval: TimeInterval = 30 * 24 * 3600

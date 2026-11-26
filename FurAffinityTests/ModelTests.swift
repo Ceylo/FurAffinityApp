@@ -396,4 +396,36 @@ struct ModelFAPlusTests {
         await model.checkFAPlus()
         #expect(model.faPlusOverlay == .thanks)
     }
+
+    @Test func refreshFAPlusStatus_fetchesOnceADayUnlessForced() async throws {
+        let keys: [Defaults.Keys] = [.faPlusFirstLaunch, .faPlusLastCheck, .faPlusLastStatus,
+                                     .faPlusLastStatusDate, .faPlusInvitationLastDismissal,
+                                     .faPlusLearnMoreTapped]
+        defer { Defaults.reset(keys) }
+        Defaults.reset(keys)
+
+        let mock = MockFASession()
+        let model = Model()
+        try await model.setSession(mock)
+        await model.refreshFAPlusStatus()
+        #expect(model.faPlusStatusFetch == .failed)
+        #expect(model.faPlusLastStatus == nil)
+
+        mock.mockFAPlusStatus = .active
+        await model.refreshFAPlusStatus()
+        #expect(model.faPlusStatusFetch == .idle)
+        #expect(model.faPlusLastStatus == .active)
+        let requests = mock.faPlusStatusRequests
+
+        await model.refreshFAPlusStatus()
+        #expect(mock.faPlusStatusRequests == requests)
+
+        mock.mockFAPlusStatus = .inactive
+        await model.refreshFAPlusStatus(force: true)
+        #expect(model.faPlusLastStatus == .inactive)
+
+        Defaults[.faPlusLastStatusDate] = Date().addingTimeInterval(-25 * 3600)
+        await model.refreshFAPlusStatus()
+        #expect(mock.faPlusStatusRequests == requests + 2)
+    }
 }
