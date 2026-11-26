@@ -120,6 +120,22 @@ enum AndroidAppInfo {
         #endif
     }
 
+    /// Whether `.blur` draws anything.
+    static let supportsBlur: Bool = {
+        #if canImport(Android)
+        guard let bridge else { return false }
+        do {
+            let supported: Bool? = try bridge.supportsBlur()
+            return supported ?? false
+        } catch {
+            logger.error("AndroidAppInfo.supportsBlur threw: \(error)")
+            return false
+        }
+        #else
+        return true
+        #endif
+    }()
+
     /// The OS as the launch log names it, e.g. "Android 17".
     static let operatingSystem: String = {
         #if canImport(Android)

@@ -18,8 +18,10 @@ struct BlockedContentOverlay: ViewModifier {
     #if os(Android)
     // skip-ui maps no Material icon to `eye.slash`.
     private static let symbol = "lock"
+    private static let coversContent = !AndroidAppInfo.supportsBlur
     #else
     private static let symbol = "eye.slash"
+    private static let coversContent = false
     #endif
 
     private var isHidden: Bool { !reasons.isEmpty && !isRevealed }
@@ -30,11 +32,14 @@ struct BlockedContentOverlay: ViewModifier {
             .clipped()
             .overlay {
                 if isHidden {
-                    label
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .contentShape(Rectangle())
-                        .onTapGesture { isRevealed = true }
-                        .allowsHitTesting(revealable)
+                    ZStack {
+                        if Self.coversContent { Color(white: 0.25) }
+                        label
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .contentShape(Rectangle())
+                    .onTapGesture { isRevealed = true }
+                    .allowsHitTesting(revealable)
                 }
             }
     }
