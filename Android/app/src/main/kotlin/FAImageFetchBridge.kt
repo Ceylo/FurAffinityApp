@@ -198,6 +198,7 @@ class FAImageFetchBridge {
                 }
                 if (attempt >= MAX_ATTEMPTS || !redraw) {
                     if (status == 404) json.put("notFound", true)
+                    if (status != 0) json.put("status", status)
                     return json.put("attempts", attempt)
                         .put("proto", proto)
                         .put("ms", ms(start))
