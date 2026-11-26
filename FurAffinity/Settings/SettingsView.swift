@@ -13,6 +13,7 @@ import Defaults
 struct SettingsView: View {
     // Not private: skipstone can't bridge a private @State/@Environment.
     @Environment(Model.self) var model
+    @Environment(\.openURL) var openURL
     @State var dumpingLogs = false
 
     @Default(.animateAvatars) private var animateAvatars: Bool
@@ -82,7 +83,10 @@ struct SettingsView: View {
                 if model.faPlusLastStatus == .active {
                     Text("Thanks for supporting Fur Affinity! ❤️")
                 } else {
-                    Link("Subscribe to FA+", destination: FAURLs.plusUrl)
+                    Button("Subscribe to FA+") {
+                        model.learnAboutFAPlus()
+                        openURL(FAURLs.plusUrl)
+                    }
                 }
             } header: {
                 Text("Support Fur Affinity")
@@ -144,7 +148,7 @@ struct SettingsView: View {
         switch model.faPlusLastStatus {
         case .active: "Active"
         case .inactive: "Inactive"
-        case nil: "…"
+        case nil: "Unknown"
         }
     }
 

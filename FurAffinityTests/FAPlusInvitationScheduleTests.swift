@@ -43,8 +43,7 @@ struct FAPlusInvitationScheduleTests {
         let schedule = FAPlusInvitationSchedule(
             firstLaunch: start, lastCheck: tapped, lastDismissal: tapped, learnMoreTapped: tapped
         )
-        #expect(!schedule.shouldCheck(now: tapped + 15 * 60 - 1))
-        #expect(schedule.shouldCheck(now: tapped + 15 * 60))
+        #expect(schedule.shouldCheck(now: tapped + 1))
         #expect(schedule.learnMoreIsRecent(now: tapped + day - 1))
         #expect(!schedule.shouldCheck(now: tapped + day))
     }

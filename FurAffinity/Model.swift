@@ -78,7 +78,7 @@ class Model: NotificationsNuker, NotificationsDeleter {
     private(set) var faPlusLastStatus: FAPlusStatus? = Defaults[.faPlusLastStatus] {
         didSet { Defaults[.faPlusLastStatus] = faPlusLastStatus }
     }
-    @ObservationIgnored private var isCheckingFAPlus = false
+    @ObservationIgnored private var lastFAPlusAttempt: Date?
 
     private(set) var appInfo = AppInformation()
     private var lastAppInfoUpdate: Date?
@@ -181,6 +181,9 @@ class Model: NotificationsNuker, NotificationsDeleter {
             searchLoadFailed = false
             Defaults[.lastViewedSubmissionID] = nil
             faPlusOverlay = nil
+            faPlusLastStatus = nil
+            lastFAPlusAttempt = nil
+            Defaults.reset(.faPlusLastCheck, .faPlusLearnMoreTapped)
             return
         }
         
@@ -234,7 +237,8 @@ class Model: NotificationsNuker, NotificationsDeleter {
 
     // MARK: - FA+ invitation
     func checkFAPlus(now: Date = .now) async {
-        guard let session, !isCheckingFAPlus, faPlusOverlay == nil else { return }
+        guard let session, faPlusOverlay == nil,
+              Self.shouldAutoRefresh(with: lastFAPlusAttempt) else { return }
         let firstLaunch = Defaults[.faPlusFirstLaunch] ?? now
         Defaults[.faPlusFirstLaunch] = firstLaunch
         let schedule = FAPlusInvitationSchedule(
@@ -245,17 +249,17 @@ class Model: NotificationsNuker, NotificationsDeleter {
         )
         guard schedule.shouldCheck(now: now) else { return }
 
-        isCheckingFAPlus = true
-        defer { isCheckingFAPlus = false }
-        Defaults[.faPlusLastCheck] = now
+        lastFAPlusAttempt = .now
         do {
             let status = try await session.faPlusStatus()
+            guard self.session === session else { return }
             let overlay = FAPlusInvitationSchedule.overlay(
                 previous: faPlusLastStatus,
                 new: status,
                 learnMoreRecent: schedule.learnMoreIsRecent(now: now)
             )
             logger.info("FA+ status: \(status.rawValue), overlay: \(String(describing: overlay))")
+            Defaults[.faPlusLastCheck] = now
             faPlusLastStatus = status
             if overlay == .thanks {
                 Defaults[.faPlusLearnMoreTapped] = nil

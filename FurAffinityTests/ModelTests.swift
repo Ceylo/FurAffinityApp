@@ -352,21 +352,26 @@ struct ModelTests {
         let keys: [Defaults.Keys] = [.faPlusFirstLaunch, .faPlusLastCheck, .faPlusLastStatus,
                                      .faPlusInvitationLastDismissal, .faPlusLearnMoreTapped]
         defer { Defaults.reset(keys) }
-        // Past what other suites' setSession calls stamp in the shared Defaults.
-        let now = Date().addingTimeInterval(400 * 24 * 3600)
+        let day: TimeInterval = 24 * 3600
+        let now = Date()
+        Defaults.reset(keys)
+        Defaults[.faPlusFirstLaunch] = now.addingTimeInterval(-8 * day)
 
         let mock = MockFASession()
+        mock.mockFAPlusStatus = .inactive
         let model = Model()
         try await model.setSession(mock)
-        mock.mockFAPlusStatus = .inactive
-
-        await model.checkFAPlus(now: now)
         #expect(model.faPlusOverlay == .invitation)
         #expect(model.faPlusLastStatus == .inactive)
 
-        model.dismissFAPlusOverlay(now: now)
+        model.dismissFAPlusOverlay(now: now.addingTimeInterval(10 * day))
         #expect(model.faPlusOverlay == nil)
-        await model.checkFAPlus(now: now.addingTimeInterval(24 * 3600))
-        #expect(model.faPlusOverlay == nil)
+
+        let relaunched = Model()
+        try await relaunched.setSession(mock)
+        await relaunched.checkFAPlus(now: now.addingTimeInterval(31 * day))
+        #expect(relaunched.faPlusOverlay == nil)
+        await relaunched.checkFAPlus(now: now.addingTimeInterval(41 * day))
+        #expect(relaunched.faPlusOverlay == .invitation)
     }
 }

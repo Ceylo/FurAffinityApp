@@ -17,7 +17,6 @@ struct FAPlusInvitationSchedule {
     static let onboardingGrace: TimeInterval = 7 * 24 * 3600
     static let interval: TimeInterval = 30 * 24 * 3600
     static let learnMoreWindow: TimeInterval = 24 * 3600
-    static let learnMoreRecheck: TimeInterval = 15 * 60
 
     var firstLaunch: Date
     var lastCheck: Date?
@@ -34,9 +33,7 @@ struct FAPlusInvitationSchedule {
         func elapsed(since date: Date?, _ delay: TimeInterval) -> Bool {
             date.map { now.timeIntervalSince($0) >= delay } ?? true
         }
-        if learnMoreIsRecent(now: now) {
-            return elapsed(since: lastCheck, Self.learnMoreRecheck)
-        }
+        if learnMoreIsRecent(now: now) { return true }
         return elapsed(since: lastCheck, Self.interval) && elapsed(since: lastDismissal, Self.interval)
     }
 
