@@ -122,6 +122,7 @@
 		87A1859C27459FFE00B10D2A /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87A1859B27459FFE00B10D2A /* SettingsView.swift */; };
 		87A185A02745A83B00B10D2A /* Debugging.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87A1859F2745A83B00B10D2A /* Debugging.swift */; };
 		87A185A22745A8A100B10D2A /* CenteredView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87A185A12745A8A100B10D2A /* CenteredView.swift */; };
+		465812A0F9FC84FD272382C0 /* ImageLoadFailureView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51D97D6F811AE0DED3D81C07 /* ImageLoadFailureView.swift */; };
 		87A4DA622A097D9000704857 /* NukeAlert.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87A4DA612A097D9000704857 /* NukeAlert.swift */; };
 		87A4DA642A097ECB00704857 /* ActionControl.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87A4DA632A097ECB00704857 /* ActionControl.swift */; };
 		87A587452CD8152B005F8D3B /* ListCounter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87A587442CD8152B005F8D3B /* ListCounter.swift */; };
@@ -363,6 +364,7 @@
 		87A1859B27459FFE00B10D2A /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		87A1859F2745A83B00B10D2A /* Debugging.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Debugging.swift; sourceTree = "<group>"; };
 		87A185A12745A8A100B10D2A /* CenteredView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CenteredView.swift; sourceTree = "<group>"; };
+		51D97D6F811AE0DED3D81C07 /* ImageLoadFailureView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImageLoadFailureView.swift; sourceTree = "<group>"; };
 		87A4DA612A097D9000704857 /* NukeAlert.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NukeAlert.swift; sourceTree = "<group>"; };
 		87A4DA632A097ECB00704857 /* ActionControl.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActionControl.swift; sourceTree = "<group>"; };
 		87A587442CD8152B005F8D3B /* ListCounter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ListCounter.swift; sourceTree = "<group>"; };
@@ -789,6 +791,7 @@
 			isa = PBXGroup;
 			children = (
 				87A185A12745A8A100B10D2A /* CenteredView.swift */,
+				51D97D6F811AE0DED3D81C07 /* ImageLoadFailureView.swift */,
 				875EF2E52C1E1705000D4BFB /* LinearProgress.swift */,
 				87E7B0232788D4FC0053CFAA /* NotificationOverlay.swift */,
 				B79E11159F519494B0FF9A24 /* ScrollToTopButton.swift */,
@@ -1119,6 +1122,7 @@
 				87C4435A2C73C59900200991 /* ShoutNotificationItemView.swift in Sources */,
 				87D6973B2DBC253A0068B9C6 /* RemoteNoteView.swift in Sources */,
 				87A185A22745A8A100B10D2A /* CenteredView.swift in Sources */,
+				465812A0F9FC84FD272382C0 /* ImageLoadFailureView.swift in Sources */,
 				87D64FCD2C88B00100AB6F44 /* FALink.swift in Sources */,
 				8799FAE22741672E0068A049 /* SubmissionFeedItemView.swift in Sources */,
 				87EAA2DD29EB4F3700677446 /* JournalNotificationItemView.swift in Sources */,

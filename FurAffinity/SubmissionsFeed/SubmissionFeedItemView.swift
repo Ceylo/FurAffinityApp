@@ -18,37 +18,42 @@ protocol SubmissionHeaderView: View {
 struct SubmissionFeedItemView<HeaderView: SubmissionHeaderView>: View {
     var submission: FASubmissionPreview
     
-    @State var errorMessage: String?
+    // Not private: skipstone bridges no private `@State`.
+    @State var failure: ImageLoadFailure?
     
+    @ViewBuilder
     var previewImage: some View {
+        if let failure {
+            ImageLoadFailureView(
+                failure: failure,
+                widthOnHeightRatio: Double(submission.thumbnailWidthOnHeightRatio)
+            ) {
+                self.failure = nil
+            }
+        } else {
+            thumbnail
+        }
+    }
+
+    var thumbnail: some View {
         GeometryReader { geometry in
             let size = geometry.faSize
             if size.maxDimension > 0 {
                 let url = submission.dynamicThumbnail.bestThumbnailUrl(for: size)
-                if let errorMessage {
-                    Centered {
-                        VStack(spacing: 10) {
-                            Text("Oops, image loading failed 😞")
-                            Text(errorMessage)
-                                .font(.caption)
+                FAImage(url)
+                    .placeholder {
+                        Rectangle()
+                            .foregroundColor(.white.opacity(0.1))
+                    }
+                    .onFailure { error in
+                        failure = ImageLoadFailure(error, url: url)
+                    }
+                    .fade(duration: 0.25)
+                    .onAppear {
+                        Task {
+                            await controlCacheBehavior(for: url)
                         }
                     }
-                } else {
-                    FAImage(url)
-                        .placeholder {
-                            Rectangle()
-                                .foregroundColor(.white.opacity(0.1))
-                        }
-                        .onFailure { error in
-                            errorMessage = error.localizedDescription
-                        }
-                        .fade(duration: 0.25)
-                        .onAppear {
-                            Task {
-                                await controlCacheBehavior(for: url)
-                            }
-                        }
-                }
             }
         }
         .aspectRatio(Double(submission.thumbnailWidthOnHeightRatio), contentMode: .fit)

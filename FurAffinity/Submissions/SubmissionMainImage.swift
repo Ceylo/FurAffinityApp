@@ -26,7 +26,7 @@ struct SubmissionMainImage: View {
 
     // All outside every `#if`, none private: skipstone bridges neither a private
     // `@State` nor one inside a conditional block, and silently never recomposes it.
-    @State var errorMessage: String?
+    @State var failure: ImageLoadFailure?
     @State var showZoomableSheet = false
     /// Set once the viewer would have something to show — differently per platform,
     /// which is what lets the tap gate be shared.
@@ -35,38 +35,36 @@ struct SubmissionMainImage: View {
     @State var fullResolutionImage: UIImage?
 
     var body: some View {
-        GeometryReader { geometry in
-            if let errorMessage {
-                Centered {
-                    VStack(spacing: 10) {
-                        Text("Oops, image loading failed 😞")
-                        Text(errorMessage)
-                            .font(.caption)
-                    }
+        Group {
+            if let failure {
+                ImageLoadFailureView(failure: failure, widthOnHeightRatio: Double(widthOnHeightRatio)) {
+                    self.failure = nil
                 }
             } else {
-                loader(geometry: geometry)
-                    .aspectRatio(contentMode: .fit)
-                    .fadingSheet(isPresented: $showZoomableSheet) {
-                        zoomableViewer
-                    }
-                    // Only when zooming is allowed, or it silently eats taps meant for
-                    // a wrapping handler — the story cover's tap-to-read. And only once
-                    // there is something to zoom: opening early is a black screen.
-                    .applying {
-                        if allowZoomableSheet {
-                            $0.onTapGesture {
-                                if canPresentViewer {
-                                    showZoomableSheet = true
-                                }
-                            }
-                        } else {
-                            $0
+                GeometryReader { geometry in
+                    loader(geometry: geometry)
+                        .aspectRatio(contentMode: .fit)
+                        .fadingSheet(isPresented: $showZoomableSheet) {
+                            zoomableViewer
                         }
-                    }
+                        // Only when zooming is allowed, or it silently eats taps meant for
+                        // a wrapping handler — the story cover's tap-to-read. And only once
+                        // there is something to zoom: opening early is a black screen.
+                        .applying {
+                            if allowZoomableSheet {
+                                $0.onTapGesture {
+                                    if canPresentViewer {
+                                        showZoomableSheet = true
+                                    }
+                                }
+                            } else {
+                                $0
+                            }
+                        }
+                }
+                .aspectRatio(CGFloat(widthOnHeightRatio), contentMode: .fit)
             }
         }
-        .aspectRatio(CGFloat(widthOnHeightRatio), contentMode: .fit)
         .applying { preparingFullResolutionMedia($0) }
     }
 
@@ -104,7 +102,7 @@ struct SubmissionMainImage: View {
             // Replaces `defaultConfiguration()`'s handler, log included.
             .onFailure { error in
                 logger.error("\(error)")
-                errorMessage = error.localizedDescription
+                failure = ImageLoadFailure(error, url: fullResolutionMediaUrl)
             }
             .waitForCache()
             .onSuccess { result in
