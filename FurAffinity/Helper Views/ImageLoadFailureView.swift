@@ -128,8 +128,8 @@ private extension ImageLoadFailure {
 
     static let previews: [Self] = [
         .preview(.cloudflareChallenge, summary: "HTTP 403 · cf-mitigated: challenge · t.furaffinity.net"),
-        .preview(.serverError(status: 502), summary: "HTTP 502 Bad Gateway · t.furaffinity.net"),
-        .preview(.httpStatus(403), summary: "HTTP 403 Forbidden · t.furaffinity.net"),
+        .preview(.serverError, summary: "HTTP 502 Bad Gateway · t.furaffinity.net"),
+        .preview(.httpStatus, summary: "HTTP 403 Forbidden · t.furaffinity.net"),
         .preview(.timedOut, summary: "NSURLErrorDomain -1001 · t.furaffinity.net"),
         .preview(.offline, summary: "NSURLErrorDomain -1009 · t.furaffinity.net"),
         .preview(.undecodable, summary: "Kingfisher processorError · t.furaffinity.net"),

@@ -29,8 +29,7 @@ struct ImageLoadFailureTests {
 
     @Test func a502IsAServerError() {
         let failure = ImageLoadFailure(Self.statusError(502), url: Self.url)
-        #expect(failure.kind == .serverError(status: 502))
-        #expect(failure.host == "t.furaffinity.net")
+        #expect(failure.kind == .serverError)
         #expect(failure.technicalSummary == "HTTP 502 Bad Gateway · t.furaffinity.net")
     }
 
@@ -42,12 +41,12 @@ struct ImageLoadFailureTests {
 
     @Test func aPlain403IsAnHTTPStatus() {
         let failure = ImageLoadFailure(Self.statusError(403), url: Self.url)
-        #expect(failure.kind == .httpStatus(403))
+        #expect(failure.kind == .httpStatus)
         #expect(failure.technicalSummary == "HTTP 403 Forbidden · t.furaffinity.net")
     }
 
     @Test func theHostFallsBackToTheResponse() {
-        #expect(ImageLoadFailure(Self.statusError(502), url: nil).host == "t.furaffinity.net")
+        #expect(ImageLoadFailure(Self.statusError(502), url: nil).technicalSummary.hasSuffix("t.furaffinity.net"))
     }
 
     @Test func aTimeout() {
@@ -94,8 +93,8 @@ struct ImageLoadFailureTests {
     }
 
     @Test func androidStatus() {
-        #expect(Self.androidFailure(.httpStatus(503)).kind == .serverError(status: 503))
-        #expect(Self.androidFailure(.httpStatus(404)).kind == .httpStatus(404))
+        #expect(Self.androidFailure(.httpStatus(503)).kind == .serverError)
+        #expect(Self.androidFailure(.httpStatus(404)).kind == .httpStatus)
         #expect(Self.androidFailure(.httpStatus(502)).technicalSummary == "HTTP 502 Bad Gateway · t.furaffinity.net")
     }
 
@@ -105,6 +104,8 @@ struct ImageLoadFailureTests {
         #expect(timeout.technicalSummary == "SocketTimeoutException · t.furaffinity.net")
         let offline = Self.androidFailure(.transport("java.net.UnknownHostException: Unable to resolve host"))
         #expect(offline.kind == .offline)
+        let unreachable = Self.androidFailure(.transport("java.net.SocketException: connect failed: ENETUNREACH (Network is unreachable)"))
+        #expect(unreachable.kind == .offline)
         #expect(Self.androidFailure(.transport("java.io.IOException: unexpected end of stream")).kind == .other)
     }
 

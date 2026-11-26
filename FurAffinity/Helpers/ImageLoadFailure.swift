@@ -7,6 +7,7 @@ import Foundation
 #if canImport(FoundationNetworking)
 import FoundationNetworking
 #endif
+import FAKit
 import Kingfisher
 
 /// Why `FAOkHttpDownloader` (Android) failed to fetch an image's bytes.
@@ -33,9 +34,9 @@ struct ImageLoadFailure: Equatable {
     enum Kind: Equatable {
         case cloudflareChallenge
         /// 5xx, including Cloudflare's 52x.
-        case serverError(status: Int)
+        case serverError
         /// Any other non-2xx.
-        case httpStatus(Int)
+        case httpStatus
         case timedOut
         case offline
         case undecodable
@@ -43,7 +44,6 @@ struct ImageLoadFailure: Equatable {
     }
 
     var kind: Kind
-    var host: String?
     /// One line, e.g. "HTTP 502 Bad Gateway · t.furaffinity.net".
     var technicalSummary: String
     var rawDescription: String
@@ -60,7 +60,7 @@ struct ImageLoadFailure: Equatable {
                 host = host ?? response.url?.host
                 (kind, facts) = Self.classify(
                     status: response.statusCode,
-                    challenged: response.value(forHTTPHeaderField: "cf-mitigated") == "challenge"
+                    challenged: response.isCloudflareChallenge
                 )
             case let .responseError(.URLSessionError(underlying)):
                 (kind, facts) = Self.classify(underlying)
@@ -74,7 +74,6 @@ struct ImageLoadFailure: Equatable {
         }
 
         self.kind = kind
-        self.host = host
         technicalSummary = [facts, host].compactMap(\.self).joined(separator: " · ")
     }
 
@@ -84,7 +83,7 @@ struct ImageLoadFailure: Equatable {
         }
         let phrase = HTTPURLResponse.localizedString(forStatusCode: status).capitalized
         let facts = "HTTP \(status) \(phrase)"
-        return ((500..<600).contains(status) ? .serverError(status: status) : .httpStatus(status), facts)
+        return ((500..<600).contains(status) ? .serverError : .httpStatus, facts)
     }
 
     /// Anything that is not a `KingfisherError`, or what one wraps.
@@ -100,14 +99,10 @@ struct ImageLoadFailure: Equatable {
                 // "java.net.SocketTimeoutException: timeout conn=12 new=true"
                 let className = description.prefix { $0 != ":" && $0 != " " }
                 let name = String(className.split(separator: ".").last ?? className[...])
-                switch name {
-                case "SocketTimeoutException", "InterruptedIOException":
+                if description.contains("SocketTimeoutException") {
                     return (.timedOut, name)
-                case "UnknownHostException", "ConnectException", "NoRouteToHostException":
-                    return (.offline, name)
-                default:
-                    return (.other, name)
                 }
+                return (isUnreachableTransportMessage(description) ? .offline : .other, name)
             case .unavailable:
                 return (.other, "No response")
             }
@@ -131,4 +126,9 @@ struct ImageLoadFailure: Equatable {
     private static func caseName(of error: KingfisherError) -> String {
         String(String(describing: error).prefix { $0 != "(" })
     }
+}
+
+func isUnreachableTransportMessage(_ message: String) -> Bool {
+    ["UnknownHostException", "NoRouteToHostException", "ConnectException", "ENETUNREACH", "Network is unreachable"]
+        .contains { message.contains($0) }
 }

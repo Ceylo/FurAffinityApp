@@ -72,8 +72,6 @@ enum ImageFetchBridge {
         /// is the causal variable — see Android/docs/images.md.
         var conn: Int?
         var newConn: Bool?
-        /// The last attempt was a 404.
-        var notFound: Bool?
         var status: Int?
         var failures: [String]
 
@@ -173,7 +171,7 @@ enum ImageFetchBridge {
                 return .challenged(epoch: epoch, attempts: result.attempts, reasons: reasons)
             }
             logAbandoned(url, attempts: result.attempts, reasons: reasons)
-            return result.notFound == true ? .notFound : .failed(epoch: epoch, error: result.error)
+            return result.status == 404 ? .notFound : .failed(epoch: epoch, error: result.error)
         } catch {
             logger.error("[IMG] \(url): fetch threw: \(error)")
             return .failed(epoch: 0, error: .unavailable)
