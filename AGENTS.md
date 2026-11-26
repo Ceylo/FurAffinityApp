@@ -81,6 +81,7 @@ needs to know:
 - `FAKit/iOS/FALoginView.swift`: login web view + cookie cache.
 - `FAPages/FAURLs.swift`: canonical FA URLs + parsing helpers.
 - `FAPages/FASearchPage.swift` + `FASearchQuery.swift`: search results parser and typed query (keywords, tag include/exclude, author `@lower` scope, rating/type/gender, date range, sort). `FAUsername.swift`: shared username validator.
+- `FAPages/FAContentBlocklist.swift`: FA's tag/user blocklists, read from `<body>` and matched against each thumbnail's `data-tags` as the site's `censor.js` does; parsers expose the result as `blockReasons`, which the UI blurs with `.blockedContent`.
 - `FAKit/StoryDocument/`: extracts reflowing rich text from downloaded story documents, shared by both platforms — `StoryDocument` (entry point, dispatches by extension: txt/md/rtf/pdf/docx; `paragraphs(from:)` for Android), `PDFReflow` (over `PDFPageText` pages from `iOS/PDFKitPageSource` or Android's PdfBox bridge), `DocxTextParser`, `RTFTextParser` (Android; iOS keeps the system importer). Runs carry neutral `StoryFont` size + traits (no color) so the reader stays correct in light/dark; `iOS/StoryDocument+UIKit` maps them to UIKit. Bundled Roboto fonts live in `FAKit/Resources/Fonts/`.
 
 `FAPages` parsers: immutable parsed fields, SwiftSoup init, log failures, throw on missing required HTML.
