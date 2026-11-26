@@ -56,10 +56,6 @@ extension FASubmissionPreview: Comparable {
 }
 
 extension FASubmissionPreview: Codable {
-    enum CodingKeys: String, CodingKey {
-        case sid, url, thumbnailUrl, thumbnailWidthOnHeightRatio, title, author, displayAuthor, rating, blockReasons
-    }
-
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         self.init(

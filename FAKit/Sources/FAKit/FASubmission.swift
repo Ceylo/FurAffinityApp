@@ -35,7 +35,6 @@ public struct FASubmission: Equatable, Sendable {
     public let targetCommentId: Int?
     public let acceptsNewComments: Bool
     public let blockReasons: [FABlockReason]
-    public var isBlocked: Bool { !blockReasons.isEmpty }
     
     public init(
         url: URL, previewImageUrl: URL,

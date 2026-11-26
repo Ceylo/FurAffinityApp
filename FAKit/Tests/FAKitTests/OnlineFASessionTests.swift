@@ -116,7 +116,7 @@ struct OnlineFASessionTests {
         let submission = try await session.submission(for: submissionUrl)
         #expect(!submission.title.isEmpty)
         #expect(!submission.author.isEmpty)
-        #expect(!submission.isBlocked)
+        #expect(submission.blockReasons.isEmpty)
     }
 
     @Test

@@ -33,13 +33,8 @@ struct BlockedContentOverlay: ViewModifier {
                     label
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .contentShape(Rectangle())
-                        .applying {
-                            if revealable {
-                                $0.onTapGesture { isRevealed = true }
-                            } else {
-                                $0.allowsHitTesting(false)
-                            }
-                        }
+                        .onTapGesture { isRevealed = true }
+                        .allowsHitTesting(revealable)
                 }
             }
     }

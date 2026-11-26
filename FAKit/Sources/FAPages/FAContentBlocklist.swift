@@ -6,6 +6,7 @@
 //
 
 import Foundation
+import OrderedCollections
 import SwiftSoup
 
 public enum FABlockReason: Hashable, Sendable, Codable {
@@ -23,27 +24,6 @@ struct FAContentBlocklist {
 
     /// Every `data-tags` starts with these user, category, theme and species tokens.
     static let metaTagCount = 4
-
-    init(tags: Set<String>, users: Set<String>, hidesTagless: Bool) {
-        self.tags = tags
-        self.users = users
-        self.hidesTagless = hidesTagless
-    }
-
-    init(_ doc: SwiftSoup.Document) throws {
-        guard let body = doc.body(), try body.attr("data-user-logged-in") == "1" else {
-            self.init(tags: [], users: [], hidesTagless: false)
-            return
-        }
-        func entries(_ attribute: String) throws -> [String] {
-            try body.attr(attribute).split(whereSeparator: \.isWhitespace).map(String.init)
-        }
-        self.init(
-            tags: Set(try entries("data-tag-blocklist")),
-            users: Set(try entries("data-user-blocklist").map(Self.userTag)),
-            hidesTagless: try body.attr("data-tag-blocklist-hide-tagless") == "1"
-        )
-    }
 
     /// `censor.js`: non-word characters become `_`, runs of `_` collapse, edge `_` go.
     static func userTag(_ lowercasedName: String) -> String {
@@ -63,11 +43,8 @@ struct FAContentBlocklist {
         let tokens = dataTags.split(whereSeparator: \.isWhitespace).map(String.init)
         var reasons = [FABlockReason]()
 
-        var matched = [String]()
-        for token in tokens where tags.contains(token) && !matched.contains(token) {
-            matched.append(token)
-        }
-        if !matched.isEmpty { reasons.append(.tags(matched)) }
+        let matched = OrderedSet(tokens.filter(tags.contains))
+        if !matched.isEmpty { reasons.append(.tags(Array(matched))) }
         if hidesTagless && tokens.count <= Self.metaTagCount { reasons.append(.noTags) }
         if tokens.contains(where: { users.contains($0.lowercased()) }) { reasons.append(.user) }
         return reasons
@@ -76,5 +53,22 @@ struct FAContentBlocklist {
     func reasons(for elements: Elements) throws -> [FABlockReason] {
         guard let element = elements.first(), element.hasAttr("data-tags") else { return [] }
         return reasons(forDataTags: try element.attr("data-tags"))
+    }
+}
+
+extension FAContentBlocklist {
+    init(_ doc: SwiftSoup.Document) throws {
+        guard let body = doc.body(), try body.attr("data-user-logged-in") == "1" else {
+            self.init(tags: [], users: [], hidesTagless: false)
+            return
+        }
+        func entries(_ attribute: String) throws -> [String] {
+            try body.attr(attribute).split(whereSeparator: \.isWhitespace).map(String.init)
+        }
+        self.init(
+            tags: Set(try entries("data-tag-blocklist")),
+            users: Set(try entries("data-user-blocklist").map(Self.userTag)),
+            hidesTagless: try body.attr("data-tag-blocklist-hide-tagless") == "1"
+        )
     }
 }
