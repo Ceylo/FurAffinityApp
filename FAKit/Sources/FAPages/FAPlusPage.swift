@@ -18,12 +18,12 @@ public struct FAPlusPage: FAPage {
 }
 
 extension FAPlusPage {
-    public init(html: String, url: URL) throws {
+    public init(data: Data, url: URL) throws {
         let state = signposter.beginInterval("FA+ Parsing")
         defer { signposter.endInterval("FA+ Parsing", state) }
 
         do {
-            let doc = try SwiftSoup.parse(html, url.absoluteString)
+            let doc = try SwiftSoup.parse(String(decoding: data, as: UTF8.self), url.absoluteString)
             _ = try FALoggedInUser(doc).unwrap()
 
             let node = try doc.select("span.faplus-status").first().unwrap()
@@ -38,10 +38,5 @@ extension FAPlusPage {
             logger.error("\(#file) - failed decoding or parsing: \(error)")
             throw error
         }
-    }
-
-    public init(data: Data, url: URL) throws {
-        let html = String(decoding: data, as: UTF8.self)
-        try self.init(html: html, url: url)
     }
 }

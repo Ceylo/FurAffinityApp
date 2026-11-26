@@ -239,8 +239,10 @@ class Model: NotificationsNuker, NotificationsDeleter {
     func checkFAPlus(now: Date = .now) async {
         guard let session, faPlusOverlay == nil,
               Self.shouldAutoRefresh(with: lastFAPlusAttempt) else { return }
-        let firstLaunch = Defaults[.faPlusFirstLaunch] ?? now
-        Defaults[.faPlusFirstLaunch] = firstLaunch
+        guard let firstLaunch = Defaults[.faPlusFirstLaunch] else {
+            Defaults[.faPlusFirstLaunch] = now
+            return
+        }
         let schedule = FAPlusInvitationSchedule(
             firstLaunch: firstLaunch,
             lastCheck: Defaults[.faPlusLastCheck],

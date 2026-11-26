@@ -13,18 +13,23 @@ struct FAPlusInvitationOverlay: View {
     var bottomInset: CGFloat
     var onLearnMore: () -> Void
     var onDismiss: () -> Void
+    // Not private: skipstone can't bridge a private @State/@Environment.
+    @State var lastOverlay: FAPlusOverlay = .invitation
 
     var body: some View {
-        ZStack {
-            if let overlay {
-                FAPlusInvitationCard(overlay: overlay, onLearnMore: onLearnMore, onDismiss: onDismiss)
-                    .padding(.horizontal)
-                    .padding(.bottom, bottomInset)
-                    .id("faPlusCard")
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
+        let isShown = overlay != nil
+        FAPlusInvitationCard(overlay: overlay ?? lastOverlay, onLearnMore: onLearnMore, onDismiss: onDismiss)
+            .padding(.horizontal)
+            .padding(.bottom, bottomInset)
+            // Stays mounted so it can fade: `.transition` gets a hard cut on SkipUI.
+            .opacity(isShown ? 1 : 0)
+            .offset(y: isShown ? 0 : 16)
+            .animation(.easeInOut(duration: 0.25), value: isShown)
+            .allowsHitTesting(isShown)
+            .accessibilityHidden(!isShown)
+            .onChange(of: overlay) { _, overlay in
+                if let overlay { lastOverlay = overlay }
             }
-        }
-        .animation(.easeInOut(duration: 0.35), value: overlay != nil)
     }
 }
 

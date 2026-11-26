@@ -33,8 +33,8 @@ struct FAPlusInvitationSchedule {
         func elapsed(since date: Date?, _ delay: TimeInterval) -> Bool {
             date.map { now.timeIntervalSince($0) >= delay } ?? true
         }
-        if learnMoreIsRecent(now: now) { return true }
-        return elapsed(since: lastCheck, Self.interval) && elapsed(since: lastDismissal, Self.interval)
+        return learnMoreIsRecent(now: now)
+            || (elapsed(since: lastCheck, Self.interval) && elapsed(since: lastDismissal, Self.interval))
     }
 
     /// An inactive status right after "Learn about FA+" stays silent: the user
