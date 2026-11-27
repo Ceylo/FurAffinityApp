@@ -301,6 +301,10 @@ class Model: NotificationsNuker, NotificationsDeleter {
         }
     }
 
+    func showFAPlusOverlay(_ overlay: FAPlusOverlay) {
+        faPlusOverlay = overlay
+    }
+
     func dismissFAPlusOverlay(now: Date = .now) {
         if faPlusOverlay == .invitation {
             Defaults[.faPlusInvitationLastDismissal] = now

@@ -55,29 +55,6 @@ struct SettingsView: View {
                 }
             }
             
-            Section("Display") {
-                NavigationLink("Notifications & Badges") {
-                    NotificationSettingsView()
-                }
-                Toggle("Animate avatars", isOn: $animateAvatars)
-            }
-            
-            Section {
-                Toggle("Advertise the app", isOn: $addMessageToSharedItems)
-            } header: {
-                Text("Sharing")
-            } footer: {
-                Text("When enabled, sharing a link adds a message in order to let the recipient know about this app.")
-            }
-            
-            if let session = model.session {
-                Section("Account") {
-                    Button("Disconnect from \(session.displayUsername)", role: .destructive) {
-                        logout()
-                    }
-                }
-            }
-            
             Section {
                 LabeledContent("FA+ subscription") {
                     HStack(spacing: 12) {
@@ -106,6 +83,29 @@ struct SettingsView: View {
                 Text("This app doesn't display furaffinity.net's ads. An FA+ subscription is the direct way to keep the site running.")
             }
 
+            Section("Display") {
+                NavigationLink("Notifications & Badges") {
+                    NotificationSettingsView()
+                }
+                Toggle("Animate avatars", isOn: $animateAvatars)
+            }
+            
+            Section {
+                Toggle("Advertise the app", isOn: $addMessageToSharedItems)
+            } header: {
+                Text("Sharing")
+            } footer: {
+                Text("When enabled, sharing a link adds a message in order to let the recipient know about this app.")
+            }
+            
+            if let session = model.session {
+                Section("Account") {
+                    Button("Disconnect from \(session.displayUsername)", role: .destructive) {
+                        logout()
+                    }
+                }
+            }
+            
             Section {
                 Toggle("Send crash reports", isOn: $crashReportingEnabled)
                     .onChange(of: crashReportingEnabled) { _, enabled in
@@ -149,6 +149,17 @@ struct SettingsView: View {
                 .disabled(cleaningCache)
             } footer: {
                 Text("This cache allows faster contents display. Clearing it will cause images to be downloaded again from furaffinity.net when needed.")
+            }
+
+            if buildConfiguration == .debug {
+                Section("Debug") {
+                    Button("Show FA+ invitation card") {
+                        model.showFAPlusOverlay(.invitation)
+                    }
+                    Button("Show FA+ thanks card") {
+                        model.showFAPlusOverlay(.thanks)
+                    }
+                }
             }
         }
         .onAppear {
