@@ -241,9 +241,9 @@ class Model: NotificationsNuker, NotificationsDeleter {
         await checkFAPlus()
     }
     
-    static func shouldAutoRefresh(with lastRefreshDate: Date?) -> Bool {
+    static func shouldAutoRefresh(with lastRefreshDate: Date?, now: Date = .now) -> Bool {
         if let lastRefreshDate {
-            let secondsSinceLastRefresh = -lastRefreshDate.timeIntervalSinceNow
+            let secondsSinceLastRefresh = now.timeIntervalSince(lastRefreshDate)
             guard secondsSinceLastRefresh > Self.autorefreshDelay else {
                 return false
             }
@@ -396,8 +396,7 @@ class Model: NotificationsNuker, NotificationsDeleter {
         let newSubmissions = OrderedSet(latestSubmissions)
             .filter { $0.sid > lastKnownSid }
         // We also take into account any preview deletion that may have happened since the fetch started
-            .filter { preview in !submissionDeletion.hides { $0 == preview } }
-        submissionDeletion.fetchApplied()
+            .unhidden(by: submissionDeletion)
         
         if !newSubmissions.isEmpty {
             submissionPreviews = OrderedSet(newSubmissions).appending(contentsOf: submissionPreviews ?? [])
@@ -450,15 +449,12 @@ class Model: NotificationsNuker, NotificationsDeleter {
         guard feedOrder == .oldestFirst else { return }
         lastSubmissionPreviewsFetchDate = Date()
         feedReachedEndDate = nil
-        submissionPreviews = OrderedSet(page.filter { preview in !submissionDeletion.hides { $0 == preview } })
-        submissionDeletion.fetchApplied()
+        submissionPreviews = OrderedSet(page.unhidden(by: submissionDeletion))
     }
 
     func loadMoreSubmissionPreviews(now: Date = .now) async throws {
         guard feedOrder == .oldestFirst, let last = submissionPreviews?.last else { return }
-        if let feedReachedEndDate, now.timeIntervalSince(feedReachedEndDate) < Self.autorefreshDelay {
-            return
-        }
+        guard Self.shouldAutoRefresh(with: feedReachedEndDate, now: now) else { return }
         let page = try await getSession().submissionPreviews(from: last.sid, order: .oldestFirst)
         guard feedOrder == .oldestFirst, let current = submissionPreviews else { return }
         let lastSid = current.last?.sid ?? last.sid
@@ -468,10 +464,7 @@ class Model: NotificationsNuker, NotificationsDeleter {
             return
         }
         feedReachedEndDate = nil
-        submissionPreviews = current.appending(
-            contentsOf: newer.filter { preview in !submissionDeletion.hides { $0 == preview } }
-        )
-        submissionDeletion.fetchApplied()
+        submissionPreviews = current.appending(contentsOf: newer.unhidden(by: submissionDeletion))
     }
     
     func nukeAllSubmissions() async {
@@ -738,5 +731,13 @@ class Model: NotificationsNuker, NotificationsDeleter {
             logger.error("\(#function) did not change favorite state: \(submission.isFavorite)")
         }
         return updated
+    }
+}
+
+private extension Sequence where Element == FASubmissionPreview {
+    @MainActor
+    func unhidden(by deletion: StagedDeletion<FASubmissionPreview>) -> [FASubmissionPreview] {
+        defer { deletion.fetchApplied() }
+        return filter { preview in !deletion.hides { $0 == preview } }
     }
 }

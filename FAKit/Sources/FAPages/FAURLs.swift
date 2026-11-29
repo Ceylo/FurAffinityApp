@@ -243,6 +243,6 @@ public enum FAURLs {
     }
 }
 
-public enum FASubmissionsFeedOrder: String, Sendable, CaseIterable {
+public enum FASubmissionsFeedOrder: String, Sendable {
     case newestFirst, oldestFirst
 }
