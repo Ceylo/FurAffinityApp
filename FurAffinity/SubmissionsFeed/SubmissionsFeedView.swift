@@ -29,6 +29,7 @@ struct SubmissionsFeedView: View {
     @State var currentViewIsDisplayed = false
     @State var refreshTask: Task<Void, Never>?
     @State var pendingAutorefresh = false
+    @State var loadMoreTask: Task<Void, Never>?
     /// Whether the first row's top edge is still visible. Only tracked and read on
     /// Skip, which has no scroll view to ask. See `trackFirstItemTop`.
     @State var firstItemIsAtTop = true
@@ -161,6 +162,11 @@ struct SubmissionsFeedView: View {
                 #if FA_SKIP_MODULE
                 scrollToTopReveal.record(id: preview.id, minY: frame.map { Double($0.minY) })
                 #endif
+            }
+            .onAppear {
+                if model.feedOrder == .oldestFirst, preview == model.submissionPreviews?.last {
+                    loadMore()
+                }
             }
             .overlay {
                 if preview == targetScrollItem {
@@ -346,6 +352,12 @@ extension SubmissionsFeedView {
                 try await waitForPullToSettle()
             }
 
+            // Oldest first replaces the list without prepending: nothing to hold in place.
+            if model.feedOrder == .oldestFirst {
+                await fetchDirectly()
+                return
+            }
+
             // A refresh is already armed. Wait for it rather than starting a second
             // fetch or throwing away its scroll choreography.
             if targetScrollItem != nil {
@@ -397,6 +409,8 @@ extension SubmissionsFeedView {
     ///   from a refresh already in flight, which only starts from the top — so
     ///   this can never yank a scrolled-down user.
     func autorefreshIfNeeded(ignoreScrollPosition: Bool = false) {
+        // New submissions come at the bottom, through `loadMore`.
+        guard model.feedOrder == .newestFirst else { return }
         logger.info("Feed autorefresh: atTop=\(scrollViewIsAtTop), ignoreScrollPosition=\(ignoreScrollPosition)")
         guard ignoreScrollPosition || scrollViewIsAtTop else {
             return
@@ -417,6 +431,16 @@ extension SubmissionsFeedView {
         }
     }
     
+    private func loadMore() {
+        guard loadMoreTask == nil else { return }
+        loadMoreTask = Task {
+            await storeLocalizedError(in: errorStorage, action: "Submissions Refresh", webBrowserURL: FAURLs.submissionsUrl) {
+                try await model.loadMoreSubmissionPreviews()
+            }
+            loadMoreTask = nil
+        }
+    }
+
     func fetchSubmissionPreviews() async throws {
         let newSubmissionCount = try await model
             .fetchSubmissionPreviews()
