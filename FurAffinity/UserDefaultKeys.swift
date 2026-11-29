@@ -12,10 +12,12 @@ import FAKit
 // Persist the whole search query (Codable) so Explore filters are remembered.
 extension FASearchQuery: Defaults.Serializable {}
 extension FAPlusStatus: Defaults.Serializable {}
+extension FASubmissionsFeedOrder: Defaults.Serializable {}
 
 extension Defaults.Keys {
     // MARK: - Persistence
     static let lastViewedSubmissionID = Key<Int?>("lastViewedSubmissionID")
+    static let submissionsFeedOrder = Key<FASubmissionsFeedOrder>("submissionsFeedOrder", default: .newestFirst)
     /// Last Explore search criteria, seeded into the next session.
     static let lastSearchQuery = Key<FASearchQuery>("lastSearchQuery", default: .default)
     static let lastSeenVersion = Key<String?>("lastSeenVersion")
@@ -110,6 +112,7 @@ extension Defaults.Keys {
     // MARK: - Convenience
     static let all = [
         lastViewedSubmissionID,
+        submissionsFeedOrder,
         lastSeenVersion,
         animateAvatars,
         storyReaderShowsOriginalDocument,
