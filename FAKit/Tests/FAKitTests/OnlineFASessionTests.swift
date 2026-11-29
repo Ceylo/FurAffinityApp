@@ -70,6 +70,23 @@ struct OnlineFASessionTests {
     }
 
     @Test
+    func feedSource_otherOrderIsFetched() async throws {
+        let sid = 60097041
+        let feed = testData("www.furaffinity.net:msg:submissions-firstpage.html")
+        let oldestFirstUrl = FAURLs.submissionsUrl(order: .oldestFirst, from: sid)
+        let source = MockHTTPDataSource(dataForUrl: [
+            FAURLs.submissionsUrl(from: sid): feed,
+            oldestFirstUrl: feed,
+        ])
+        let session = try await OnlineFASession(
+            cookies: [authCookie], dataSource: source, source: .submissionsFeed(from: sid)
+        ).unwrap()
+
+        _ = try await session.submissionPreviews(from: sid, order: .oldestFirst)
+        #expect(source.requestCount(for: oldestFirstUrl) == 1)
+    }
+
+    @Test
     func feedSource_loggedOutPageThrowsLikeTheHomePage() async throws {
         let loggedOut = testData("www.furaffinity.net:loggedout.html")
         let source = MockHTTPDataSource(dataForUrl: [

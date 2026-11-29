@@ -50,8 +50,25 @@ final class MockFASession: FASession {
 
     // MARK: - Submissions feed
 
-    func submissionPreviews(from sid: Int?) async throws -> [FASubmissionPreview] {
-        mockSubmissionPreviews
+    /// Every feed request received, in order.
+    private(set) var submissionPreviewsRequests: [(sid: Int?, order: FASubmissionsFeedOrder)] = []
+    /// How many previews an oldest-first page holds, like FA's 72.
+    var oldestFirstPageSize = 72
+
+    /// Newest first returns all of `mockSubmissionPreviews`, descending; oldest
+    /// first pages through it like FA: ascending, from `sid` inclusive.
+    func submissionPreviews(from sid: Int?, order: FASubmissionsFeedOrder) async throws -> [FASubmissionPreview] {
+        submissionPreviewsRequests.append((sid, order))
+        switch order {
+        case .newestFirst:
+            return mockSubmissionPreviews.sorted(by: >)
+        case .oldestFirst:
+            return Array(
+                mockSubmissionPreviews.sorted()
+                    .filter { sid == nil || $0.sid >= sid! }
+                    .prefix(oldestFirstPageSize)
+            )
+        }
     }
 
     func nukeSubmissions() async throws {}

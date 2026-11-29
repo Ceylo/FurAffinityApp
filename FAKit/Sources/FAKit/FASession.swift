@@ -82,9 +82,9 @@ public protocol FASession: AnyObject, Equatable {
     
     // MARK: - Submissions feed
     
-    /// - Parameter sid: The first submission ID (in date order) that should be returned.
-    /// If `nil`, the latest submission previews are provided.
-    func submissionPreviews(from sid: Int?) async throws -> [FASubmissionPreview]
+    /// - Parameter sid: The first submission ID (in `order`) that should be returned.
+    /// If `nil`, the submission previews from the start of `order` are provided.
+    func submissionPreviews(from sid: Int?, order: FASubmissionsFeedOrder) async throws -> [FASubmissionPreview]
     func nukeSubmissions() async throws
 
     // MARK: - Search
@@ -135,6 +135,10 @@ public protocol FASession: AnyObject, Equatable {
 }
 
 extension FASession {
+    public func submissionPreviews(from sid: Int?) async throws -> [FASubmissionPreview] {
+        try await submissionPreviews(from: sid, order: .newestFirst)
+    }
+
     public func galleryLike(for user: String) async throws -> FAUserGalleryLike {
         try await galleryLike(for: FAURLs.galleryUrl(for: user))
     }

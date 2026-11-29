@@ -69,6 +69,19 @@ struct FASubmissionsPageTests {
     }
 
     @Test
+    func oldestFirstPage_ascendingWithNextPageUrl() throws {
+        let data = testData("www.furaffinity.net:msg:submissions-oldfirstpage.html")
+        let url = FAURLs.submissionsUrl(order: .oldestFirst, from: nil)
+        let page = try FASubmissionsPage(data: data, url: url)
+        let sids = page.submissions.compactMap { $0?.sid }
+        #expect(sids.count == 72)
+        #expect(sids == sids.sorted())
+        #expect(sids.first == 65217484)
+        #expect(page.previousPageUrl == nil)
+        #expect(page.nextPageUrl?.absoluteString == "https://www.furaffinity.net/msg/submissions/old~65262325@72/")
+    }
+
+    @Test
     func ratingFromSubmissionFigureClass() {
         #expect(Rating(submissionFigureClass: "r-general t-image") == .general)
         #expect(Rating(submissionFigureClass: "r-mature t-image") == .mature)

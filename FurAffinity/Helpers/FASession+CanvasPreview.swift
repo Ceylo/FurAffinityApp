@@ -38,7 +38,12 @@ class OfflineFASession: FASession {
         user
     }
     
-    func submissionPreviews(from sid: Int?) async -> [FASubmissionPreview] { submissionPreviews }
+    func submissionPreviews(from sid: Int?, order: FASubmissionsFeedOrder) async -> [FASubmissionPreview] {
+        switch order {
+        case .newestFirst: submissionPreviews.sorted(by: >)
+        case .oldestFirst: submissionPreviews.sorted()
+        }
+    }
 
     func search(_ query: FASearchQuery) async throws -> FASearchResults {
         FASearchResults(
