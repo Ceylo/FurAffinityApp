@@ -124,6 +124,14 @@ struct LoggedInView: View {
             }
             ErrorDisplay()
         }
+        .overlay(alignment: .bottom) {
+            FAPlusInvitationOverlay(
+                overlay: model.displayedFAPlusOverlay,
+                bottomInset: 64,
+                onLearnMore: { model.learnAboutFAPlus() },
+                onDismiss: { model.dismissFAPlusOverlay() }
+            )
+        }
         .onOpenURL { url in
             FATarget(with: url).map(handleTarget)
         }

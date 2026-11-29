@@ -13,6 +13,7 @@ import Defaults
 struct SettingsView: View {
     // Not private: skipstone can't bridge a private @State/@Environment.
     @Environment(Model.self) var model
+    @Environment(\.openURL) var openURL
     @State var dumpingLogs = false
 
     @Default(.animateAvatars) private var animateAvatars: Bool
@@ -51,6 +52,34 @@ struct SettingsView: View {
                 }
             }
             
+            Section {
+                LabeledContent("FA+ subscription") {
+                    HStack(spacing: 12) {
+                        Text(faPlusStatusText)
+                        Button {
+                            Task { await model.refreshFAPlusStatus(force: true) }
+                        } label: {
+                            Image(systemName: "arrow.clockwise")
+                        }
+                        .buttonStyle(.borderless)
+                        .disabled(model.faPlusStatusFetch == .fetching)
+                        .accessibilityLabel("Refresh FA+ status")
+                    }
+                }
+                if model.faPlusLastStatus == .active {
+                    Text("Thanks for supporting Fur Affinity! ❤️")
+                } else {
+                    Button("Subscribe to FA+") {
+                        model.learnAboutFAPlus()
+                        openURL(FAURLs.plusUrl)
+                    }
+                }
+            } header: {
+                Text("Support Fur Affinity")
+            } footer: {
+                Text("This app doesn't display furaffinity.net's ads. An FA+ subscription is the direct way to keep the site running.")
+            }
+
             Section("Display") {
                 NavigationLink("Notifications & Badges") {
                     NotificationSettingsView()
@@ -118,12 +147,36 @@ struct SettingsView: View {
             } footer: {
                 Text("This cache allows faster contents display. Clearing it will cause images to be downloaded again from furaffinity.net when needed.")
             }
+
+            if buildConfiguration == .debug {
+                Section("Debug") {
+                    Button("Show FA+ invitation card") {
+                        model.showFAPlusOverlay(.invitation)
+                    }
+                    Button("Show FA+ thanks card") {
+                        model.showFAPlusOverlay(.thanks)
+                    }
+                }
+            }
         }
         .onAppear {
             updateCachedFileSize()
         }
+        .task {
+            await model.refreshFAPlusStatus()
+        }
     }
     
+    private var faPlusStatusText: String {
+        switch (model.faPlusStatusFetch, model.faPlusLastStatus) {
+        case (.fetching, _): "Checking…"
+        case (.failed, _): "Couldn't check"
+        case (.idle, .active): "Active"
+        case (.idle, .inactive): "Inactive"
+        case (.idle, nil): "Unknown"
+        }
+    }
+
     private func exportLogs(range: LogExportRange) {
         dumpingLogs = true
         Task.detached {

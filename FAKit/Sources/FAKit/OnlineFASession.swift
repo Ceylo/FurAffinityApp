@@ -396,6 +396,11 @@ public class OnlineFASession: FASession {
         
         return FAWatchlist(page)
     }
+
+    public func faPlusStatus() async throws -> FAPlusStatus {
+        let data = try await dataSource.httpData(from: FAURLs.plusUrl, cookies: cookies)
+        return try await make(FAPlusPage.self, with: data, url: FAURLs.plusUrl).status
+    }
 }
 
 /// The page establishing a session reads the logged-in user from.

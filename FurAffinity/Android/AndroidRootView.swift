@@ -179,6 +179,14 @@ struct AndroidRootView: View {
                 .backgroundRefreshLifecycle()
             }
         }
+        .overlay(alignment: .bottom) {
+            FAPlusInvitationOverlay(
+                overlay: model.displayedFAPlusOverlay,
+                bottomInset: 88,
+                onLearnMore: { model.learnAboutFAPlus() },
+                onDismiss: { model.dismissFAPlusOverlay() }
+            )
+        }
         // Above the TabView so they also cover pushed screens.
         .overlay(alignment: .top) {
             errorBanner
