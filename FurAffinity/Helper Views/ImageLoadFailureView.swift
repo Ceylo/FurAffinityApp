@@ -28,14 +28,14 @@ struct ImageLoadFailureView: View {
             Image(systemName: failure.kind.symbolName)
                 .font(.title2)
                 .foregroundStyle(.secondary)
-            Text(failure.kind.title)
+            Text("Image loading failed")
                 .font(.headline)
             if let explanation = failure.kind.explanation {
                 Text(explanation)
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             }
-            Text(failure.technicalSummary)
+            Text(failure.summary)
                 .font(.caption.monospaced())
                 .foregroundStyle(.secondary)
 
@@ -44,6 +44,8 @@ struct ImageLoadFailureView: View {
                 Button(showsDetails ? "Hide Details" : "Details") {
                     showsDetails.toggle()
                 }
+                // A new button: the old one's release effect would play where the layout moved it from.
+                .id(showsDetails)
             }
             .buttonStyle(.bordered)
             .controlSize(.small)
@@ -51,7 +53,7 @@ struct ImageLoadFailureView: View {
 
             if showsDetails {
                 ScrollView {
-                    Text(failure.rawDescription)
+                    Text(failure.details)
                         .font(.caption.monospaced())
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.leading)
@@ -89,23 +91,11 @@ extension ImageLoadFailure.Kind {
         #endif
     }
 
-    var title: LocalizedStringKey {
-        switch self {
-        case .cloudflareChallenge: "Blocked by Cloudflare"
-        case .serverError: "FA's image server failed"
-        case .httpStatus: "Image unavailable"
-        case .timedOut: "Image took too long"
-        case .offline: "No connection"
-        case .undecodable: "Unreadable image"
-        case .other: "Image failed to load"
-        }
-    }
-
     var explanation: LocalizedStringKey? {
         switch self {
         case .cloudflareChallenge:
             "furaffinity.net wants to check you're human, and the check wasn't completed. Retry to verify."
-        case .serverError: "The server answered with an error. This is usually temporary."
+        case .serverError: "FA's image server failed. This is usually temporary."
         case .httpStatus: "The server didn't return this image."
         case .timedOut: "furaffinity.net didn't respond in time."
         case .offline: "Check your internet connection."
@@ -122,7 +112,7 @@ private extension ImageLoadFailure {
             url: URL(string: "https://t.furaffinity.net/1@600-1.jpg")
         )!
         failure.kind = kind
-        failure.technicalSummary = summary
+        failure.summary = summary
         return failure
     }
 
@@ -130,17 +120,17 @@ private extension ImageLoadFailure {
         .preview(.cloudflareChallenge, summary: "HTTP 403 · cf-mitigated: challenge · t.furaffinity.net"),
         .preview(.serverError, summary: "HTTP 502 Bad Gateway · t.furaffinity.net"),
         .preview(.httpStatus, summary: "HTTP 403 Forbidden · t.furaffinity.net"),
-        .preview(.timedOut, summary: "NSURLErrorDomain -1001 · t.furaffinity.net"),
-        .preview(.offline, summary: "NSURLErrorDomain -1009 · t.furaffinity.net"),
-        .preview(.undecodable, summary: "Kingfisher processorError · t.furaffinity.net"),
-        .preview(.other, summary: "NSURLErrorDomain -1011 · t.furaffinity.net"),
+        .preview(.timedOut, summary: "t.furaffinity.net"),
+        .preview(.offline, summary: "t.furaffinity.net"),
+        .preview(.undecodable, summary: "t.furaffinity.net"),
+        .preview(.other, summary: "t.furaffinity.net"),
     ]
 }
 
 #Preview("All kinds") {
     ScrollView {
         VStack(spacing: 0) {
-            ForEach(ImageLoadFailure.previews, id: \.technicalSummary) { failure in
+            ForEach(ImageLoadFailure.previews, id: \.kind) { failure in
                 ImageLoadFailureView(failure: failure, widthOnHeightRatio: 4 / 3) {}
                 Divider()
             }

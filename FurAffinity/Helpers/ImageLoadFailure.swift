@@ -44,9 +44,9 @@ struct ImageLoadFailure: Equatable {
     }
 
     var kind: Kind
-    /// One line, e.g. "HTTP 502 Bad Gateway · t.furaffinity.net".
-    var technicalSummary: String
-    var rawDescription: String
+    /// One line free of platform API names, e.g. "HTTP 502 Bad Gateway · t.furaffinity.net".
+    var summary: String
+    var details: String
 
     /// Nil for a cancelled load: a replaced load still reports, and it is no failure.
     init?(_ error: any Error, url: URL?) {
@@ -56,9 +56,8 @@ struct ImageLoadFailure: Equatable {
            (underlying as NSError).code == NSURLErrorCancelled {
             return nil
         }
-        rawDescription = error.localizedDescription
         var host = url?.host
-        let (kind, facts): (Kind, String)
+        let (kind, http, code): (Kind, String?, String?)
 
         switch error {
         case let error as KingfisherError:
@@ -66,23 +65,25 @@ struct ImageLoadFailure: Equatable {
             case let .responseError(.invalidHTTPStatusCode(response)),
                  let .responseError(.cancelledByDelegate(response as HTTPURLResponse)):
                 host = host ?? response.url?.host
-                (kind, facts) = Self.classify(
+                (kind, http) = Self.classify(
                     status: response.statusCode,
                     challenged: response.isCloudflareChallenge
                 )
+                code = nil
             case let .responseError(.URLSessionError(underlying)):
-                (kind, facts) = Self.classify(underlying)
+                (kind, http, code) = Self.classify(underlying)
             case .processorError, .imageSettingError(.dataProviderError):
-                (kind, facts) = (.undecodable, "Kingfisher \(Self.caseName(of: error))")
+                (kind, http, code) = (.undecodable, nil, "Kingfisher \(Self.caseName(of: error))")
             default:
-                (kind, facts) = (.other, "Kingfisher \(Self.caseName(of: error))")
+                (kind, http, code) = (.other, nil, "Kingfisher \(Self.caseName(of: error))")
             }
         default:
-            (kind, facts) = Self.classify(error)
+            (kind, http, code) = Self.classify(error)
         }
 
         self.kind = kind
-        technicalSummary = [facts, host].compactMap(\.self).joined(separator: " · ")
+        summary = [http, host].compactMap(\.self).joined(separator: " · ")
+        details = [code, error.localizedDescription].compactMap(\.self).joined(separator: "\n")
     }
 
     private static func classify(status: Int, challenged: Bool) -> (Kind, String) {
@@ -95,38 +96,36 @@ struct ImageLoadFailure: Equatable {
     }
 
     /// Anything that is not a `KingfisherError`, or what one wraps.
-    private static func classify(_ error: any Error) -> (Kind, String) {
+    private static func classify(_ error: any Error) -> (Kind, String?, String?) {
         switch error {
         case let error as FAImageError:
             switch error {
             case .challenged:
-                return (.cloudflareChallenge, "cf-mitigated: challenge")
+                return (.cloudflareChallenge, "cf-mitigated: challenge", nil)
             case let .httpStatus(status):
-                return classify(status: status, challenged: false)
+                let (kind, http) = classify(status: status, challenged: false)
+                return (kind, http, nil)
             case let .transport(description):
-                // "java.net.SocketTimeoutException: timeout conn=12 new=true"
-                let className = description.prefix { $0 != ":" && $0 != " " }
-                let name = String(className.split(separator: ".").last ?? className[...])
                 if description.contains("SocketTimeoutException") {
-                    return (.timedOut, name)
+                    return (.timedOut, nil, description)
                 }
-                return (isUnreachableTransportMessage(description) ? .offline : .other, name)
+                return (isUnreachableTransportMessage(description) ? .offline : .other, nil, description)
             case .unavailable:
-                return (.other, "No response")
+                return (.other, nil, nil)
             }
         default:
             let error = error as NSError
-            let facts = "\(error.domain) \(error.code)"
-            guard error.domain == NSURLErrorDomain else { return (.other, facts) }
+            let code = "\(error.domain) \(error.code)"
+            guard error.domain == NSURLErrorDomain else { return (.other, nil, code) }
             switch error.code {
             case NSURLErrorTimedOut:
-                return (.timedOut, facts)
+                return (.timedOut, nil, code)
             case NSURLErrorNotConnectedToInternet, NSURLErrorNetworkConnectionLost,
                  NSURLErrorCannotConnectToHost, NSURLErrorCannotFindHost,
                  NSURLErrorDNSLookupFailed:
-                return (.offline, facts)
+                return (.offline, nil, code)
             default:
-                return (.other, facts)
+                return (.other, nil, code)
             }
         }
     }

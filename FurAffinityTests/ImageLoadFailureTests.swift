@@ -30,29 +30,30 @@ struct ImageLoadFailureTests {
     @Test func a502IsAServerError() {
         let failure = ImageLoadFailure(Self.statusError(502), url: Self.url)!
         #expect(failure.kind == .serverError)
-        #expect(failure.technicalSummary == "HTTP 502 Bad Gateway · t.furaffinity.net")
+        #expect(failure.summary == "HTTP 502 Bad Gateway · t.furaffinity.net")
     }
 
     @Test func aChallenged403IsCloudflare() {
         let failure = ImageLoadFailure(Self.statusError(403, headers: ["cf-mitigated": "challenge"]), url: Self.url)!
         #expect(failure.kind == .cloudflareChallenge)
-        #expect(failure.technicalSummary == "HTTP 403 · cf-mitigated: challenge · t.furaffinity.net")
+        #expect(failure.summary == "HTTP 403 · cf-mitigated: challenge · t.furaffinity.net")
     }
 
     @Test func aPlain403IsAnHTTPStatus() {
         let failure = ImageLoadFailure(Self.statusError(403), url: Self.url)!
         #expect(failure.kind == .httpStatus)
-        #expect(failure.technicalSummary == "HTTP 403 Forbidden · t.furaffinity.net")
+        #expect(failure.summary == "HTTP 403 Forbidden · t.furaffinity.net")
     }
 
     @Test func theHostFallsBackToTheResponse() {
-        #expect(ImageLoadFailure(Self.statusError(502), url: nil)!.technicalSummary.hasSuffix("t.furaffinity.net"))
+        #expect(ImageLoadFailure(Self.statusError(502), url: nil)!.summary.hasSuffix("t.furaffinity.net"))
     }
 
     @Test func aTimeout() {
         let failure = ImageLoadFailure(Self.urlError(NSURLErrorTimedOut), url: Self.url)!
         #expect(failure.kind == .timedOut)
-        #expect(failure.technicalSummary == "NSURLErrorDomain -1001 · t.furaffinity.net")
+        #expect(failure.summary == "t.furaffinity.net")
+        #expect(failure.details.hasPrefix("NSURLErrorDomain -1001\n"))
     }
 
     @Test func offline() {
@@ -63,7 +64,8 @@ struct ImageLoadFailureTests {
     @Test func anotherURLErrorKeepsItsCode() {
         let failure = ImageLoadFailure(Self.urlError(NSURLErrorBadServerResponse), url: Self.url)!
         #expect(failure.kind == .other)
-        #expect(failure.technicalSummary == "NSURLErrorDomain -1011 · t.furaffinity.net")
+        #expect(failure.summary == "t.furaffinity.net")
+        #expect(failure.details.hasPrefix("NSURLErrorDomain -1011\n"))
     }
 
     @Test func aProcessorErrorIsUndecodable() {
@@ -72,14 +74,15 @@ struct ImageLoadFailureTests {
         )
         let failure = ImageLoadFailure(error, url: Self.url)!
         #expect(failure.kind == .undecodable)
-        #expect(failure.technicalSummary == "Kingfisher processorError · t.furaffinity.net")
+        #expect(failure.summary == "t.furaffinity.net")
+        #expect(failure.details.hasPrefix("Kingfisher processorError\n"))
     }
 
     @Test func aDelegateCancelledStatusKeepsIt() {
         let response = HTTPURLResponse(url: Self.url, statusCode: 404, httpVersion: nil, headerFields: nil)!
         let failure = ImageLoadFailure(KingfisherError.responseError(reason: .cancelledByDelegate(response: response)), url: Self.url)
         #expect(failure?.kind == .httpStatus)
-        #expect(failure?.technicalSummary == "HTTP 404 Not Found · t.furaffinity.net")
+        #expect(failure?.summary == "HTTP 404 Not Found · t.furaffinity.net")
     }
 
     @Test func aCancelledLoadIsNoFailure() {
@@ -87,9 +90,9 @@ struct ImageLoadFailureTests {
         #expect(ImageLoadFailure(Self.urlError(NSURLErrorCancelled), url: Self.url) == nil)
     }
 
-    @Test func theRawDescriptionIsKept() {
-        let error = Self.urlError(NSURLErrorTimedOut)
-        #expect(ImageLoadFailure(error, url: Self.url)!.rawDescription == error.localizedDescription)
+    @Test func theDetailsKeepTheDescription() {
+        let error = Self.statusError(502)
+        #expect(ImageLoadFailure(error, url: Self.url)!.details == error.localizedDescription)
     }
 
     // MARK: - Android's FAImageError
@@ -101,19 +104,20 @@ struct ImageLoadFailureTests {
     @Test func androidChallenge() {
         let failure = Self.androidFailure(.challenged)
         #expect(failure.kind == .cloudflareChallenge)
-        #expect(failure.technicalSummary == "cf-mitigated: challenge · t.furaffinity.net")
+        #expect(failure.summary == "cf-mitigated: challenge · t.furaffinity.net")
     }
 
     @Test func androidStatus() {
         #expect(Self.androidFailure(.httpStatus(503)).kind == .serverError)
         #expect(Self.androidFailure(.httpStatus(404)).kind == .httpStatus)
-        #expect(Self.androidFailure(.httpStatus(502)).technicalSummary == "HTTP 502 Bad Gateway · t.furaffinity.net")
+        #expect(Self.androidFailure(.httpStatus(502)).summary == "HTTP 502 Bad Gateway · t.furaffinity.net")
     }
 
     @Test func androidTransport() {
         let timeout = Self.androidFailure(.transport("java.net.SocketTimeoutException: timeout conn=12 new=true"))
         #expect(timeout.kind == .timedOut)
-        #expect(timeout.technicalSummary == "SocketTimeoutException · t.furaffinity.net")
+        #expect(timeout.summary == "t.furaffinity.net")
+        #expect(timeout.details.contains("java.net.SocketTimeoutException"))
         let offline = Self.androidFailure(.transport("java.net.UnknownHostException: Unable to resolve host"))
         #expect(offline.kind == .offline)
         let unreachable = Self.androidFailure(.transport("java.net.SocketException: connect failed: ENETUNREACH (Network is unreachable)"))
