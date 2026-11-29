@@ -1,5 +1,5 @@
 {
-  "originHash" : "945592b53fefa81fadc54addfcaa00eb42a8810a856f52d686a3fa616398cc6f",
+  "originHash" : "efffc8bef53d443c6aee009051d8851f8eb07645e51b337f692d915e6cdd3eee",
   "pins" : [
     {
       "identity" : "cache",
@@ -79,7 +79,7 @@
       "location" : "https://github.com/Ceylo/skip-fuse-ui.git",
       "state" : {
         "branch" : "android",
-        "revision" : "6e0bd8d426b495707eff99178821e665697f32ba"
+        "revision" : "2882676c04ce86ed698f343c320e07932cbc1371"
       }
     },
     {
@@ -106,7 +106,7 @@
       "location" : "https://github.com/Ceylo/skip-ui.git",
       "state" : {
         "branch" : "android",
-        "revision" : "953eb382cbd57ded81a182321c77df994014b0d7"
+        "revision" : "f524ed4d51bb61c84100c9873a3716d5b00cd7ca"
       }
     },
     {
@@ -188,15 +188,6 @@
       "state" : {
         "revision" : "3043fcd2a50375db76d89ff206a612471833d1c2",
         "version" : "2.2.1"
-      }
-    },
-    {
-      "identity" : "zipfoundation",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/weichsel/ZIPFoundation.git",
-      "state" : {
-        "revision" : "22787ffb59de99e5dc1fbfe80b19c97a904ad48d",
-        "version" : "0.9.20"
       }
     }
   ],

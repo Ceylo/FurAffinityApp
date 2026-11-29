@@ -11,7 +11,7 @@ import FAKit
 import Kingfisher
 
 /// Why `FAOkHttpDownloader` (Android) failed to fetch an image's bytes.
-enum FAImageError: LocalizedError, Equatable {
+enum FAImageError: Error, Equatable {
     /// Cloudflare challenged the connection and no solve repaired it.
     case challenged
     case httpStatus(Int)
@@ -19,15 +19,6 @@ enum FAImageError: LocalizedError, Equatable {
     case transport(String)
     /// No reason is known: the bridge itself failed.
     case unavailable
-
-    var errorDescription: String? {
-        switch self {
-        case .challenged: "Image blocked by a Cloudflare challenge"
-        case let .httpStatus(status): "Image request failed with HTTP \(status)"
-        case let .transport(description): "Image request failed: \(description)"
-        case .unavailable: "Image load failed"
-        }
-    }
 }
 
 struct ImageLoadFailure: Equatable {
@@ -38,7 +29,10 @@ struct ImageLoadFailure: Equatable {
         /// Any other non-2xx.
         case httpStatus
         case timedOut
+        /// The system reports no network.
         case offline
+        /// Connecting to FA's server failed, or its name didn't resolve.
+        case unreachable
         case undecodable
         case other
     }
@@ -106,10 +100,16 @@ struct ImageLoadFailure: Equatable {
                 let (kind, http) = classify(status: status, challenged: false)
                 return (kind, http, nil)
             case let .transport(description):
-                if description.contains("SocketTimeoutException") {
-                    return (.timedOut, nil, description)
+                let kind: Kind = if description.contains("SocketTimeoutException") {
+                    .timedOut
+                } else if ["ENETUNREACH", "Network is unreachable"].contains(where: description.contains) {
+                    .offline
+                } else if ["UnknownHostException", "ConnectException", "NoRouteToHostException"].contains(where: description.contains) {
+                    .unreachable
+                } else {
+                    .other
                 }
-                return (isUnreachableTransportMessage(description) ? .offline : .other, nil, description)
+                return (kind, nil, description)
             case .unavailable:
                 return (.other, nil, nil)
             }
@@ -120,10 +120,10 @@ struct ImageLoadFailure: Equatable {
             switch error.code {
             case NSURLErrorTimedOut:
                 return (.timedOut, nil, code)
-            case NSURLErrorNotConnectedToInternet, NSURLErrorNetworkConnectionLost,
-                 NSURLErrorCannotConnectToHost, NSURLErrorCannotFindHost,
-                 NSURLErrorDNSLookupFailed:
+            case NSURLErrorNotConnectedToInternet:
                 return (.offline, nil, code)
+            case NSURLErrorCannotConnectToHost, NSURLErrorCannotFindHost, NSURLErrorDNSLookupFailed:
+                return (.unreachable, nil, code)
             default:
                 return (.other, nil, code)
             }
@@ -133,9 +133,4 @@ struct ImageLoadFailure: Equatable {
     private static func caseName(of error: KingfisherError) -> String {
         String(String(describing: error).prefix { $0 != "(" })
     }
-}
-
-func isUnreachableTransportMessage(_ message: String) -> Bool {
-    ["UnknownHostException", "NoRouteToHostException", "ConnectException", "ENETUNREACH", "Network is unreachable"]
-        .contains { message.contains($0) }
 }

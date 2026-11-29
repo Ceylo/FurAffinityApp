@@ -57,9 +57,7 @@ struct ImageLoadFailureView: View {
                         .font(.caption.monospaced())
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.leading)
-                        #if !os(Android)
                         .textSelection(.enabled)
-                        #endif
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(8)
                 }
@@ -75,20 +73,16 @@ struct ImageLoadFailureView: View {
 
 extension ImageLoadFailure.Kind {
     var symbolName: String {
-        #if os(Android)
-        // The only two of these Skip maps to a Material icon.
-        self == .cloudflareChallenge ? "lock" : "exclamationmark.triangle"
-        #else
         switch self {
         case .cloudflareChallenge: "lock.shield"
         case .serverError: "exclamationmark.icloud"
         case .httpStatus: "nosign"
         case .timedOut: "clock.badge.exclamationmark"
         case .offline: "wifi.slash"
+        case .unreachable: "network.slash"
         case .undecodable: "photo.badge.exclamationmark"
         case .other: "exclamationmark.triangle"
         }
-        #endif
     }
 
     var explanation: LocalizedStringKey? {
@@ -99,6 +93,7 @@ extension ImageLoadFailure.Kind {
         case .httpStatus: "The server didn't return this image."
         case .timedOut: "furaffinity.net didn't respond in time."
         case .offline: "Check your internet connection."
+        case .unreachable: "Couldn't reach FA's server. Check your connection, or the server may be down."
         case .undecodable: "The downloaded data isn't a valid image."
         case .other: nil
         }
@@ -122,6 +117,7 @@ private extension ImageLoadFailure {
         .preview(.httpStatus, summary: "HTTP 403 Forbidden · t.furaffinity.net"),
         .preview(.timedOut, summary: "t.furaffinity.net"),
         .preview(.offline, summary: "t.furaffinity.net"),
+        .preview(.unreachable, summary: "t.furaffinity.net"),
         .preview(.undecodable, summary: "t.furaffinity.net"),
         .preview(.other, summary: "t.furaffinity.net"),
     ]

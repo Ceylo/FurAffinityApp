@@ -58,7 +58,12 @@ struct ImageLoadFailureTests {
 
     @Test func offline() {
         #expect(ImageLoadFailure(Self.urlError(NSURLErrorNotConnectedToInternet), url: Self.url)!.kind == .offline)
-        #expect(ImageLoadFailure(Self.urlError(NSURLErrorNetworkConnectionLost), url: Self.url)!.kind == .offline)
+    }
+
+    @Test func aServerThatDoesNotAnswerIsUnreachable() {
+        #expect(ImageLoadFailure(Self.urlError(NSURLErrorCannotConnectToHost), url: Self.url)!.kind == .unreachable)
+        #expect(ImageLoadFailure(Self.urlError(NSURLErrorCannotFindHost), url: Self.url)!.kind == .unreachable)
+        #expect(ImageLoadFailure(Self.urlError(NSURLErrorNetworkConnectionLost), url: Self.url)!.kind == .other)
     }
 
     @Test func anotherURLErrorKeepsItsCode() {
@@ -118,10 +123,11 @@ struct ImageLoadFailureTests {
         #expect(timeout.kind == .timedOut)
         #expect(timeout.summary == "t.furaffinity.net")
         #expect(timeout.details.contains("java.net.SocketTimeoutException"))
-        let offline = Self.androidFailure(.transport("java.net.UnknownHostException: Unable to resolve host"))
-        #expect(offline.kind == .offline)
-        let unreachable = Self.androidFailure(.transport("java.net.SocketException: connect failed: ENETUNREACH (Network is unreachable)"))
-        #expect(unreachable.kind == .offline)
+        let unknownHost = Self.androidFailure(.transport("java.net.UnknownHostException: Unable to resolve host"))
+        #expect(unknownHost.kind == .unreachable)
+        #expect(Self.androidFailure(.transport("java.net.ConnectException: Failed to connect")).kind == .unreachable)
+        let noNetwork = Self.androidFailure(.transport("java.net.SocketException: connect failed: ENETUNREACH (Network is unreachable)"))
+        #expect(noNetwork.kind == .offline)
         #expect(Self.androidFailure(.transport("java.io.IOException: unexpected end of stream")).kind == .other)
     }
 

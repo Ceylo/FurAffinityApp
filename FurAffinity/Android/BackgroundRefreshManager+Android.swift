@@ -50,7 +50,7 @@ extension BackgroundRefreshManager {
         case .bridgeUnavailable:
             true
         case .transportFailed(let message):
-            isUnreachableTransportMessage(message)
+            ["UnknownHostException", "NoRouteToHostException", "ConnectException", "ENETUNREACH", "Network is unreachable"].contains { message.contains($0) }
         case .unreadableResult, nil:
             false
         }
