@@ -12,9 +12,7 @@ So is the tab around it: `AndroidRootView`'s first tab mounts `SubmissionsTabVie
 Android an opaque M3 `surfaceContainer` under a 3 dp shadow ([forks.md § The feed-gaps
 patches](forks.md#the-feed-gaps-patches)). Every floating control goes through
 `floatingGlass` (`View+floatingGlass.swift`), which on Android in dark mode adds a 1 pt
-white shadow, since the surface's dark shadow vanishes over dark artwork. Its menu
-holds the feed's Newest First / Oldest First picker (`Model.setFeedOrder`); oldest
-first loads more at the bottom and skips the badge and autorefresh.
+white shadow, since the surface's dark shadow vanishes over dark artwork.
 
 Re-tapping the selected tab pops to the root and, once there, scrolls to the top.
 Hiding the bar took away SkipUI's only other scroll-to-top gesture, tapping the bar, so

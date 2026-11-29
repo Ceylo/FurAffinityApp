@@ -13,7 +13,6 @@ struct SubmissionsFeedActionView: View {
     @Environment(ErrorStorage.self) var errorStorage
     @State var showNukeAlert = false
 
-    /// Not a plain persisted binding: switching clears the feed and refetches.
     private var feedOrder: Binding<FASubmissionsFeedOrder> {
         Binding {
             model.feedOrder

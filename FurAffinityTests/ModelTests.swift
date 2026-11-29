@@ -349,7 +349,6 @@ struct ModelTests {
     // MARK: - FA+ invitation
 }
 
-/// Serialized: the restore cases write the saved feed position to Defaults.
 @MainActor @Suite(.serialized)
 struct ModelOldestFirstFeedTests {
     private func makeSubmission(_ id: Int) -> FASubmissionPreview {
@@ -384,7 +383,6 @@ struct ModelOldestFirstFeedTests {
         try await model.setSession(mock)
         #expect(model.submissionPreviews?.map(\.sid) == [2, 3, 4])
 
-        // Everything from the saved position on was cleared elsewhere.
         try await model.setSession(nil)
         Defaults[.lastViewedSubmissionID] = 9
         try await model.setSession(mock)
@@ -416,7 +414,6 @@ struct ModelOldestFirstFeedTests {
     @Test func oldestFirst_refreshReplacesTheListFromTheFirstRow() async throws {
         let (model, mock) = try await makeOldestFirstModel([1, 2, 3, 4, 5, 6])
         try await model.loadMoreSubmissionPreviews()
-        // Cleared elsewhere: the first row and one further down.
         mock.mockSubmissionPreviews.removeAll { [1, 3].contains($0.sid) }
 
         let added = try await model.fetchSubmissionPreviews()
@@ -428,8 +425,6 @@ struct ModelOldestFirstFeedTests {
 
     @Test func oldestFirst_loadMoreDoesNotBringBackStagedRows() async throws {
         let (model, mock) = try await makeOldestFirstModel([1, 2, 3, 4, 5])
-        // The bottom row: loading more starts from the new bottom, so the page
-        // brings it back.
         let staged = model.submissionPreviews![2]
         model.stageSubmissionPreviewsDeletion([staged])
 

@@ -352,7 +352,6 @@ extension SubmissionsFeedView {
                 try await waitForPullToSettle()
             }
 
-            // Oldest first replaces the list without prepending: nothing to hold in place.
             if model.feedOrder == .oldestFirst {
                 await fetchDirectly()
                 return
@@ -409,7 +408,6 @@ extension SubmissionsFeedView {
     ///   from a refresh already in flight, which only starts from the top — so
     ///   this can never yank a scrolled-down user.
     func autorefreshIfNeeded(ignoreScrollPosition: Bool = false) {
-        // New submissions come at the bottom, through `loadMore`.
         guard model.feedOrder == .newestFirst else { return }
         logger.info("Feed autorefresh: atTop=\(scrollViewIsAtTop), ignoreScrollPosition=\(ignoreScrollPosition)")
         guard ignoreScrollPosition || scrollViewIsAtTop else {

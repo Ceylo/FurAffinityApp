@@ -44,9 +44,6 @@ public class OnlineFASession: FASession {
     private let cookies: [HTTPCookie]
     private let dataSource: HTTPDataSource
 
-    /// The feed page the session was established from, if any. The first
-    /// `submissionPreviews(from:order:)` takes it, and gets it only for the same
-    /// `sid` and `order`.
     private let prefetchLock = NSLock()
     private var prefetchedFeed: (sid: Int?, order: FASubmissionsFeedOrder, previews: [FASubmissionPreview])?
 
@@ -410,10 +407,6 @@ public class OnlineFASession: FASession {
 public enum FASessionSource: Sendable, Equatable {
     /// The home page, fetched for nothing else.
     case homePage
-    /// The submissions feed from `sid` (nil: the start of `order`), which every
-    /// logged-in page names the user in too. The session keeps the page for the
-    /// feed's first `submissionPreviews(from: sid, order: order)`, which then costs
-    /// no request.
     case submissionsFeed(from: Int?, order: FASubmissionsFeedOrder)
 
     public static func submissionsFeed(from sid: Int?) -> Self {

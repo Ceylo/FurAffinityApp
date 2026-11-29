@@ -33,9 +33,7 @@ class Model: NotificationsNuker, NotificationsDeleter {
     private(set) var submissionPreviews: OrderedSet<FASubmissionPreview>?
     @ObservationIgnored private(set) var submissionDeletion: StagedDeletion<FASubmissionPreview>!
     private(set) var lastSubmissionPreviewsFetchDate: Date?
-    /// Persisted; changed through `setFeedOrder(_:)`, which refetches.
     private(set) var feedOrder: FASubmissionsFeedOrder
-    /// Oldest first: when loading more last found nothing past the bottom row.
     @ObservationIgnored private var feedReachedEndDate: Date?
     /// Set once after a cold-launch restore from a persisted scroll position, to
     /// ask SubmissionsFeedView to run a scroll-preserving newer-submissions check.
@@ -367,7 +365,6 @@ class Model: NotificationsNuker, NotificationsDeleter {
     /// that same page, so the fetch costs no request.
     var firstFeedPosition: Int? { Defaults[.lastViewedSubmissionID] }
 
-    /// - Returns: how many submissions were added at the top, always 0 oldest first.
     func fetchSubmissionPreviews() async throws -> Int {
         let session = try getSession()
         guard feedOrder == .newestFirst else {
@@ -391,7 +388,6 @@ class Model: NotificationsNuker, NotificationsDeleter {
             // follow-up check for submissions newer than the restored top.
             shouldCheckForNewerSubmissionsAfterRestore = true
         }
-        // The order was switched while fetching.
         guard feedOrder == .newestFirst else { return 0 }
         lastSubmissionPreviewsFetchDate = Date()
         let lastKnownSid = submissionPreviews?.first?.sid ?? 0
@@ -430,7 +426,6 @@ class Model: NotificationsNuker, NotificationsDeleter {
         submissionPreviews = OrderedSet(rows)
     }
 
-    /// Clears the feed and fetches the start of `order`.
     func setFeedOrder(_ order: FASubmissionsFeedOrder) async throws {
         guard order != feedOrder else { return }
         feedOrder = order
@@ -459,8 +454,6 @@ class Model: NotificationsNuker, NotificationsDeleter {
         submissionDeletion.fetchApplied()
     }
 
-    /// Oldest first: appends the submissions after the bottom row. Once none came
-    /// back, checks again only after `autorefreshDelay`.
     func loadMoreSubmissionPreviews(now: Date = .now) async throws {
         guard feedOrder == .oldestFirst, let last = submissionPreviews?.last else { return }
         if let feedReachedEndDate, now.timeIntervalSince(feedReachedEndDate) < Self.autorefreshDelay {
