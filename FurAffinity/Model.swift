@@ -378,17 +378,19 @@ class Model: NotificationsNuker, NotificationsDeleter {
         }
         
         var latestSubmissions = try await session.submissionPreviews(from: firstWantedSubmissionID)
+        let restored = !latestSubmissions.isEmpty && submissionPreviews == nil && firstWantedSubmissionID != nil
         if latestSubmissions.isEmpty, let firstWantedSubmissionID {
             assert(submissionPreviews == nil)
             // Happens if submissions have been nuked
             logger.info("Fetching submissions from \(firstWantedSubmissionID) and older gave no result. Falling back to latest submissions.")
             latestSubmissions = try await session.submissionPreviews(from: nil)
-        } else if submissionPreviews == nil, firstWantedSubmissionID != nil {
+        }
+        guard feedOrder == .newestFirst else { return 0 }
+        if restored {
             // Cold-launch restore from a persisted position succeeded: flag a
             // follow-up check for submissions newer than the restored top.
             shouldCheckForNewerSubmissionsAfterRestore = true
         }
-        guard feedOrder == .newestFirst else { return 0 }
         lastSubmissionPreviewsFetchDate = Date()
         let lastKnownSid = submissionPreviews?.first?.sid ?? 0
         // We take advantage of the fact that submission IDs are always increasing
@@ -431,10 +433,16 @@ class Model: NotificationsNuker, NotificationsDeleter {
         Defaults[.submissionsFeedOrder] = order
         Defaults[.lastViewedSubmissionID] = nil
         submissionDeletion.commit()
+        submissionDeletion.reset()
         submissionPreviews = nil
         feedReachedEndDate = nil
         shouldCheckForNewerSubmissionsAfterRestore = false
-        _ = try await fetchSubmissionPreviews()
+        do {
+            _ = try await fetchSubmissionPreviews()
+        } catch {
+            if feedOrder == order, submissionPreviews == nil { submissionPreviews = [] }
+            throw error
+        }
     }
 
     /// Replaces the feed with the page from its first row (or the restored
@@ -456,9 +464,8 @@ class Model: NotificationsNuker, NotificationsDeleter {
         guard feedOrder == .oldestFirst, let last = submissionPreviews?.last else { return }
         guard Self.shouldAutoRefresh(with: feedReachedEndDate, now: now) else { return }
         let page = try await getSession().submissionPreviews(from: last.sid, order: .oldestFirst)
-        guard feedOrder == .oldestFirst, let current = submissionPreviews else { return }
-        let lastSid = current.last?.sid ?? last.sid
-        let newer = page.filter { $0.sid > lastSid }
+        guard feedOrder == .oldestFirst, let current = submissionPreviews, current.last == last else { return }
+        let newer = page.filter { $0.sid > last.sid }
         guard !newer.isEmpty else {
             feedReachedEndDate = now
             return

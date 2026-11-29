@@ -57,7 +57,7 @@ struct ModelTests {
         let mock = MockFASession(
             mockSubmissionPreviews: [makeSubmission(id: 1), makeSubmission(id: 2)]
         )
-        let model = Model()
+        let model = Model(feedOrder: .newestFirst)
         try await model.setSession(mock)
         // processNewSession() already called fetchSubmissionPreviews(); reset by
         // replacing previews state via another fetch to confirm idempotency,
@@ -73,7 +73,7 @@ struct ModelTests {
                 makeNote(id: 3, unread: true)
             ]
         )
-        let model = Model()
+        let model = Model(feedOrder: .newestFirst)
         try await model.setSession(mock)
         // processNewSession() already called fetchNotePreviews(from: .inbox)
         #expect(model.unreadInboxNoteCount == 2)
@@ -83,7 +83,7 @@ struct ModelTests {
         let mock = MockFASession(
             mockNotePreviews: [makeNote(id: 1, unread: true), makeNote(id: 2, unread: true)]
         )
-        let model = Model()
+        let model = Model(feedOrder: .newestFirst)
         try await model.setSession(mock)
         #expect(model.displayedUnreadNoteCount == 2)
 
@@ -96,7 +96,7 @@ struct ModelTests {
         let mock = MockFASession(
             mockNotePreviews: [makeNote(id: 1, unread: true), makeNote(id: 2, unread: true)]
         )
-        let model = Model()
+        let model = Model(feedOrder: .newestFirst)
         try await model.setSession(mock)
         #expect(model.displayedUnreadNoteCount == 2)
 
@@ -127,7 +127,7 @@ struct ModelTests {
         let mock = MockFASession(
             mockSubmissionPreviews: [makeSubmission(id: 1), makeSubmission(id: 2)]
         )
-        let model = Model()
+        let model = Model(feedOrder: .newestFirst)
         try await model.setSession(mock)
         #expect(model.submissionPreviews?.count == 2)
 
@@ -146,7 +146,7 @@ struct ModelTests {
 
     private func makeModelWithSubmissions(_ ids: [Int]) async throws -> (Model, MockFASession) {
         let mock = MockFASession(mockSubmissionPreviews: ids.map { makeSubmission(id: $0) })
-        let model = Model()
+        let model = Model(feedOrder: .newestFirst)
         try await model.setSession(mock)
         return (model, mock)
     }
@@ -265,7 +265,7 @@ struct ModelTests {
             shouts: [4, 5, 6, 7].map(makeNotification),
             journals: [makeNotification(id: 3)]
         ))
-        let model = Model()
+        let model = Model(feedOrder: .newestFirst)
         try await model.setSession(mock)
         return (model, mock)
     }
@@ -331,7 +331,7 @@ struct ModelTests {
         // Defaults.Keys.latestSubmissionNotificationID in UserDefaultKeys.swift.
         let keyName = "latestSubmissionNotificationID"
         let defaults = UserDefaults.standard
-        let model = Model()
+        let model = Model(feedOrder: .newestFirst)
         let original = defaults.object(forKey: keyName)
         defer { defaults.set(original, forKey: keyName) }
 
@@ -479,7 +479,7 @@ struct ModelFAPlusTests {
 
         let mock = MockFASession()
         mock.mockFAPlusStatus = .inactive
-        let model = Model()
+        let model = Model(feedOrder: .newestFirst)
         try await model.setSession(mock)
         #expect(model.faPlusOverlay == .invitation)
         #expect(model.faPlusLastStatus == .inactive)
@@ -487,7 +487,7 @@ struct ModelFAPlusTests {
         model.dismissFAPlusOverlay(now: now.addingTimeInterval(10 * day))
         #expect(model.faPlusOverlay == nil)
 
-        let relaunched = Model()
+        let relaunched = Model(feedOrder: .newestFirst)
         try await relaunched.setSession(mock)
         await relaunched.checkFAPlus(now: now.addingTimeInterval(31 * day))
         #expect(relaunched.faPlusOverlay == nil)
@@ -504,7 +504,7 @@ struct ModelFAPlusTests {
 
         let mock = MockFASession()
         mock.mockFAPlusStatus = .inactive
-        let model = Model()
+        let model = Model(feedOrder: .newestFirst)
         try await model.setSession(mock)
         #expect(model.faPlusOverlay == .invitation)
 
@@ -522,7 +522,7 @@ struct ModelFAPlusTests {
         Defaults.reset(keys)
 
         let mock = MockFASession()
-        let model = Model()
+        let model = Model(feedOrder: .newestFirst)
         try await model.setSession(mock)
         await model.refreshFAPlusStatus()
         #expect(model.faPlusStatusFetch == .failed)

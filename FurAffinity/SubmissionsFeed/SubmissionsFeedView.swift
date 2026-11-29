@@ -103,6 +103,8 @@ struct SubmissionsFeedView: View {
             }
             .onDisappear {
                 scrollProxy.scrollTo(targetPreview.id, anchor: .top)
+                // Not once the order switched: the row isn't a position in the new one.
+                guard model.feedOrder == .newestFirst else { return }
                 Defaults[.lastViewedSubmissionID] = targetPreview.sid
             }
     }
@@ -442,6 +444,7 @@ extension SubmissionsFeedView {
     func fetchSubmissionPreviews() async throws {
         let newSubmissionCount = try await model
             .fetchSubmissionPreviews()
+        guard model.feedOrder == .newestFirst else { return }
         
         // Not `withAnimation`: it marks the whole Compose frame on SkipUI.
         newSubmissionsCount = newSubmissionCount
