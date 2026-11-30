@@ -79,6 +79,10 @@ actor FAImageStore {
     private static let unchangedClearanceCooldown = Duration.seconds(60)
     private var challengeCooldownUntil: ContinuousClock.Instant?
 
+    func endChallengeCooldown() {
+        challengeCooldownUntil = nil
+    }
+
     private var inChallengeCooldown: Bool {
         challengeCooldownUntil.map { ContinuousClock.now < $0 } ?? false
     }

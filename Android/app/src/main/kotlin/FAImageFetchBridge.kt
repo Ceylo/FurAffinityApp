@@ -126,12 +126,12 @@ class FAImageFetchBridge {
             var attempt = 0
             var proto = ""
             val conn = FAHttpClient.currentDraw()
-            // Not every failure is worth a fresh draw; see `worthRedrawing`.
-            var redraw = true
             var challenged = false
             var status = 0
             while (true) {
                 attempt++
+                // Not every failure is worth a fresh draw; see `worthRedrawing`.
+                var redraw = true
                 conn.reset()
                 challenged = false
                 status = 0

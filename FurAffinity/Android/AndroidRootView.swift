@@ -279,6 +279,7 @@ struct AndroidRootView: View {
         Task { @MainActor in
             let (clearance, rotated) = await FAWebSession.shared.refreshCredentialsAfterSolve()
             if rotated {
+                await FAImageStore.shared.endChallengeCooldown()
                 CloudflareChallengeCoordinator.shared.markResolved()
             } else {
                 logger.warning("[CFREPAIR] solve kept cf_clearance \(clearance.map { "\($0.prefix(8))…" } ?? "<none>"), no repair")

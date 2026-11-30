@@ -22,13 +22,16 @@ extension String {
     }
 
     public func cookieValue(named name: String) -> String? {
-        for pair in split(separator: ";") {
+        cookieValues(named: name).first
+    }
+
+    public func cookieValues(named name: String) -> [String] {
+        split(separator: ";").compactMap { pair in
             let trimmed = pair.trimmingCharacters(in: .whitespaces)
-            guard let separator = trimmed.firstIndex(of: "=") else { continue }
-            guard trimmed[trimmed.startIndex..<separator] == name else { continue }
+            guard let separator = trimmed.firstIndex(of: "="),
+                  trimmed[trimmed.startIndex..<separator] == name else { return nil }
             return String(trimmed[trimmed.index(after: separator)...])
         }
-        return nil
     }
 
     private var fixingLinks: String {

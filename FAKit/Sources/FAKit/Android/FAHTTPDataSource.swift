@@ -195,9 +195,7 @@ public struct FAHTTPDataSource: HTTPDataSource {
 
         // Cloudflare judges a *connection*, not a request, and it does not change
         // its mind about one: a challenge is repaired — evict, solve, redial — not
-        // waited out. Only `cf-mitigated: challenge` goes down that path; unlike
-        // FAImageFetchBridge's image loop, which retries any non-2xx and so cannot tell a
-        // challenge from a 404 or a socket error.
+        // waited out. Only `cf-mitigated: challenge` goes down that path.
         var response = try await exchange(request, reporting: url)
 
         if hasAwaitedResolution {
@@ -280,8 +278,7 @@ public struct FAHTTPDataSource: HTTPDataSource {
         do {
             try await awaitChallengeResolution()
         } catch is CloudflareClearanceUnchanged {
-            logger.warning("[CFREPAIR] \(url): solve kept the same clearance after \(ContinuousClock.now - startedAt), no retry")
-            return false
+            logger.warning("[CFREPAIR] \(url): solve kept the same clearance after \(ContinuousClock.now - startedAt), redialling anyway")
         } catch {
             return false
         }

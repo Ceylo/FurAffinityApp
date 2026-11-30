@@ -81,6 +81,12 @@ struct StringFATests {
     }
 
     @Test
+    func cookieValuesListsEveryDuplicate() {
+        #expect("cf_clearance=old; a=1; cf_clearance=new".cookieValues(named: "cf_clearance") == ["old", "new"])
+        #expect("a=1".cookieValues(named: "cf_clearance").isEmpty)
+    }
+
+    @Test
     func cookieValueIgnoresSurroundingWhitespace() {
         #expect("a=1;   cf_clearance=abc  ; b=2".cookieValue(named: "cf_clearance") == "abc")
     }
