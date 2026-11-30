@@ -183,11 +183,11 @@ struct AndroidRootView: View {
         .overlay(alignment: .top) {
             errorBanner
         }
-        // Says why the app is waiting during stage 1, and is the only way to reach
-        // stage 2 on demand — the coordinator otherwise escalates on its own timeout.
         .onChange(of: challengeCoordinator.backgroundResolutionPending) { _, started in
             if started { FAWebSession.shared.noteSolveStarted() }
         }
+        // Says why the app is waiting during stage 1, and is the only way to reach
+        // stage 2 on demand — the coordinator otherwise escalates on its own timeout.
         .overlay(alignment: .top) {
             if challengeCoordinator.backgroundResolutionPending {
                 CloudflareResolutionOverlay()

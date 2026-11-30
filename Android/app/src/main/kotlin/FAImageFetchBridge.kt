@@ -133,7 +133,6 @@ class FAImageFetchBridge {
             while (true) {
                 attempt++
                 conn.reset()
-                redraw = true
                 challenged = false
                 status = 0
                 val failure = try {

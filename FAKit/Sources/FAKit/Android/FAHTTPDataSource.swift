@@ -273,7 +273,7 @@ public struct FAHTTPDataSource: HTTPDataSource {
         let startedAt = ContinuousClock.now
 
         // 2. AndroidRootView.refreshCredentialsThenRelease() awaits
-        //    refreshedCookieHeader() *before* markResolved(), so by the time this
+        //    refreshCredentialsAfterSolve() *before* markResolved(), so by the time this
         //    returns the fresh clearance is already in the live jar that step 5's
         //    retry reads. That ordering is load-bearing and invisible here; the
         //    other end carries the matching comment.
