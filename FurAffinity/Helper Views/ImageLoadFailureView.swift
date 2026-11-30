@@ -41,33 +41,38 @@ struct ImageLoadFailureView: View {
 
             HStack {
                 Button("Retry", action: retry)
-                Button(showsDetails ? "Hide Details" : "Details") {
-                    showsDetails.toggle()
-                }
-                // A new button: the old one's release effect would play where the layout moved it from.
-                .id(showsDetails)
+                Button("Details") { showsDetails = true }
             }
             .buttonStyle(.bordered)
             .controlSize(.small)
             .padding(.top, 4)
-
-            if showsDetails {
-                ScrollView {
-                    Text(failure.details)
-                        .font(.caption.monospaced())
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.leading)
-                        .textSelection(.enabled)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(8)
-                }
-                .frame(maxHeight: 120)
-                .background(Color.secondary.opacity(0.12), in: RoundedRectangle(cornerRadius: 8))
-            }
         }
         .multilineTextAlignment(.center)
         .padding()
         .frame(maxWidth: .infinity)
+        .sheet(isPresented: $showsDetails) {
+            detailsSheet
+        }
+    }
+
+    private var detailsSheet: some View {
+        NavigationStack {
+            ScrollView {
+                Text(failure.details)
+                    .font(.callout.monospaced())
+                    .textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding()
+            }
+            .navigationTitle("Details")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { showsDetails = false }
+                }
+            }
+        }
+        .presentationDetents([.medium, .large])
     }
 }
 
