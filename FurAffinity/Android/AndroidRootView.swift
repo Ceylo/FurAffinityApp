@@ -185,6 +185,9 @@ struct AndroidRootView: View {
         }
         // Says why the app is waiting during stage 1, and is the only way to reach
         // stage 2 on demand — the coordinator otherwise escalates on its own timeout.
+        .onChange(of: challengeCoordinator.backgroundResolutionPending) { _, started in
+            if started { FAWebSession.shared.noteSolveStarted() }
+        }
         .overlay(alignment: .top) {
             if challengeCoordinator.backgroundResolutionPending {
                 CloudflareResolutionOverlay()
@@ -274,8 +277,13 @@ struct AndroidRootView: View {
     /// carries the matching comment.
     private func refreshCredentialsThenRelease() {
         Task { @MainActor in
-            await FAWebSession.shared.refreshedCookieHeader()
-            CloudflareChallengeCoordinator.shared.markResolved()
+            let (clearance, rotated) = await FAWebSession.shared.refreshCredentialsAfterSolve()
+            if rotated {
+                CloudflareChallengeCoordinator.shared.markResolved()
+            } else {
+                logger.warning("[CFREPAIR] solve kept cf_clearance \(clearance.map { "\($0.prefix(8))…" } ?? "<none>"), no repair")
+                CloudflareChallengeCoordinator.shared.markResolvedWithoutNewClearance()
+            }
             await persistCookies()
         }
     }

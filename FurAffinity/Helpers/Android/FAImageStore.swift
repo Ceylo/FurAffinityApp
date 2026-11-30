@@ -76,6 +76,13 @@ actor FAImageStore {
     /// six permanently parked permits would silently freeze the image layer forever.
     private static let maxParkDuration = Duration.seconds(20)
 
+    private static let unchangedClearanceCooldown = Duration.seconds(60)
+    private var challengeCooldownUntil: ContinuousClock.Instant?
+
+    private var inChallengeCooldown: Bool {
+        challengeCooldownUntil.map { ContinuousClock.now < $0 } ?? false
+    }
+
     // MARK: - API
 
     /// The encoded bytes behind `url`, downloading them now. Concurrent callers for
@@ -175,7 +182,7 @@ actor FAImageStore {
         // A fetch starting during an unresolved challenge is certain to be challenged
         // too; park before issuing rather than paying for the round trip — on the
         // latched epoch, which is the generation the challenge was drawn against.
-        if let latched = challengeEpoch, await park(observing: latched) == false {
+        if let latched = challengeEpoch, !inChallengeCooldown, await park(observing: latched) == false {
             ImageFetchBridge.logAbandoned(url, attempts: 0, reasons: "parked, never issued")
             return nil
         }
@@ -191,8 +198,12 @@ actor FAImageStore {
             notFound[url] = false
             return nil
         case let .challenged(epoch, attempts, reasons):
-            challengeEpoch = epoch
             lastFailureEpoch = epoch
+            guard !inChallengeCooldown else {
+                ImageFetchBridge.logAbandoned(url, attempts: attempts, reasons: reasons)
+                return nil
+            }
+            challengeEpoch = epoch
             guard await park(observing: epoch) else {
                 ImageFetchBridge.logAbandoned(url, attempts: attempts, reasons: reasons)
                 return nil
@@ -239,13 +250,15 @@ actor FAImageStore {
     /// on a sheet nobody is looking at.
     private func park(observing epoch: UInt64) async -> Bool {
         let startedAt = ContinuousClock.now
-        enum Park { case resolved, refused, timedOut }
+        enum Park { case resolved, unchanged, refused, timedOut }
 
         let outcome = await withTaskGroup(of: Park.self) { group in
             group.addTask {
                 do {
                     try await CloudflareChallengeCoordinator.shared.awaitResolution()
                     return .resolved
+                } catch is CloudflareClearanceUnchanged {
+                    return .unchanged
                 } catch {
                     return .refused
                 }
@@ -267,6 +280,10 @@ actor FAImageStore {
             let repaired = await onQueue { FAConnectionPool.repair(observed: epoch) }
             lastFailureEpoch = repaired.epoch
             return true
+        case .unchanged:
+            challengeCooldownUntil = ContinuousClock.now + Self.unchangedClearanceCooldown
+            logger.warning("[CFREPAIR] image park: clearance unchanged, no repair, cooldown \(Self.unchangedClearanceCooldown)")
+            return false
         case .refused:
             // Logged out, or the user dismissed the sheet. Fail fast rather than
             // parking every other image behind a challenge nobody is going to solve.

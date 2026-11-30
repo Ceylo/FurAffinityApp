@@ -150,8 +150,11 @@ requests. A challenge is repaired, in this order and no other:
 4. **Exactly one retry**, on a freshly pulled cookie header. A second failure goes to
    the WebView fallback, a different mechanism, not another sample of the same one.
 
+A solve that kept the same `cf_clearance` is no repair at all, so it skips all four
+steps ([images.md](images.md) has why it happens).
+
 Step 4 depends on `AndroidRootView.refreshCredentialsThenRelease()` awaiting
-`refreshedCookieHeader()` *before* `markResolved()`; both ends carry a comment, and
+`refreshCredentialsAfterSolve()` *before* `markResolved()`; both ends carry a comment, and
 `FAHTTPDataSourceTests.retryCarriesTheRefreshedClearance` holds it. Before repairing,
 one blind redraw is allowed under h1, where the challenge's `Connection: close` makes a
 retry genuinely redial, and none otherwise.

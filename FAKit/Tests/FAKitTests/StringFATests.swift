@@ -65,4 +65,23 @@ struct StringFATests {
         #expect(!"a=1; xcf_clearance=abc".carriesCloudflareClearance)
         #expect(!"not_cf_clearance=abc".carriesCloudflareClearance)
     }
+
+    // MARK: - cookieValue(named:)
+
+    @Test
+    func cookieValueMatchesTheExactName() {
+        #expect("xcf_clearance=bad; cf_clearance=good".cookieValue(named: "cf_clearance") == "good")
+        #expect("xcf_clearance=bad".cookieValue(named: "cf_clearance") == nil)
+    }
+
+    @Test
+    func cookieValueOfAMissingCookieIsNil() {
+        #expect("a=1; b=2".cookieValue(named: "cf_clearance") == nil)
+        #expect("".cookieValue(named: "cf_clearance") == nil)
+    }
+
+    @Test
+    func cookieValueIgnoresSurroundingWhitespace() {
+        #expect("a=1;   cf_clearance=abc  ; b=2".cookieValue(named: "cf_clearance") == "abc")
+    }
 }

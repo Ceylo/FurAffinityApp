@@ -23,6 +23,16 @@ extension String {
         }
     }
 
+    public func cookieValue(named name: String) -> String? {
+        for pair in split(separator: ";") {
+            let trimmed = pair.trimmingCharacters(in: .whitespaces)
+            guard let separator = trimmed.firstIndex(of: "=") else { continue }
+            guard trimmed[trimmed.startIndex..<separator] == name else { continue }
+            return String(trimmed[trimmed.index(after: separator)...])
+        }
+        return nil
+    }
+
     private var fixingLinks: String {
         self.replacingOccurrences(of: "href=\"/", with: "href=\"https://www.furaffinity.net/")
             .replacingOccurrences(of: "src=\"//", with: "src=\"https://")

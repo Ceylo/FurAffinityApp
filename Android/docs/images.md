@@ -67,6 +67,10 @@ a challenge on the one the app has is *repairable* rather than a lost draw. See
 - **A challenge is reported, not retried into.** `FAImageFetchBridge` hands
   `cf-mitigated: challenge` back to Swift once its five attempts are spent. `FAImageStore`
   parks on `awaitResolution()` and retries once on the repaired pool.
+- **A solve that kept the same `cf_clearance` repairs nothing** (`Park.unchanged`). The
+  hidden solve "resolves" whenever the www home page loads, even when only t. is
+  challenging: in a 2026-11-30 log, 47 of 48 solves kept the clearance, and each one
+  evicted the pool into a fresh round of challenges.
 - **A visible load promotes the prefetch it joins** (`FAImageStore.promote`). The
   prefetcher probes the cache synchronously, while `KFImage` first waits on an async disk
   lookup, so the row usually joins a prefetch already queued low. Without promotion, on
