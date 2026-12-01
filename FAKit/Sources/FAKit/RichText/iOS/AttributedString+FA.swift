@@ -44,7 +44,7 @@ extension AttributedString {
             let length = (piece as NSString).length
             let range = NSRange(location: location, length: length)
             location += length + (separator as NSString).length
-            return AttributedString(importedFAHTML: imported.attributedSubstring(from: range).trimmingLeadingNewlines())
+            return AttributedString(importedFAHTML: imported.attributedSubstring(from: range))
         }
     }
 
@@ -106,18 +106,6 @@ private extension NSAttributedString {
             mutable.addAttribute(.font, value: rebuilt, range: range)
         }
         return mutable
-    }
-}
-
-private extension NSAttributedString {
-    func trimmingLeadingNewlines() -> NSAttributedString {
-        let characters = string as NSString
-        let newlines: Set<unichar> = [0x0A, 0x0D, 0x2028, 0x2029]
-        var start = 0
-        while start < characters.length, newlines.contains(characters.character(at: start)) {
-            start += 1
-        }
-        return attributedSubstring(from: NSRange(location: start, length: characters.length - start))
     }
 }
 

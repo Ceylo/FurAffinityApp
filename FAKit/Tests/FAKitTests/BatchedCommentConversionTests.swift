@@ -32,4 +32,13 @@ struct BatchedCommentConversionTests {
         }
         #expect(batched.count == messages.count)
     }
+
+    @Test func leadingLineBreaksMatchOneByOne() async throws {
+        let messages = ["<br>Hello", "<br><br>World", "Plain"]
+        let batched = try await AttributedString.convertingFAHTMLComments(messages)
+        for (message, converted) in zip(messages, batched) {
+            let alone = try await AttributedString(FAHTML: message.selfContainedFAHtmlComment)
+            #expect(String(converted.characters) == String(alone.characters))
+        }
+    }
 }

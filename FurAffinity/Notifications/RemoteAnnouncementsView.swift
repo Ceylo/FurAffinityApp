@@ -35,7 +35,8 @@ struct RemoteAnnouncementsView: View {
             try await model.fetchAnnouncements()
         }
         .task {
-            guard model.announcements == nil else { return }
+            guard model.announcements?.unreadCount != model.announcementsSummary?.unreadCount
+                    || model.announcements == nil else { return }
             await storeLocalizedError(in: model.errorStorage, action: "Announcements Fetch",
                                       webBrowserURL: FAURLs.announcementsUrl) {
                 try await model.fetchAnnouncements()

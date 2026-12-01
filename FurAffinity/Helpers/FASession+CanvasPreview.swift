@@ -277,7 +277,7 @@ extension OfflineFASession {
             .init(id: 10511753, author: "ishiru", displayAuthor: "Ishiru", title: "one day left",
                   datetime: "on Mar 29, 2023 07:42 AM", naturalDatetime: "17 days ago",
                   url: URL(string: "https://www.furaffinity.net/journal/10511753/")!)
-        ]
+        ], announcements: FAAnnouncements.demo.summary
         )
     )
     
