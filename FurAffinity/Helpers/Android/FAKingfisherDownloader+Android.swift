@@ -122,8 +122,10 @@ final class FAOkHttpDownloader: ImageDownloader, @unchecked Sendable {
                 }
                 return image.map { .image($0, recent.data, nil) } ?? .undecodable(recent.data)
             }
-            guard let data = await FAImageStore.shared.bytes(for: url, priority: priority) else {
-                return Loaded.noBytes
+            let data: Data
+            switch await FAImageStore.shared.bytes(for: url, priority: priority) {
+            case let .success(bytes): data = bytes
+            case let .failure(error): return Loaded.noBytes(error)
             }
             // Through the gate, not straight here: the processor decodes, and a
             // decode is another blocking JNI call on a thread Swift concurrency owns.
@@ -139,8 +141,8 @@ final class FAOkHttpDownloader: ImageDownloader, @unchecked Sendable {
         }
 
         switch loaded {
-        case .noBytes:
-            return (.failure(.responseError(reason: .URLSessionError(error: FAImageError.loadFailed(url)))), nil)
+        case let .noBytes(error):
+            return (.failure(.responseError(reason: .URLSessionError(error: error))), nil)
         case let .undecodable(data):
             return (.failure(.processorError(
                 reason: .processingFailed(processor: options.processor, item: .data(data))
@@ -152,7 +154,7 @@ final class FAOkHttpDownloader: ImageDownloader, @unchecked Sendable {
 }
 
 private enum Loaded: Sendable {
-    case noBytes
+    case noBytes(FAImageError)
     case undecodable(Data)
     /// The hold is nil when the image was served from `recentLoads` rather than loaded.
     case image(KFCrossPlatformImage, Data, RecentLoads.Hold?)
@@ -231,16 +233,6 @@ private final class RecentLoads: @unchecked Sendable {
             } else {
                 index += 1
             }
-        }
-    }
-}
-
-enum FAImageError: LocalizedError {
-    case loadFailed(URL)
-
-    var errorDescription: String? {
-        switch self {
-        case let .loadFailed(url): "Image load failed for \(url)"
         }
     }
 }

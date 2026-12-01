@@ -11,12 +11,17 @@ import FAKit
 
 // Persist the whole search query (Codable) so Explore filters are remembered.
 extension FASearchQuery: Defaults.Serializable {}
+extension FAPlusStatus: Defaults.Serializable {}
 
 extension Defaults.Keys {
     // MARK: - Persistence
     static let lastViewedSubmissionID = Key<Int?>("lastViewedSubmissionID")
     /// Last Explore search criteria, seeded into the next session.
     static let lastSearchQuery = Key<FASearchQuery>("lastSearchQuery", default: .default)
+    static let lastSeenVersion = Key<String?>("lastSeenVersion")
+#if DEBUG
+    static let debugWhatsNewTag = Key<String?>("FAWhatsNewTag")
+#endif
     
     // MARK: - Display
     static let animateAvatars = Key<Bool>("animateAvatars", default: true)
@@ -90,6 +95,14 @@ extension Defaults.Keys {
     // MARK: - Sharing
     static let addMessageToSharedItems = Key<Bool>("addMessageToSharedItems", default: true)
 
+    // MARK: - FA+ invitation
+    static let faPlusFirstLaunch = Key<Date?>("faPlusFirstLaunch")
+    static let faPlusLastCheck = Key<Date?>("faPlusLastCheck")
+    static let faPlusLastStatus = Key<FAPlusStatus?>("faPlusLastStatus")
+    static let faPlusLastStatusDate = Key<Date?>("faPlusLastStatusDate")
+    static let faPlusInvitationLastDismissal = Key<Date?>("faPlusInvitationLastDismissal")
+    static let faPlusLearnMoreTapped = Key<Date?>("faPlusLearnMoreTapped")
+
     // MARK: - Privacy
     /// Read once at launch by `CrashReporting.start`.
     static let crashReportingEnabled = Key<Bool>("crashReportingEnabled", default: true)
@@ -100,6 +113,7 @@ extension Defaults.Keys {
     // MARK: - Convenience
     static let all = [
         lastViewedSubmissionID,
+        lastSeenVersion,
         animateAvatars,
         storyReaderShowsOriginalDocument,
         settingsSchemaVersion,

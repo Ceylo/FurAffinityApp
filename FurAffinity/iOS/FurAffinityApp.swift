@@ -80,6 +80,7 @@ struct RootView: View {
         ) {
             CloudflareChallengeSheet()
         }
+        .whatsNewSheet(model: model)
         .onChange(of: scenePhase, initial: true) { oldPhase, newPhase in
             logger.info("App scenePhase: \(oldPhase) -> \(newPhase)")
         }

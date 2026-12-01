@@ -179,6 +179,14 @@ struct AndroidRootView: View {
                 .backgroundRefreshLifecycle()
             }
         }
+        .overlay(alignment: .bottom) {
+            FAPlusInvitationOverlay(
+                overlay: model.displayedFAPlusOverlay,
+                bottomInset: 88,
+                onLearnMore: { model.learnAboutFAPlus() },
+                onDismiss: { model.dismissFAPlusOverlay() }
+            )
+        }
         // Above the TabView so they also cover pushed screens.
         .overlay(alignment: .top) {
             errorBanner
@@ -210,6 +218,7 @@ struct AndroidRootView: View {
                 onResolved: { refreshCredentialsThenRelease() }
             )
         }
+        .whatsNewSheet(model: model)
         .task {
             // FAKit's defaults can't reach either of these on Android: there is
             // no UIApplication, and the cookies live in the WebView's own jar.

@@ -89,7 +89,7 @@ extension URLSession: HTTPDataSource {
                 throw Error.failureStatus(description:  "\(url): request failed with non HTTP response \(response)")
             }
 
-            let isCloudflareChallenge = httpResponse.value(forHTTPHeaderField: "cf-mitigated") == "challenge"
+            let isCloudflareChallenge = httpResponse.isCloudflareChallenge
             if isCloudflareChallenge && !hasAwaitedChallenge {
                 hasAwaitedChallenge = true
                 logger.info("CloudFlare challenge encountered for \(url); awaiting user resolution")

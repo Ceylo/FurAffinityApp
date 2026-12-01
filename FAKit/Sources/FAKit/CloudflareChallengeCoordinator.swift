@@ -87,10 +87,8 @@ public final class CloudflareChallengeCoordinator {
     private static let defaultIsInBackground: @Sendable @MainActor () -> Bool = {
         UIApplication.shared.applicationState == .background
     }
-    private static let defaultBackgroundResolve: @Sendable @MainActor () async -> Bool = {
-        let held = Bool.random()
-        return await headlessResolve(label: "background arm=\(held ? "held" : "tick")", holdsPendingCall: held)()
-    }
+    private static let defaultBackgroundResolve: @Sendable @MainActor () async -> Bool =
+        headlessResolve(label: "background", holdsPendingCall: true)
     // A visible 1×1 view never cleared a challenge passively (0 of 36), while this
     // headless one clears most.
     private static let defaultForegroundResolve: (@Sendable @MainActor () async -> Bool)? =
@@ -300,5 +298,11 @@ public final class CloudflareChallengeCoordinator {
         backgroundTimeoutTask = nil
         resolveTask?.cancel()
         resolveTask = nil
+    }
+}
+
+extension HTTPURLResponse {
+    public var isCloudflareChallenge: Bool {
+        value(forHTTPHeaderField: "cf-mitigated") == "challenge"
     }
 }
