@@ -21,6 +21,7 @@ final class MockFASession: FASession {
     var mockAnnouncements = FAAnnouncements(announcements: [], markAllReadKey: nil)
     var shouldMarkAnnouncementsReadFail = false
     private(set) var faPlusStatusRequests = 0
+    private(set) var announcementsRequests = 0
     /// Every `deleteSubmissionPreviews` batch received, in order.
     private(set) var deletedSubmissionPreviewBatches: [[FASubmissionPreview]] = []
     /// Every notification deletion received, in order.
@@ -197,7 +198,8 @@ final class MockFASession: FASession {
     }
 
     func announcements() async throws -> FAAnnouncements {
-        mockAnnouncements
+        announcementsRequests += 1
+        return mockAnnouncements
     }
 
     func markAllAnnouncementsRead(_ current: FAAnnouncements) async throws -> FAAnnouncements {

@@ -57,19 +57,19 @@ extension ListedSection {
 extension FANotificationPreview: FANavigable {}
 
 struct AnnouncementsSection: View {
-    var announcements: FAAnnouncements?
+    var summary: FAAnnouncementsSummary?
 
     var body: some View {
         Section {
             NavigationLink(value: FATarget.announcements) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(announcements?.announcements.first?.title ?? "Site announcements")
+                    Text(summary?.latest?.title ?? "Site announcements")
                         .font(.headline)
                         .lineLimit(1)
-                    if let announcements {
-                        Text(announcements.unreadCount > 0 ? "\(announcements.unreadCount) unread" : "All read")
+                    if let summary {
+                        Text(summary.unreadCount > 0 ? "\(summary.unreadCount) unread" : "All read")
                             .font(.subheadline)
-                            .foregroundColor(announcements.unreadCount > 0 ? .accentColor : .secondary)
+                            .foregroundColor(summary.unreadCount > 0 ? .accentColor : .secondary)
                     }
                 }
             }
@@ -82,7 +82,7 @@ struct AnnouncementsSection: View {
 
 struct NotificationsView: View {
     var notifications: FANotificationPreviews
-    var announcements: FAAnnouncements?
+    var announcements: FAAnnouncementsSummary?
     var actions: NotificationsDeleter & NotificationsNuker
     
     var noNotification: Bool {
@@ -121,7 +121,7 @@ struct NotificationsView: View {
 
     var body: some View {
         List {
-            AnnouncementsSection(announcements: announcements)
+            AnnouncementsSection(summary: announcements)
 
             ListedSection("Submission Comments", notifications.submissionComments,
                           onDelete: delete(.submissionComment)) { item in
@@ -201,7 +201,7 @@ private struct DummyActions: NotificationsNuker, NotificationsDeleter {
         NavigationStack {
             NotificationsView(
                 notifications: OfflineFASession.default.notificationPreviews,
-                announcements: .demo,
+                announcements: FAAnnouncements.demo.summary,
                 actions: DummyActions()
             )
         }

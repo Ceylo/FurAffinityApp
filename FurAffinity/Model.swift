@@ -74,7 +74,10 @@ class Model: NotificationsNuker, NotificationsDeleter {
     private(set) var displayedNotificationCount = 0
     @ObservationIgnored private(set) var notificationDeletion: StagedDeletion<StagedNotification>!
 
-    private(set) var announcements: FAAnnouncements?
+    private(set) var announcements: FAAnnouncements? {
+        didSet { announcementsSummary = announcements?.summary }
+    }
+    private(set) var announcementsSummary: FAAnnouncementsSummary?
     
     private(set) var faPlusOverlay: FAPlusOverlay?
     private(set) var faPlusLastStatus: FAPlusStatus? = Defaults[.faPlusLastStatus] {
@@ -550,14 +553,8 @@ class Model: NotificationsNuker, NotificationsDeleter {
     
     // MARK: - Notifications feed
     func fetchNotificationPreviews() async throws {
-        async let announcements: Void = fetchAnnouncements()
         try await fetchNotificationPreviews { session in
             try await session.notificationPreviews()
-        }
-        do {
-            try await announcements
-        } catch {
-            logger.error("Announcements refresh failed: \(error)")
         }
     }
 
@@ -668,11 +665,16 @@ class Model: NotificationsNuker, NotificationsDeleter {
     }
 
     private func fetchNotificationPreviews(fetcher: @MainActor (_ session: any FASession) async throws -> FANotificationPreviews) async throws {
-        notificationPreviews = try await fetcher(getSession()).mapSections { kind, section in
+        let previews = try await fetcher(getSession())
+        notificationPreviews = previews.mapSections { kind, section in
             section.filter { preview in
                 !notificationDeletion.hides { $0.kind == kind && $0.preview.id == preview.id }
             }
         }
+        announcementsSummary = FAAnnouncementsSummary(
+            unreadCount: previews.announcements.unreadCount,
+            latest: previews.announcements.latest ?? announcementsSummary?.latest
+        )
         notificationDeletion.fetchApplied()
         lastNotificationPreviewsFetchDate = Date()
         updateDisplayedNotificationCount()
@@ -705,7 +707,7 @@ class Model: NotificationsNuker, NotificationsDeleter {
             } ?? 0
 
         if Defaults[.badgeAnnouncements] {
-            displayedNotificationCount += announcements?.unreadCount ?? 0
+            displayedNotificationCount += announcementsSummary?.unreadCount ?? 0
         }
     }
     

@@ -332,6 +332,10 @@ struct ModelTests {
                             makeAnnouncement(id: 1, unread: false)],
             markAllReadKey: "key"
         )
+        mock.mockNotificationPreviews = FANotificationPreviews(
+            submissionComments: [], journalComments: [], shouts: [], journals: [],
+            announcements: mock.mockAnnouncements.summary
+        )
         mock.shouldMarkAnnouncementsReadFail = failingMarkRead
         let model = Model()
         try await model.setSession(mock)
@@ -339,23 +343,37 @@ struct ModelTests {
     }
 
     @Test func unreadAnnouncements_countInNotificationBadge() async throws {
-        let (model, _) = try await makeModelWithAnnouncements()
-        #expect(model.announcements?.unreadCount == 2)
+        let (model, mock) = try await makeModelWithAnnouncements()
+        #expect(model.announcementsSummary?.unreadCount == 2)
         #expect(model.displayedNotificationCount == 2)
+        #expect(mock.announcementsRequests == 0)
+    }
+
+    @Test func notificationsWithoutAnnouncementHeader_keepLastTitle() async throws {
+        let (model, mock) = try await makeModelWithAnnouncements()
+        mock.mockNotificationPreviews = FANotificationPreviews(
+            submissionComments: [], journalComments: [], shouts: [], journals: [],
+            announcements: .init(unreadCount: 1, latest: nil)
+        )
+        try await model.fetchNotificationPreviews()
+        #expect(model.announcementsSummary?.unreadCount == 1)
+        #expect(model.announcementsSummary?.latest?.title == "Announcement 3")
     }
 
     @Test func markAllAnnouncementsRead_clearsBadge() async throws {
         let (model, _) = try await makeModelWithAnnouncements()
+        try await model.fetchAnnouncements()
         await model.markAllAnnouncementsRead()
-        #expect(model.announcements?.unreadCount == 0)
+        #expect(model.announcementsSummary?.unreadCount == 0)
         #expect(model.displayedNotificationCount == 0)
         #expect(model.errorStorage.error == nil)
     }
 
     @Test func markAllAnnouncementsRead_rollsBackOnFailure() async throws {
         let (model, _) = try await makeModelWithAnnouncements(failingMarkRead: true)
+        try await model.fetchAnnouncements()
         await model.markAllAnnouncementsRead()
-        #expect(model.announcements?.unreadCount == 2)
+        #expect(model.announcementsSummary?.unreadCount == 2)
         #expect(model.displayedNotificationCount == 2)
         #expect(model.errorStorage.error != nil)
     }
