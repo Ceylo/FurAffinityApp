@@ -44,9 +44,10 @@ booted() {
 }
 
 locked() {
-    [[ -n "$FA_EMULATOR_LOCK_HELD" ]] && return
-    export FA_EMULATOR_LOCK_HELD=1 FA_EMULATOR_LOCK=/tmp/fa-emulator-remote.lock
-    exec "$(dirname "${BASH_SOURCE[0]}")/with-emulator-lock.sh" "${BASH_SOURCE[0]}" "$@"
+    local lock=/tmp/fa-emulator-remote.lock holder
+    holder="$(head -1 "$lock" 2>/dev/null | tr -dc '0-9' || true)"
+    [[ -n "$holder" && "$FA_EMULATOR_LOCK_OWNER" == "$holder" ]] && kill -0 "$holder" 2>/dev/null && return
+    FA_EMULATOR_LOCK=$lock exec "$(dirname "${BASH_SOURCE[0]}")/with-emulator-lock.sh" "${BASH_SOURCE[0]}" "$@"
 }
 
 tunnel() {
@@ -101,7 +102,7 @@ STOP_PS='
 $dir = "$env:LOCALAPPDATA\Android\Sdk\emulator\*"
 schtasks /end /tn FAEmulator 2>$null | Out-Null
 $p = Get-Process -Name emulator,qemu-system-*,crashpad_handler -ErrorAction SilentlyContinue |
-    Where-Object { $_.Path -like $dir }
+    Where-Object { $_.Name -ne "crashpad_handler" -or $_.Path -like $dir }
 if ($p) {
     $p | Stop-Process -Force -ErrorAction SilentlyContinue
     for ($i = 0; Get-Process -Id $p.Id -ErrorAction SilentlyContinue; $i++) {

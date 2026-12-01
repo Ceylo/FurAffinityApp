@@ -28,8 +28,8 @@ measure the PC), `check-crash-reporting.sh` (it verifies the arm64 build) and
 
 For a stuck or worn-out emulator, use `remote-emulator.sh restart --cold`. It kills the
 emulator over ssh, not through its adb or console: a stuck emulator ignores those, and
-`emu kill` can leave the next boot `offline`. A force-kill saves no snapshot; only
-`down` saves one.
+`emu kill` can leave the next boot `offline`. A force-kill saves no snapshot: `down` keeps
+`emu kill` because it is the only stop that saves one.
 
 Each worktree's debug app needs its own FA login on the PC too, as on any emulator.
 
