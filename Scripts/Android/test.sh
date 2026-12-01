@@ -38,8 +38,8 @@
 
 set -eo pipefail
 
-FAKIT_MIN_TESTS=223
-UI_MIN_TESTS=150
+FAKIT_MIN_TESTS=226
+UI_MIN_TESTS=187
 
 die() { echo "error: $*" >&2; exit 1; }
 
