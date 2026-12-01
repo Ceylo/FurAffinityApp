@@ -293,3 +293,9 @@ public final class CloudflareChallengeCoordinator {
         resolveTask = nil
     }
 }
+
+extension HTTPURLResponse {
+    public var isCloudflareChallenge: Bool {
+        value(forHTTPHeaderField: "cf-mitigated") == "challenge"
+    }
+}

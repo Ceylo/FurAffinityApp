@@ -58,6 +58,8 @@ Per patch. "Paired" means the change touches API surface and so needs a matching
 | `e844ccd` + `0e97371` + `cca6f8a` a filled image cropped by its frame's alignment | skip-ui | no | squash the three. Robolectric `testFilledImageOverflow*`, mutation-checked (leading/trailing fail without `e844ccd`; the one-axis-frame and overlay cases without `cca6f8a`). Adds the internal `_frameAlignment` environment value |
 | `908239e` `folder` mapping | skip-ui | no | Robolectric `testFolderSymbolMapsToMaterialIcon`; same shape as #548 |
 | `e8d66fc` `pause.fill` mapping | skip-ui | no | Robolectric `testSymbolsMapToMaterialIcons`; same shape as #548 |
+| `23c140a` + `f524ed4` + `51e3863` image-failure card symbol mappings | skip-ui | no | squash; covered by `testSymbolsMapToMaterialIcons`; same shape as #548 |
+| `f997496` + `2882676` `textSelection` | skip-ui + skip-fuse-ui | yes | un-stubs real API. Robolectric `testSelectableTextKeepsItsSize` / `testUnselectableTextKeepsItsSize` only pin the size; selection itself checked on the emulator. Needs a Showcase row |
 | `e1b64ac` + `d5d0286` `isPresented` for navigation entries and sheets | skip-ui + skip-fuse-ui | yes | un-stubs real API. Robolectric `testPushedViewIsPresentedUntilPopped`, fails without the navigation half. Argue it from Skip freeing `@State` only after GC: without it a destination can't tell a pop from being covered |
 | `bb96c29` primary action trailing-most | skip-ui | no | Robolectric `ToolbarItemsTests.primaryActionStaysTrailingMost`, fails without the patch |
 | `69b4cb8` menu dividers only between items | skip-ui | no | Robolectric `MenuDividerTests.onlyDividersBetweenItemsAreDrawn`, fails without the patch (100 px vs 97) |

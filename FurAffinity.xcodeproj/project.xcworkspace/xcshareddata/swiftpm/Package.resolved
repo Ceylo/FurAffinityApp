@@ -1,5 +1,5 @@
 {
-  "originHash" : "f84f6c89cc799b44226384dea32e9b5bc9bd63e541aca07a3ab770d7bda515cd",
+  "originHash" : "93fe27dd5aff7ef3049143921bfef7945efcd3ffeeff467affc7da171573d569",
   "pins" : [
     {
       "identity" : "amplitude-swift",
@@ -115,7 +115,7 @@
       "location" : "https://github.com/Ceylo/skip-fuse-ui.git",
       "state" : {
         "branch" : "android",
-        "revision" : "6e0bd8d426b495707eff99178821e665697f32ba"
+        "revision" : "2882676c04ce86ed698f343c320e07932cbc1371"
       }
     },
     {
@@ -142,7 +142,7 @@
       "location" : "https://github.com/Ceylo/skip-ui.git",
       "state" : {
         "branch" : "android",
-        "revision" : "953eb382cbd57ded81a182321c77df994014b0d7"
+        "revision" : "f524ed4d51bb61c84100c9873a3716d5b00cd7ca"
       }
     },
     {

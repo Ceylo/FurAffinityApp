@@ -22,6 +22,7 @@ public enum FAURLs {
 
     public static let homeUrl = URL(string: "https://www.furaffinity.net")!
     public static let signupUrl = URL(string: "https://www.furaffinity.net/register")!
+    public static let plusUrl = URL(string: "https://www.furaffinity.net/plus/")!
     
     public static let submissionsUrl = URL(
         string: "https://www.furaffinity.net/msg/submissions/"

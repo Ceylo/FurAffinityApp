@@ -74,7 +74,20 @@ class Model: NotificationsNuker, NotificationsDeleter {
     private(set) var displayedNotificationCount = 0
     @ObservationIgnored private(set) var notificationDeletion: StagedDeletion<StagedNotification>!
     
+    private(set) var faPlusOverlay: FAPlusOverlay?
+    private(set) var faPlusLastStatus: FAPlusStatus? = Defaults[.faPlusLastStatus] {
+        didSet {
+            Defaults[.faPlusLastStatus] = faPlusLastStatus
+            Defaults[.faPlusLastStatusDate] = faPlusLastStatus == nil ? nil : .now
+        }
+    }
+    private(set) var faPlusStatusFetch = FAPlusStatusFetch.idle
+    @ObservationIgnored private var lastFAPlusAttempt: Date?
+
     private(set) var appInfo = AppInformation()
+    private(set) var whatsNew: WhatsNew.Announcement?
+    @ObservationIgnored private var whatsNewPending = false
+    @ObservationIgnored private var checkedWhatsNew = false
     private var lastAppInfoUpdate: Date?
     
     /// This store any error encountered in the app, be it from model or views logic.
@@ -156,6 +169,38 @@ class Model: NotificationsNuker, NotificationsDeleter {
         }
     }
     
+    func checkWhatsNew() {
+        guard !checkedWhatsNew else { return }
+        checkedWhatsNew = true
+        var tag = WhatsNew.versionToAnnounce(
+            lastSeen: Defaults[.lastSeenVersion],
+            current: FAAppVersion.string,
+            usedBefore: Defaults[.lastViewedSubmissionID] != nil
+        )
+#if DEBUG
+        tag = tag.map { Defaults[.debugWhatsNewTag] ?? $0 }
+#endif
+        guard let tag else { return }
+        whatsNewPending = true
+        Task {
+            do {
+                whatsNew = try await appInfo.release(tagged: tag).flatMap(WhatsNew.Announcement.init)
+                logger.info("What's New: \(tag) \(whatsNew != nil ? "fetched" : "has nothing to show")")
+                if whatsNew == nil {
+                    dismissWhatsNew()
+                }
+            } catch {
+                logger.error("What's New: fetching \(tag) failed, retrying next launch: \(error)")
+            }
+        }
+    }
+
+    func dismissWhatsNew() {
+        whatsNew = nil
+        whatsNewPending = false
+        Defaults[.lastSeenVersion] = FAAppVersion.string
+    }
+
     private func processNewSession() async throws {
         guard session != nil else {
             lastSubmissionPreviewsFetchDate = nil
@@ -174,13 +219,22 @@ class Model: NotificationsNuker, NotificationsDeleter {
             isLoadingSearch = false
             searchLoadFailed = false
             Defaults[.lastViewedSubmissionID] = nil
+            faPlusOverlay = nil
+            faPlusLastStatus = nil
+            faPlusStatusFetch = .idle
+            lastFAPlusAttempt = nil
+            Defaults.reset(.faPlusLastCheck, .faPlusLearnMoreTapped)
             return
         }
         
+        if !whatsNewPending {
+            Defaults[.lastSeenVersion] = FAAppVersion.string
+        }
         _ = try await fetchSubmissionPreviews()
         _ = try await fetchNotePreviews(from: .inbox)
         try await fetchNotificationPreviews()
         await updateAppInfo()
+        await checkFAPlus()
     }
     
     static func shouldAutoRefresh(with lastRefreshDate: Date?) -> Bool {
@@ -220,6 +274,86 @@ class Model: NotificationsNuker, NotificationsDeleter {
         if Self.shouldAutoRefresh(with: lastAppInfoUpdate) {
             await updateAppInfo()
         }
+
+        await checkFAPlus()
+    }
+
+    // MARK: - FA+ invitation
+    func checkFAPlus(now: Date = .now) async {
+        guard let session, faPlusOverlay == nil,
+              Self.shouldAutoRefresh(with: lastFAPlusAttempt) else { return }
+        guard let firstLaunch = Defaults[.faPlusFirstLaunch] else {
+            Defaults[.faPlusFirstLaunch] = now
+            return
+        }
+        let schedule = FAPlusInvitationSchedule(
+            firstLaunch: firstLaunch,
+            lastCheck: Defaults[.faPlusLastCheck],
+            lastDismissal: Defaults[.faPlusInvitationLastDismissal],
+            learnMoreTapped: Defaults[.faPlusLearnMoreTapped]
+        )
+        guard schedule.shouldCheck(now: now) else { return }
+
+        lastFAPlusAttempt = .now
+        do {
+            let status = try await session.faPlusStatus()
+            guard self.session === session else { return }
+            let overlay = FAPlusInvitationSchedule.overlay(
+                previous: faPlusLastStatus,
+                new: status,
+                learnMoreRecent: schedule.learnMoreIsRecent(now: now)
+            )
+            logger.info("FA+ status: \(status.rawValue), overlay: \(String(describing: overlay))")
+            Defaults[.faPlusLastCheck] = now
+            faPlusLastStatus = status
+            if overlay == .thanks {
+                Defaults[.faPlusLearnMoreTapped] = nil
+            }
+            faPlusOverlay = overlay
+        } catch {
+            logger.error("FA+ status check failed: \(error)")
+        }
+    }
+
+    var displayedFAPlusOverlay: FAPlusOverlay? {
+        submissionDeletion.staged.isEmpty && notificationDeletion.staged.isEmpty ? faPlusOverlay : nil
+    }
+
+    func refreshFAPlusStatus(force: Bool = false) async {
+        guard let session, faPlusStatusFetch != .fetching else { return }
+        if !force, let date = Defaults[.faPlusLastStatusDate],
+           -date.timeIntervalSinceNow < 24 * 3600 {
+            faPlusStatusFetch = .idle
+            return
+        }
+        faPlusStatusFetch = .fetching
+        do {
+            let status = try await session.faPlusStatus()
+            guard self.session === session else { return }
+            faPlusLastStatus = status
+            faPlusStatusFetch = .idle
+        } catch {
+            guard self.session === session else { return }
+            logger.error("FA+ status refresh failed: \(error)")
+            faPlusStatusFetch = .failed
+        }
+    }
+
+    func showFAPlusOverlay(_ overlay: FAPlusOverlay) {
+        faPlusOverlay = overlay
+    }
+
+    func dismissFAPlusOverlay(now: Date = .now) {
+        if faPlusOverlay == .invitation {
+            Defaults[.faPlusInvitationLastDismissal] = now
+        }
+        faPlusOverlay = nil
+    }
+
+    func learnAboutFAPlus(now: Date = .now) {
+        Defaults[.faPlusLearnMoreTapped] = now
+        lastFAPlusAttempt = nil
+        dismissFAPlusOverlay(now: now)
     }
     
     // MARK: - Submissions feed

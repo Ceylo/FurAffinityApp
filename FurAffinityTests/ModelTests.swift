@@ -3,6 +3,7 @@
 //  FurAffinityTests
 //
 
+import Defaults
 import FAKit
 import Foundation
 import Testing
@@ -343,5 +344,88 @@ struct ModelTests {
         // Keep observers alive across the write. Reaching here without aborting
         // means the event was delivered safely on the main actor.
         withExtendedLifetime(model) {}
+    }
+
+    // MARK: - FA+ invitation
+}
+
+@MainActor @Suite(.serialized)
+struct ModelFAPlusTests {
+    @Test func checkFAPlus_invitesThenStaysQuietAfterDismissal() async throws {
+        let keys: [Defaults.Keys] = [.faPlusFirstLaunch, .faPlusLastCheck, .faPlusLastStatus,
+                                     .faPlusInvitationLastDismissal, .faPlusLearnMoreTapped]
+        defer { Defaults.reset(keys) }
+        let day: TimeInterval = 24 * 3600
+        let now = Date()
+        Defaults.reset(keys)
+        Defaults[.faPlusFirstLaunch] = now.addingTimeInterval(-8 * day)
+
+        let mock = MockFASession()
+        mock.mockFAPlusStatus = .inactive
+        let model = Model()
+        try await model.setSession(mock)
+        #expect(model.faPlusOverlay == .invitation)
+        #expect(model.faPlusLastStatus == .inactive)
+
+        model.dismissFAPlusOverlay(now: now.addingTimeInterval(10 * day))
+        #expect(model.faPlusOverlay == nil)
+
+        let relaunched = Model()
+        try await relaunched.setSession(mock)
+        await relaunched.checkFAPlus(now: now.addingTimeInterval(31 * day))
+        #expect(relaunched.faPlusOverlay == nil)
+        await relaunched.checkFAPlus(now: now.addingTimeInterval(41 * day))
+        #expect(relaunched.faPlusOverlay == .invitation)
+    }
+
+    @Test func learnAboutFAPlus_rechecksOnTheNextForeground() async throws {
+        let keys: [Defaults.Keys] = [.faPlusFirstLaunch, .faPlusLastCheck, .faPlusLastStatus,
+                                     .faPlusInvitationLastDismissal, .faPlusLearnMoreTapped]
+        defer { Defaults.reset(keys) }
+        Defaults.reset(keys)
+        Defaults[.faPlusFirstLaunch] = Date().addingTimeInterval(-8 * 24 * 3600)
+
+        let mock = MockFASession()
+        mock.mockFAPlusStatus = .inactive
+        let model = Model()
+        try await model.setSession(mock)
+        #expect(model.faPlusOverlay == .invitation)
+
+        model.learnAboutFAPlus()
+        mock.mockFAPlusStatus = .active
+        await model.checkFAPlus()
+        #expect(model.faPlusOverlay == .thanks)
+    }
+
+    @Test func refreshFAPlusStatus_fetchesOnceADayUnlessForced() async throws {
+        let keys: [Defaults.Keys] = [.faPlusFirstLaunch, .faPlusLastCheck, .faPlusLastStatus,
+                                     .faPlusLastStatusDate, .faPlusInvitationLastDismissal,
+                                     .faPlusLearnMoreTapped]
+        defer { Defaults.reset(keys) }
+        Defaults.reset(keys)
+
+        let mock = MockFASession()
+        let model = Model()
+        try await model.setSession(mock)
+        await model.refreshFAPlusStatus()
+        #expect(model.faPlusStatusFetch == .failed)
+        #expect(model.faPlusLastStatus == nil)
+
+        mock.mockFAPlusStatus = .active
+        await model.refreshFAPlusStatus()
+        #expect(model.faPlusStatusFetch == .idle)
+        #expect(model.faPlusLastStatus == .active)
+        let requests = mock.faPlusStatusRequests
+
+        await model.refreshFAPlusStatus()
+        #expect(mock.faPlusStatusRequests == requests)
+
+        mock.mockFAPlusStatus = .inactive
+        await model.refreshFAPlusStatus(force: true)
+        #expect(model.faPlusLastStatus == .inactive)
+
+        Defaults[.faPlusLastStatusDate] = Date().addingTimeInterval(-25 * 3600)
+        await model.refreshFAPlusStatus()
+        #expect(mock.faPlusStatusRequests == requests + 2)
     }
 }
