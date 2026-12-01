@@ -15,4 +15,11 @@ public extension FAAnnouncements {
     var unreadCount: Int {
         announcements.count { $0.unread }
     }
+
+    var summary: FAAnnouncementsSummary {
+        .init(
+            unreadCount: unreadCount,
+            latest: announcements.first.map { .init(id: $0.id, title: $0.title, url: $0.url) }
+        )
+    }
 }

@@ -364,7 +364,8 @@ public class OnlineFASession: FASession {
             submissionComments: submissionCommentHeaders,
             journalComments: journalCommentHeaders,
             shouts: shoutHeaders,
-            journals: journalHeaders
+            journals: journalHeaders,
+            announcements: page.announcementsSummary
         )
     }
     

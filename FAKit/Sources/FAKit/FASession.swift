@@ -13,24 +13,24 @@ public struct FANotificationPreviews: Equatable, Sendable {
     public let journalComments: [FANotificationPreview]
     public let shouts: [FANotificationPreview]
     public let journals: [FANotificationPreview]
+    public let announcements: FAAnnouncementsSummary
     
     public init(
         submissionComments: [FANotificationPreview],
         journalComments: [FANotificationPreview],
         shouts: [FANotificationPreview],
-        journals: [FANotificationPreview]
+        journals: [FANotificationPreview],
+        announcements: FAAnnouncementsSummary = .init()
     ) {
         self.submissionComments = submissionComments
         self.journalComments = journalComments
         self.shouts = shouts
         self.journals = journals
+        self.announcements = announcements
     }
     
     public init() {
-        self.submissionComments = []
-        self.journalComments = []
-        self.shouts = []
-        self.journals = []
+        self.init(submissionComments: [], journalComments: [], shouts: [], journals: [])
     }
 }
 
