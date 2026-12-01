@@ -299,7 +299,8 @@ sheets. A shout row or an avatar opens the user page.
 
 The **Announcements** section on top opens `RemoteAnnouncementsView`, shared: a row opens
 the announcement's journal, and the toolbar menu has Mark All Read, the only thing that
-clears FA's unread state.
+clears FA's unread state. The section's title and unread count come from the
+Notifications page's header, so `/announcements/` loads only when the screen opens.
 
 The empty state ("Continue offline, empty (debug)") is `Text(markdown:)`, which on Android
 goes through `LocalizedStringKey`, since Android's Foundation has no
