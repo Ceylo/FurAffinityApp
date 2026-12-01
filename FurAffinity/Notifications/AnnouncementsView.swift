@@ -11,51 +11,19 @@ import FAKit
 struct AnnouncementItemView: View {
     var announcement: FAAnnouncement
 
-    private var authorTarget: FATarget? {
-        guard let url = try? FAURLs.userpageUrl(for: announcement.author) else {
-            return nil
-        }
-        return .user(
-            url: url,
-            previewData: .init(
-                username: announcement.author,
-                displayName: announcement.displayAuthor,
-                avatarUrl: FAURLs.avatarUrl(for: announcement.author)
-            )
-        )
-    }
-
     var body: some View {
-        HStack(alignment: .top) {
-            FALink(destination: authorTarget) {
-                AvatarView(avatarUrl: FAURLs.avatarUrl(for: announcement.author))
-                    .frame(width: 42, height: 42)
-            }
-
-            VStack(alignment: .leading, spacing: 4) {
-                HStack {
-                    if announcement.unread {
-                        Circle()
-                            .frame(width: 10, height: 10)
-                            .foregroundColor(.accentColor)
-                    }
-                    Text(announcement.title)
-                        .font(.headline)
-                        .foregroundColor(.primary)
-                }
-
-                HStack(alignment: .lastTextBaseline) {
-                    Text(announcement.category)
-                    Spacer()
-                    DateTimeButton(datetime: announcement.datetime,
-                                   naturalDatetime: announcement.naturalDatetime)
-                }
-                .font(.subheadline)
-                .foregroundColor(.secondary)
-
-                Label("\(announcement.commentCount)", systemImage: "bubble")
-                    .font(.caption)
-                    .foregroundColor(.secondary)
+        TitleAuthorHeader(
+            username: announcement.author,
+            displayName: announcement.displayAuthor,
+            title: announcement.title,
+            datetime: .init(announcement.datetime, announcement.naturalDatetime)
+        )
+        .overlay(alignment: .topLeading) {
+            if announcement.unread {
+                Circle()
+                    .frame(width: 8, height: 8)
+                    .foregroundColor(.accentColor)
+                    .offset(x: -12, y: 17)
             }
         }
     }

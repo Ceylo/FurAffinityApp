@@ -320,8 +320,8 @@ struct ModelTests {
 
     private func makeAnnouncement(id: Int, unread: Bool) -> FAAnnouncement {
         .init(id: id, title: "Announcement \(id)", author: "fender", displayAuthor: "Fender",
-              category: "News & Updates", datetime: "now", naturalDatetime: "now",
-              commentCount: 0, unread: unread,
+              datetime: "now", naturalDatetime: "now",
+              unread: unread,
               url: URL(string: "https://www.furaffinity.net/journal/\(id)/")!)
     }
 

@@ -14,23 +14,19 @@ public struct FAAnnouncementsPage: FAPage {
         public let title: String
         public let author: String
         public let displayAuthor: String
-        public let category: String
         public let datetime: String
         public let naturalDatetime: String
-        public let commentCount: Int
         public let unread: Bool
         public let url: URL
 
-        public init(id: Int, title: String, author: String, displayAuthor: String, category: String,
-                    datetime: String, naturalDatetime: String, commentCount: Int, unread: Bool, url: URL) {
+        public init(id: Int, title: String, author: String, displayAuthor: String,
+                    datetime: String, naturalDatetime: String, unread: Bool, url: URL) {
             self.id = id
             self.title = title
             self.author = author
             self.displayAuthor = displayAuthor
-            self.category = category
             self.datetime = datetime
             self.naturalDatetime = naturalDatetime
-            self.commentCount = commentCount
             self.unread = unread
             self.url = url
         }
@@ -86,23 +82,15 @@ extension FAAnnouncementsPage {
         let author = try userLink.attr("href").substring(matching: #"/user/([^/]+)/"#).unwrap()
         let displayAuthor = try userLink.select("img.avatar").attr("alt")
         let title = try header.select("h2").text()
-        let category = try header.select("span[class^=c-AnnouncementJournal__jobDesc]").text()
         let dateNode = try header.select("span.popup_date")
-        let commentCountText = try node.select("div.c-AnnouncementJournal__footer span.font-large").text()
-        let commentCount = Int(commentCountText.replacingOccurrences(of: ",", with: ""))
-        if commentCount == nil {
-            logger.error("Unexpected comment count \"\(commentCountText)\" for announcement \(id)")
-        }
 
         return Announcement(
             id: id,
             title: title,
             author: author,
             displayAuthor: displayAuthor.isEmpty ? author : displayAuthor,
-            category: category,
             datetime: try dateNode.attr("title"),
             naturalDatetime: try dateNode.text(),
-            commentCount: commentCount ?? 0,
             unread: node.hasClass("c-AnnouncementHighlight"),
             url: FAURLs.journalUrl(jid: id)
         )
@@ -114,8 +102,7 @@ extension FAAnnouncementsPage {
         .init(
             announcements: announcements.map {
                 .init(id: $0.id, title: $0.title, author: $0.author, displayAuthor: $0.displayAuthor,
-                      category: $0.category, datetime: $0.datetime, naturalDatetime: $0.naturalDatetime,
-                      commentCount: $0.commentCount, unread: false, url: $0.url)
+                      datetime: $0.datetime, naturalDatetime: $0.naturalDatetime, unread: false, url: $0.url)
             },
             markAllReadKey: markAllReadKey
         )

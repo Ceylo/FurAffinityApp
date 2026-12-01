@@ -22,18 +22,16 @@ struct FAAnnouncementsPageTests {
             id: 11464877,
             title: "Tech Update: An Apology, Thumbnails and Site Recode",
             author: "fender", displayAuthor: "Fender",
-            category: "News & Updates",
             datetime: "December 1, 2026 06:16:52 AM", naturalDatetime: "14 hours ago",
-            commentCount: 594, unread: true,
+            unread: true,
             url: URL(string: "https://www.furaffinity.net/journal/11464877/")!
         ))
         #expect(page.announcements[15] == .init(
             id: 11365688,
             title: "VGen Challenge 6 Day Reminder + Swag Pickup",
             author: "rednef", displayAuthor: "Rednef",
-            category: "Events & Spotlight",
             datetime: "May 26, 2026 03:55:29 AM", naturalDatetime: "6 months ago",
-            commentCount: 84, unread: false,
+            unread: false,
             url: URL(string: "https://www.furaffinity.net/journal/11365688/")!
         ))
     }

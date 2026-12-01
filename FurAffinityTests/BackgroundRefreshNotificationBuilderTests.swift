@@ -288,8 +288,8 @@ struct BackgroundRefreshNotificationBuilderTests {
     @Test func announcementRecordsOpenTheJournal() throws {
         let announcements = [2, 1].map { id in
             FAAnnouncement(id: id, title: "News \(id)", author: "fender", displayAuthor: "Fender",
-                           category: "News & Updates", datetime: "now", naturalDatetime: "now",
-                           commentCount: 0, unread: true,
+                           datetime: "now", naturalDatetime: "now",
+                           unread: true,
                            url: URL(string: "https://www.furaffinity.net/journal/\(id)/")!)
         }
         let records = BackgroundRefreshManager.buildRecords(
@@ -310,8 +310,8 @@ struct BackgroundRefreshNotificationBuilderTests {
     @Test func announcementAlsoNotifiedAsJournalPostsOnce() throws {
         let announcement = FAAnnouncement(
             id: 7, title: "News", author: "fender", displayAuthor: "Fender",
-            category: "News & Updates", datetime: "now", naturalDatetime: "now",
-            commentCount: 0, unread: true, url: URL(string: "https://www.furaffinity.net/journal/7/")!
+            datetime: "now", naturalDatetime: "now",
+            unread: true, url: URL(string: "https://www.furaffinity.net/journal/7/")!
         )
         let journal = FANotificationPreview(
             id: 7, author: "fender", displayAuthor: "Fender", title: "News",
