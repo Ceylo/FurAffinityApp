@@ -52,6 +52,10 @@ public enum FAURLs {
     public static let notificationsUrl = URL(
         string: "https://www.furaffinity.net/msg/others/"
     )!
+
+    public static let announcementsUrl = URL(
+        string: "https://www.furaffinity.net/announcements/"
+    )!
     
     public static func userpageUrl(for username: String) throws -> URL {
         guard !username.isEmpty else {
