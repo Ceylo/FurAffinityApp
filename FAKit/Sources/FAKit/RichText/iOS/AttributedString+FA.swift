@@ -48,13 +48,8 @@ extension AttributedString {
         }
     }
 
-    @MainActor
     private static func convertingOneByOne(_ messages: [String]) async throws -> [AttributedString] {
-        var converted: [AttributedString] = []
-        for message in messages {
-            converted.append(try await AttributedString(FAHTML: message.selfContainedFAHtmlComment))
-        }
-        return converted
+        try await messages.parallelMap { try await AttributedString(FAHTML: $0.selfContainedFAHtmlComment) }
     }
 
     @MainActor

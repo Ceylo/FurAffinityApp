@@ -81,16 +81,18 @@ extension FAComment {
     }
 }
 
+extension FAComment {
+    static func converting(_ comments: [FAPageComment]) async throws -> [FAComment] {
+        let messages = try await AttributedString.convertingFAHTMLComments(comments.map(\.htmlMessage))
+        return zip(comments, messages).map { FAComment($0, message: $1) }
+    }
+}
+
 extension FAComment: Identifiable {
     public var id: Int { cid }
 }
 
 extension FAComment {
-    init(_ comment: FAPageComment) async throws {
-        let message = try await AttributedString.convertingFAHTMLComments([comment.htmlMessage])[0]
-        self.init(comment, message: message)
-    }
-
     init(_ comment: FAPageComment, message: AttributedString) {
         switch comment {
         case let .visible(comment):
@@ -166,8 +168,7 @@ extension FAComment {
             }
         }
         
-        let messages = try await AttributedString.convertingFAHTMLComments(comments.map(\.htmlMessage))
-        let converted = zip(comments, messages).map { FAComment($0, message: $1) }
+        let converted = try await FAComment.converting(comments)
         let index = Dictionary(uniqueKeysWithValues: zip(comments.map(\.cid), converted))
         return rootCommentIDs.map { cid in
             index[cid]!.withAnswers(childrenOf(cid: cid, in: graph, index: index))

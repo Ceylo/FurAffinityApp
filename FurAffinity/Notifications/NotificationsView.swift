@@ -82,7 +82,7 @@ struct AnnouncementsSection: View {
 
 struct NotificationsView: View {
     var notifications: FANotificationPreviews
-    var announcements: FAAnnouncementsSummary?
+    var announcementsSummary: FAAnnouncementsSummary?
     var actions: NotificationsDeleter & NotificationsNuker
     
     var noNotification: Bool {
@@ -121,7 +121,7 @@ struct NotificationsView: View {
 
     var body: some View {
         List {
-            AnnouncementsSection(summary: announcements)
+            AnnouncementsSection(summary: announcementsSummary)
 
             ListedSection("Submission Comments", notifications.submissionComments,
                           onDelete: delete(.submissionComment)) { item in
@@ -201,7 +201,7 @@ private struct DummyActions: NotificationsNuker, NotificationsDeleter {
         NavigationStack {
             NotificationsView(
                 notifications: OfflineFASession.default.notificationPreviews,
-                announcements: FAAnnouncements.demo.summary,
+                announcementsSummary: FAAnnouncements.demo.summary,
                 actions: DummyActions()
             )
         }
