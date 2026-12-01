@@ -23,6 +23,7 @@ public struct FANotificationsPage: FAPage {
     public let journalCommentHeaders: [Header]
     public let shoutHeaders: [Header]
     public let journalHeaders: [Header]
+    public let announcementsSummary: FAAnnouncementsSummary
 }
 
 extension FANotificationsPage {
@@ -44,6 +45,7 @@ extension FANotificationsPage {
             self.journalCommentHeaders = Self.decodeNodes(journalCommentNodes, Header.journalComment)
             self.shoutHeaders = Self.decodeNodes(shoutNodes, { try Header.shout($0, page: doc) })
             self.journalHeaders = Self.decodeNodes(journalNodes, Header.journal)
+            self.announcementsSummary = FAAnnouncementsSummary(document: doc)
         } catch {
             logger.error("Decoding failure in \(#file): \(error)")
             throw error
