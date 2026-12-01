@@ -125,6 +125,10 @@ public protocol FASession: AnyObject, Equatable {
     func nukeAllShoutNotifications() async throws -> FANotificationPreviews
     func nukeAllJournalNotifications() async throws -> FANotificationPreviews
     
+    // MARK: - Announcements
+    func announcements() async throws -> FAAnnouncements
+    func markAllAnnouncementsRead(_ current: FAAnnouncements) async throws -> FAAnnouncements
+    
     // MARK: - Users
     func user(for url: URL) async throws -> FAUser
     func toggleWatch(for user: FAUser) async throws -> FAUser

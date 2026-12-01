@@ -18,6 +18,8 @@ final class MockFASession: FASession {
     var mockNotificationPreviews: FANotificationPreviews
     var shouldDeleteFail: Bool
     var mockFAPlusStatus: FAPlusStatus?
+    var mockAnnouncements = FAAnnouncements(announcements: [], markAllReadKey: nil)
+    var shouldMarkAnnouncementsReadFail = false
     private(set) var faPlusStatusRequests = 0
     /// Every `deleteSubmissionPreviews` batch received, in order.
     private(set) var deletedSubmissionPreviewBatches: [[FASubmissionPreview]] = []
@@ -192,5 +194,15 @@ final class MockFASession: FASession {
         faPlusStatusRequests += 1
         guard let mockFAPlusStatus else { throw ModelError.disconnected }
         return mockFAPlusStatus
+    }
+
+    func announcements() async throws -> FAAnnouncements {
+        mockAnnouncements
+    }
+
+    func markAllAnnouncementsRead(_ current: FAAnnouncements) async throws -> FAAnnouncements {
+        if shouldMarkAnnouncementsReadFail { throw ModelError.disconnected }
+        mockAnnouncements = current.allRead
+        return mockAnnouncements
     }
 }
