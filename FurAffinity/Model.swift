@@ -554,7 +554,11 @@ class Model: NotificationsNuker, NotificationsDeleter {
         try await fetchNotificationPreviews { session in
             try await session.notificationPreviews()
         }
-        try await announcements
+        do {
+            try await announcements
+        } catch {
+            storeError(error, in: errorStorage, action: "Announcements Refresh", webBrowserURL: FAURLs.announcementsUrl)
+        }
     }
 
     // MARK: - Announcements

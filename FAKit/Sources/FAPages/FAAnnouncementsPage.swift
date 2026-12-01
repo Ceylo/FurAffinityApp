@@ -18,7 +18,7 @@ public struct FAAnnouncementsPage: FAPage {
         public let datetime: String
         public let naturalDatetime: String
         public let commentCount: Int
-        public let unread: Bool
+        public var unread: Bool
         public let url: URL
 
         public init(id: Int, title: String, author: String, displayAuthor: String, category: String,
@@ -36,7 +36,7 @@ public struct FAAnnouncementsPage: FAPage {
         }
     }
 
-    public let announcements: [Announcement]
+    public var announcements: [Announcement]
     public let markAllReadKey: String?
 
     public init(announcements: [Announcement], markAllReadKey: String?) {

@@ -11,21 +11,38 @@ import FAKit
 struct AnnouncementItemView: View {
     var announcement: FAAnnouncement
 
+    private var authorTarget: FATarget? {
+        guard let url = try? FAURLs.userpageUrl(for: announcement.author) else {
+            return nil
+        }
+        return .user(
+            url: url,
+            previewData: .init(
+                username: announcement.author,
+                displayName: announcement.displayAuthor,
+                avatarUrl: FAURLs.avatarUrl(for: announcement.author)
+            )
+        )
+    }
+
     var body: some View {
         HStack(alignment: .top) {
-            Circle()
-                .fill(Color.accentColor)
-                .frame(width: 8, height: 8)
-                .opacity(announcement.unread ? 1 : 0)
-                .padding(.top, 17)
-
-            AvatarView(avatarUrl: FAURLs.avatarUrl(for: announcement.author))
-                .frame(width: 42, height: 42)
+            FALink(destination: authorTarget) {
+                AvatarView(avatarUrl: FAURLs.avatarUrl(for: announcement.author))
+                    .frame(width: 42, height: 42)
+            }
 
             VStack(alignment: .leading, spacing: 4) {
-                Text(announcement.title)
-                    .font(.headline)
-                    .foregroundColor(.primary)
+                HStack {
+                    if announcement.unread {
+                        Circle()
+                            .frame(width: 10, height: 10)
+                            .foregroundColor(.accentColor)
+                    }
+                    Text(announcement.title)
+                        .font(.headline)
+                        .foregroundColor(.primary)
+                }
 
                 HStack(alignment: .lastTextBaseline) {
                     Text(announcement.category)

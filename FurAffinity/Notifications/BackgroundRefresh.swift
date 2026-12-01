@@ -194,7 +194,7 @@ enum BackgroundRefreshManager {
         let submissions: [FASubmissionPreview]
         let notes: [FANotePreview]
         let previews: FANotificationPreviews
-        let announcements: FAAnnouncements
+        let announcements: FAAnnouncements?
         do {
             // Building the session fetches its first page, which can be challenged too.
             guard let session = try await makeBackgroundSession() else {
@@ -205,7 +205,7 @@ enum BackgroundRefreshManager {
             submissions = try await session.submissionPreviews(from: nil)
             notes = try await session.notePreviews(from: .inbox)
             previews = try await session.notificationPreviews()
-            announcements = try await session.announcements()
+            announcements = Defaults[.notifyAnnouncements] ? try await session.announcements() : nil
             endChallengeOutage()
         } catch is CloudflareChallengeRequired {
             logger.warning("CF challenge not resolved in background; posting notification")
@@ -224,7 +224,7 @@ enum BackgroundRefreshManager {
         let newJournalComments = previews.journalComments.filter { $0.id > latestNotificationIDs.journalCommentID }
         let newShouts = previews.shouts.filter { $0.id > latestNotificationIDs.shoutID }
         let newJournals = previews.journals.filter { $0.id > latestNotificationIDs.journalID }
-        let newAnnouncements = latestNotificationIDs.announcementID == 0 ? [] : announcements.announcements.filter {
+        let newAnnouncements = latestNotificationIDs.announcementID == 0 ? [] : (announcements?.announcements ?? []).filter {
             $0.unread && $0.id > latestNotificationIDs.announcementID
         }
 
@@ -272,7 +272,7 @@ enum BackgroundRefreshManager {
         newJournalComments: [FANotificationPreview],
         newShouts: [FANotificationPreview],
         newJournals: [FANotificationPreview],
-        newAnnouncements: [FAAnnouncement] = []
+        newAnnouncements: [FAAnnouncement]
     ) -> (
         submissions: [FASubmissionPreview],
         notes: [FANotePreview],
@@ -300,7 +300,7 @@ enum BackgroundRefreshManager {
         journalComments: [FANotificationPreview],
         shouts: [FANotificationPreview],
         journals: [FANotificationPreview],
-        announcements: [FAAnnouncement] = []
+        announcements: [FAAnnouncement]
     ) -> [PendingNotificationRecord] {
         // Sort each category oldest → newest (ascending id): the queue is flushed in
         // order, so the newest item posts last and lands on top of Notification Center,

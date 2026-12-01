@@ -389,7 +389,7 @@ public class OnlineFASession: FASession {
     private func announcements(method: HTTPMethod, parameters: [URLQueryItem]) async throws -> FAAnnouncements {
         let url = FAURLs.announcementsUrl
         let data = try await dataSource.httpData(from: url, cookies: cookies, method: method, parameters: parameters)
-        let announcements = try await FAAnnouncements(make(FAAnnouncementsPage.self, with: data, url: url))
+        let announcements = try await make(FAAnnouncements.self, with: data, url: url)
         logger.info("Got \(announcements.announcements.count) announcements, \(announcements.unreadCount) unread")
         return announcements
     }

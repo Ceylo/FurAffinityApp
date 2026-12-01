@@ -83,7 +83,8 @@ struct BackgroundRefreshNotificationBuilderTests {
             submissionComments: [],
             journalComments: [],
             shouts: [],
-            journals: []
+            journals: [],
+            announcements: []
         )
         #expect(records.isEmpty)
     }
@@ -99,7 +100,8 @@ struct BackgroundRefreshNotificationBuilderTests {
             submissionComments: [],
             journalComments: [],
             shouts: [],
-            journals: []
+            journals: [],
+            announcements: []
         )
 
         #expect(records.count == 2)
@@ -125,7 +127,8 @@ struct BackgroundRefreshNotificationBuilderTests {
             submissionComments: comments,
             journalComments: [],
             shouts: [],
-            journals: []
+            journals: [],
+            announcements: []
         )
 
         #expect(records.count == 2)
@@ -150,7 +153,8 @@ struct BackgroundRefreshNotificationBuilderTests {
             submissionComments: [],
             journalComments: comments,
             shouts: [],
-            journals: []
+            journals: [],
+            announcements: []
         )
 
         #expect(records.count == 2)
@@ -175,7 +179,8 @@ struct BackgroundRefreshNotificationBuilderTests {
             submissionComments: [],
             journalComments: [],
             shouts: shouts,
-            journals: []
+            journals: [],
+            announcements: []
         )
 
         #expect(records.count == 2)
@@ -201,7 +206,8 @@ struct BackgroundRefreshNotificationBuilderTests {
             submissionComments: [],
             journalComments: [],
             shouts: [],
-            journals: []
+            journals: [],
+            announcements: []
         )
 
         #expect(records.count == 3)
@@ -248,7 +254,8 @@ struct BackgroundRefreshNotificationBuilderTests {
             submissionComments: [],
             journalComments: [],
             shouts: [],
-            journals: []
+            journals: [],
+            announcements: []
         )
         #expect(records.map(\.dedupKey) == ["submission-1"])
         #expect(records.map(\.submissionPreviewJSON) == [nil])
@@ -262,7 +269,8 @@ struct BackgroundRefreshNotificationBuilderTests {
             submissionComments: [],
             journalComments: [],
             shouts: [],
-            journals: []
+            journals: [],
+            announcements: []
         )
         #expect(records.map(\.submissionPreviewJSON) == [nil])
     }
@@ -310,7 +318,8 @@ struct BackgroundRefreshNotificationBuilderTests {
             submissionComments: [],
             journalComments: [],
             shouts: [],
-            journals: []
+            journals: [],
+            announcements: []
         )
 
         #expect(records.map(\.dedupKey) == [
@@ -331,7 +340,8 @@ struct BackgroundRefreshNotificationBuilderTests {
             submissionComments: [],
             journalComments: [],
             shouts: [],
-            journals: []
+            journals: [],
+            announcements: []
         )
 
         #expect(records.map(\.needsBlur) == [false, true, true])
@@ -349,7 +359,8 @@ struct BackgroundRefreshNotificationBuilderTests {
             submissionComments: [],
             journalComments: [],
             shouts: [],
-            journals: journals
+            journals: journals,
+            announcements: []
         )
 
         #expect(records.count == 2)
@@ -375,7 +386,8 @@ struct BackgroundRefreshNotificationBuilderTests {
             submissionComments: [],
             journalComments: [],
             shouts: [],
-            journals: []
+            journals: [],
+            announcements: []
         )
 
         #expect(records.count == 2)
@@ -395,7 +407,8 @@ struct BackgroundRefreshNotificationBuilderTests {
             submissionComments: [],
             journalComments: [],
             shouts: [],
-            journals: []
+            journals: [],
+            announcements: []
         )
 
         #expect(records.isEmpty)
@@ -415,7 +428,8 @@ struct BackgroundRefreshNotificationBuilderTests {
             submissionComments: [subComment],
             journalComments: [journalComment],
             shouts: [shout],
-            journals: [journal]
+            journals: [journal],
+            announcements: []
         )
 
         #expect(records.map(\.title) == ["Alice", "Bob", "Carol", "Dave", "Eve", "Alice"])
