@@ -24,7 +24,6 @@ final class BackgroundCFChallengeResolver: CFProbingNavigationDelegate {
     private var continuation: CheckedContinuation<Bool, Never>?
     private var timeoutTask: Task<Void, Never>?
     private var tickTask: Task<Void, Never>?
-    private var holdTask: Task<Void, Never>?
     private let holdsPendingCall: Bool
 
     init(label: String, holdsPendingCall: Bool = false) {
@@ -88,19 +87,7 @@ final class BackgroundCFChallengeResolver: CFProbingNavigationDelegate {
             }
 
             if holdsPendingCall {
-                holdTask = Task { [weak self] in
-                    while !Task.isCancelled {
-                        guard let webView = self?.webView else { return }
-                        do {
-                            _ = try await webView.callAsyncJavaScript(
-                                "await new Promise(r => setTimeout(r, 2000)); return 1",
-                                contentWorld: CFChallengeProbe.world
-                            )
-                        } catch {
-                            try? await Task.sleep(for: .seconds(1))
-                        }
-                    }
-                }
+                holdPendingCall()
             }
 
             timeoutTask = Task { [weak self] in
@@ -109,6 +96,21 @@ final class BackgroundCFChallengeResolver: CFProbingNavigationDelegate {
                 guard let self else { return }
                 logger.debug("[CFDIAG] CF background resolver: timeout after \(timeout)")
                 finish(success: false)
+            }
+        }
+    }
+
+    /// Background solves held 13 of 17 with this call pending, 11 of 23 without.
+    /// Never awaited, so it never keeps the web view alive.
+    private func holdPendingCall() {
+        webView?.callAsyncJavaScript(
+            "await new Promise(r => setTimeout(r, 2000)); return 1",
+            in: nil, in: CFChallengeProbe.world
+        ) { [weak self] result in
+            guard case .failure = result else { self?.holdPendingCall(); return }
+            Task { [weak self] in
+                try? await Task.sleep(for: .seconds(1))
+                self?.holdPendingCall()
             }
         }
     }
@@ -165,8 +167,6 @@ final class BackgroundCFChallengeResolver: CFProbingNavigationDelegate {
         timeoutTask = nil
         tickTask?.cancel()
         tickTask = nil
-        holdTask?.cancel()
-        holdTask = nil
         webView?.navigationDelegate = nil
         webView = nil
         continuation?.resume(returning: success)

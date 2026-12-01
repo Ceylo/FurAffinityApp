@@ -160,6 +160,7 @@ final class CFChallengeProbe {
         async let sampleEval = evaluate(Self.sampleJS, in: Self.world, webView: webView)
         let snapshotResult = await snapshotEval
         let sampleResult = await sampleEval
+        guard !Task.isCancelled else { return }
         let snapshot = known ?? FAInterstitial.challengeSnapshot(fromEvaluated: snapshotResult?.value)
         tickSnapshot = snapshot
         lastSnapshot = snapshot ?? lastSnapshot
