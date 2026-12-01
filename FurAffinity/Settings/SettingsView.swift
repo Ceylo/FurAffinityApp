@@ -133,6 +133,10 @@ struct SettingsView: View {
                 Button("Clear Application Logs", role: .destructive) {
                     PersistentLogStore.shared.clear()
                 }
+                
+                NavigationLink("Background refresh history") {
+                    BackgroundRefreshHistoryView()
+                }
 
                 Button("Delete cached files (\(cachedFileSize))") {
                     cleaningCache = true

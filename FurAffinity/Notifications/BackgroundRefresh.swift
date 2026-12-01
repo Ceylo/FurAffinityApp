@@ -133,22 +133,22 @@ enum BackgroundRefreshManager {
     // MARK: Fetch & Notify
     private static let runGate = BackgroundRefreshRunGate()
 
-    static func performFetchAndNotify(respectingBudget: Bool = true) async throws {
+    static func performFetchAndNotify(respectingBudget: Bool = true) async -> BackgroundRefreshOutcome {
         guard runGate.tryEnter() else {
             logger.info("Skipping background refresh: a run is already in progress")
-            return
+            return .skipped(.alreadyRunning)
         }
         defer { runGate.leave() }
 
         guard !Task.isCancelled else {
-            return
+            return .stoppedBySystem
         }
         var claimedAt: Date?
         if respectingBudget {
             switch await claimBudgetedFetch() {
             case .denied(let nextSlot):
                 logger.info("Skipping background refresh: budget (next slot at \(nextSlot))")
-                return
+                return .notDue(next: nextSlot)
             case .granted(let date):
                 claimedAt = date
             }
@@ -160,13 +160,14 @@ enum BackgroundRefreshManager {
                 "Skipping background refresh because authorization status is \(settings.authorizationStatus.rawValue)"
             )
             await settleBudgetedFetch(.completed, claimedAt: claimedAt)
-            return
+            return .skipped(.notificationsOff)
         }
 
         var sessionBuilt = false
         do {
             let outcome = try await fetchAndNotify(soundEnabled: settings.soundSetting == .enabled, sessionBuilt: &sessionBuilt)
-            await settleBudgetedFetch(outcome, claimedAt: claimedAt)
+            await settleBudgetedFetch(outcome.budget, claimedAt: claimedAt)
+            return outcome.history
         } catch {
             let outcome: BackgroundRefreshBudget.Outcome = switch (isUnreachable(error), sessionBuilt) {
             case (true, false): .unreachedFA
@@ -174,13 +175,21 @@ enum BackgroundRefreshManager {
             case (false, _): Task.isCancelled || isCancellationError(error) ? .interrupted : .faError
             }
             await settleBudgetedFetch(outcome, claimedAt: claimedAt)
-            throw error
+            if isCancellationError(error) {
+                logger.info("Background refresh cancelled: \(error)")
+            } else {
+                logger.error("Background refresh failed: \(error)")
+            }
+            return BackgroundRefreshOutcome(classifying: error)
         }
     }
 
-    private static func fetchAndNotify(soundEnabled: Bool, sessionBuilt: inout Bool) async throws -> BackgroundRefreshBudget.Outcome {
+    private static func fetchAndNotify(
+        soundEnabled: Bool,
+        sessionBuilt: inout Bool
+    ) async throws -> (budget: BackgroundRefreshBudget.Outcome, history: BackgroundRefreshOutcome) {
         guard !Task.isCancelled else {
-            return .unreachedFA
+            return (.unreachedFA, .stoppedBySystem)
         }
         let submissions: [FASubmissionPreview]
         let notes: [FANotePreview]
@@ -189,7 +198,7 @@ enum BackgroundRefreshManager {
             // Building the session fetches its first page, which can be challenged too.
             guard let session = try await makeBackgroundSession() else {
                 logger.info("No valid FA session for background refresh (user likely logged out)")
-                return .completed
+                return (.completed, .skipped(.loggedOut))
             }
             sessionBuilt = true
             submissions = try await session.submissionPreviews(from: nil)
@@ -197,10 +206,16 @@ enum BackgroundRefreshManager {
             previews = try await session.notificationPreviews()
             endChallengeOutage()
         } catch is CloudflareChallengeRequired {
-            logger.warning("CF challenge not resolved in background; posting notification")
+            // An expired task fails the resolver too, which says nothing about the clearance.
+            guard !Task.isCancelled else { return (.interrupted, .stoppedBySystem) }
             // Leave the pending queue intact so a previously-stranded remainder isn't lost.
-            await postChallengeFailureNotification(soundEnabled: soundEnabled)
-            return .completed
+            if recordChallengeFailure() {
+                logger.warning("CF challenge not resolved in background again; posting notification")
+                await postChallengeFailureNotification(soundEnabled: soundEnabled)
+            } else {
+                logger.warning("CF challenge not resolved in background; waiting for the next run")
+            }
+            return (sessionBuilt ? .completed : .challenged, .cloudflareChallenge)
         }
 
         var latestNotificationIDs = LatestNotificationIDs.load()
@@ -238,13 +253,21 @@ enum BackgroundRefreshManager {
         // A run cancelled because the app came back has had its queue discarded already.
         guard !Task.isCancelled else {
             logger.info("Background refresh cancelled before queueing \(records.count) notifications")
-            return .interrupted
+            return (.interrupted, .stoppedBySystem)
         }
         Defaults[.pendingNotificationQueue] = enqueue(records, into: Defaults[.pendingNotificationQueue])
         latestNotificationIDs.merge(LatestNotificationIDs(submissions: submissions, notes: notes, previews: previews))
         latestNotificationIDs.save()
 
-        return await flushQueue(soundEnabled: soundEnabled)
+        let budgetOutcome = await flushQueue(soundEnabled: soundEnabled)
+        return (budgetOutcome, .fetched(.init(
+            submissions: newSubmissions.count,
+            notes: newNotes.count,
+            submissionComments: newSubmissionComments.count,
+            journalComments: newJournalComments.count,
+            shouts: newShouts.count,
+            journals: newJournals.count
+        )))
     }
 
     static func applyPreferences(
@@ -358,13 +381,27 @@ enum BackgroundRefreshManager {
     /// both show the clearance works: removes the challenge notification and lets the next
     /// failure post one again.
     static func endChallengeOutage() {
+        if Defaults[.challengeFailureStreak] != 0 {
+            Defaults[.challengeFailureStreak] = 0
+        }
         guard Defaults[.challengeNotificationPosted] else { return }
         Defaults[.challengeNotificationPosted] = false
         UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: [challengeFailureNotificationIdentifier])
     }
 
+    static func recordChallengeFailure() -> Bool {
+        let streak = Defaults[.challengeFailureStreak] + 1
+        Defaults[.challengeFailureStreak] = streak
+        return shouldNotifyChallenge(streak: streak)
+    }
+
+    // The next run often clears a lone challenge, so only a second one with no success
+    // in between notifies; skips and network failures don't break the streak.
+    static func shouldNotifyChallenge(streak: Int) -> Bool {
+        streak >= 2
+    }
+
     private static func postChallengeFailureNotification(soundEnabled: Bool) async {
-        // Once per outage: a clearance that broke stays broken until the app is opened.
         guard !Defaults[.challengeNotificationPosted] else {
             return
         }

@@ -10,10 +10,10 @@
 import Foundation
 
 extension URLSession: HTTPDataSource {
-    enum Error: LocalizedError {
+    public enum Error: LocalizedError {
         case failureStatus(description: String)
 
-        var errorDescription: String? {
+        public var errorDescription: String? {
             switch self {
             case let .failureStatus(description):
                 description
@@ -107,7 +107,7 @@ extension URLSession: HTTPDataSource {
                     throw CloudflareChallengeRequired()
                 }
 
-                throw Error.failureStatus(description:  "\(url): request failed with status \(httpResponse.statusCode) and response \(httpResponse)")
+                throw Error.failureStatus(description:  "\(url): request failed with status \(httpResponse.statusCode)")
             }
 
             if httpResponse.statusCode == 400 {

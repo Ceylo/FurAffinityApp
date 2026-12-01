@@ -155,6 +155,7 @@
 		87CCD2F62FC362CB00768FDB /* BackgroundRefreshLifecycleModifier.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87CCD2F52FC362CB00768FDB /* BackgroundRefreshLifecycleModifier.swift */; };
 		87CCD2F92FC49A2000768FDB /* BackgroundRefreshNotificationBuilderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87CCD2F72FC4991600768FDB /* BackgroundRefreshNotificationBuilderTests.swift */; };
 		7C234A3BE0E01B01BF1E5128 /* BackgroundRefreshBudgetTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D260D1DAAA5CABCD91BB7289 /* BackgroundRefreshBudgetTests.swift */; };
+		2A0BBC3DFF7404B7165FBA12 /* BackgroundRefreshHistoryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 90AE83B04D333E8E24E71904 /* BackgroundRefreshHistoryTests.swift */; };
 		87CF0CA200000000000F0C02 /* CommentFocusTargetTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87CF0CA100000000000F0C01 /* CommentFocusTargetTests.swift */; };
 		87D252062C906AB700E07AE1 /* withAsync.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87D252052C906AB700E07AE1 /* withAsync.swift */; };
 		87D64FBD2C87181600AB6F44 /* WatchlistView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87D64FBC2C87181600AB6F44 /* WatchlistView.swift */; };
@@ -206,6 +207,7 @@
 		0E49FA94DC9B66DA2EE6BD84 /* FAPlusInvitationScheduleTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4FEDA9D399985B4F3942EB23 /* FAPlusInvitationScheduleTests.swift */; };
 		A5C8D8E39F388B8044875B83 /* PendingNotificationRecord.swift in Sources */ = {isa = PBXBuildFile; fileRef = E47802CF8DFEA36285E68BE4 /* PendingNotificationRecord.swift */; };
 		649742C15FF321D0256897BA /* BackgroundRefreshBudget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3613610A785D35107A432745 /* BackgroundRefreshBudget.swift */; };
+		72DEF3F55D2E3A07A8AEF4B6 /* BackgroundRefreshHistory.swift in Sources */ = {isa = PBXBuildFile; fileRef = DCEC8424D3C59F50824142E0 /* BackgroundRefreshHistory.swift */; };
 		CA19BAC695A56D83147D59BC /* BackgroundRefresh.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E9A40409D52322946C2DDC0 /* BackgroundRefresh.swift */; };
 		AA033C746B0A65D536D8E296 /* CrashReportingConfigurationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A264CEDCBC3A6A5E7A2CA5AC /* CrashReportingConfigurationTests.swift */; };
 		288CAFB8A9C727B87687AB5D /* WhatsNewTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A8F165E47088A60F67903B7 /* WhatsNewTests.swift */; };
@@ -217,6 +219,7 @@
 		CA549BBA4B716355A7E765CF /* UserProfileControlTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3F9D3B91DBCDF30C8FE6F26D /* UserProfileControlTests.swift */; };
 		CABD42ED3B9A7092A779BA2C /* View+pullableScreenCover.swift in Sources */ = {isa = PBXBuildFile; fileRef = 322FD0A988FDCCA76357BE9C /* View+pullableScreenCover.swift */; };
 		CE0000010000000000000002 /* NotificationSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE0000010000000000000001 /* NotificationSettingsView.swift */; };
+		31A853CBB6E0A4CC7CD4F1EB /* BackgroundRefreshHistoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E4C8C0DAB2BBDD8CE45EF225 /* BackgroundRefreshHistoryView.swift */; };
 		CEA17A1100000000000000FA /* CommentThreadConnector.swift in Sources */ = {isa = PBXBuildFile; fileRef = CEA17A1100000000000000F9 /* CommentThreadConnector.swift */; };
 		CEA17A1100000000000000FC /* ContinueThreadRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = CEA17A1100000000000000FB /* ContinueThreadRow.swift */; };
 		CEA17A1100000000000000FE /* CommentThreadFocus.swift in Sources */ = {isa = PBXBuildFile; fileRef = CEA17A1100000000000000FD /* CommentThreadFocus.swift */; };
@@ -404,6 +407,7 @@
 		87CCD2F52FC362CB00768FDB /* BackgroundRefreshLifecycleModifier.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackgroundRefreshLifecycleModifier.swift; sourceTree = "<group>"; };
 		87CCD2F72FC4991600768FDB /* BackgroundRefreshNotificationBuilderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackgroundRefreshNotificationBuilderTests.swift; sourceTree = "<group>"; };
 		D260D1DAAA5CABCD91BB7289 /* BackgroundRefreshBudgetTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackgroundRefreshBudgetTests.swift; sourceTree = "<group>"; };
+		90AE83B04D333E8E24E71904 /* BackgroundRefreshHistoryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackgroundRefreshHistoryTests.swift; sourceTree = "<group>"; };
 		87CF0CA100000000000F0C01 /* CommentFocusTargetTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CommentFocusTargetTests.swift; sourceTree = "<group>"; };
 		87D252052C906AB700E07AE1 /* withAsync.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = withAsync.swift; sourceTree = "<group>"; };
 		87D64FBC2C87181600AB6F44 /* WatchlistView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchlistView.swift; sourceTree = "<group>"; };
@@ -459,6 +463,7 @@
 		425CF23B04592401EBACEBD8 /* ReleaseNotesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReleaseNotesTests.swift; sourceTree = "<group>"; };
 		B79E11159F519494B0FF9A24 /* ScrollToTopButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScrollToTopButton.swift; sourceTree = "<group>"; };
 		CE0000010000000000000001 /* NotificationSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationSettingsView.swift; sourceTree = "<group>"; };
+		E4C8C0DAB2BBDD8CE45EF225 /* BackgroundRefreshHistoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackgroundRefreshHistoryView.swift; sourceTree = "<group>"; };
 		CEA17A1100000000000000F9 /* CommentThreadConnector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CommentThreadConnector.swift; sourceTree = "<group>"; };
 		CEA17A1100000000000000FB /* ContinueThreadRow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContinueThreadRow.swift; sourceTree = "<group>"; };
 		CEA17A1100000000000000FD /* CommentThreadFocus.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CommentThreadFocus.swift; sourceTree = "<group>"; };
@@ -469,6 +474,7 @@
 		DF3D71C0280E404172EB9D4B /* CrashReporting.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CrashReporting.swift; sourceTree = "<group>"; };
 		E47802CF8DFEA36285E68BE4 /* PendingNotificationRecord.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PendingNotificationRecord.swift; sourceTree = "<group>"; };
 		3613610A785D35107A432745 /* BackgroundRefreshBudget.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BackgroundRefreshBudget.swift; sourceTree = "<group>"; };
+		DCEC8424D3C59F50824142E0 /* BackgroundRefreshHistory.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BackgroundRefreshHistory.swift; sourceTree = "<group>"; };
 		8E9A40409D52322946C2DDC0 /* BackgroundRefresh.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackgroundRefresh.swift; sourceTree = "<group>"; };
 		E5CA5822AB552824069FAB13 /* ImageCacheControl.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ImageCacheControl.swift; sourceTree = "<group>"; };
 		58A7B659C8F327382DE5A250 /* ImageLoadFailure.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ImageLoadFailure.swift; sourceTree = "<group>"; };
@@ -630,6 +636,7 @@
 				877C8A9C2A0043D000B2F02B /* NotificationsActionView.swift */,
 				E47802CF8DFEA36285E68BE4 /* PendingNotificationRecord.swift */,
 				3613610A785D35107A432745 /* BackgroundRefreshBudget.swift */,
+				DCEC8424D3C59F50824142E0 /* BackgroundRefreshHistory.swift */,
 				87CCD2F52FC362CB00768FDB /* BackgroundRefreshLifecycleModifier.swift */,
 				8E9A40409D52322946C2DDC0 /* BackgroundRefresh.swift */,
 				24EA1B59AE1F6A51D2D71E4C /* NotificationsProtocols.swift */,
@@ -682,6 +689,7 @@
 			children = (
 				87A1859B27459FFE00B10D2A /* SettingsView.swift */,
 				CE0000010000000000000001 /* NotificationSettingsView.swift */,
+				E4C8C0DAB2BBDD8CE45EF225 /* BackgroundRefreshHistoryView.swift */,
 			);
 			path = Settings;
 			sourceTree = "<group>";
@@ -794,6 +802,7 @@
 				87CF0CA100000000000F0C01 /* CommentFocusTargetTests.swift */,
 				87CCD2F72FC4991600768FDB /* BackgroundRefreshNotificationBuilderTests.swift */,
 				D260D1DAAA5CABCD91BB7289 /* BackgroundRefreshBudgetTests.swift */,
+				90AE83B04D333E8E24E71904 /* BackgroundRefreshHistoryTests.swift */,
 				87FACE0300000000000DEECF /* NotificationCoordinatorTests.swift */,
 				87FACE0500000000000DEECF /* LoggedInViewTabTests.swift */,
 				87FACE0700000000000DEECF /* NavigationStreamTests.swift */,
@@ -1149,6 +1158,7 @@
 				8766005829055FBC00C7A998 /* CommentsView.swift in Sources */,
 				87A1859C27459FFE00B10D2A /* SettingsView.swift in Sources */,
 				CE0000010000000000000002 /* NotificationSettingsView.swift in Sources */,
+				31A853CBB6E0A4CC7CD4F1EB /* BackgroundRefreshHistoryView.swift in Sources */,
 				8791D60D29C4DCE6003FDBBE /* InAppNavigation.swift in Sources */,
 				87FACE0200000000000DEECF /* NotificationDeepLink.swift in Sources */,
 				A51E1041C2BE41C506038232 /* NotificationCenterDelegate.swift in Sources */,
@@ -1291,6 +1301,7 @@
 				69C72E0CA41C86B6DF5E1726 /* SubmissionPreviewRow.swift in Sources */,
 				A5C8D8E39F388B8044875B83 /* PendingNotificationRecord.swift in Sources */,
 				649742C15FF321D0256897BA /* BackgroundRefreshBudget.swift in Sources */,
+				72DEF3F55D2E3A07A8AEF4B6 /* BackgroundRefreshHistory.swift in Sources */,
 				CA19BAC695A56D83147D59BC /* BackgroundRefresh.swift in Sources */,
 				3A6366CC81F99000EEA67C28 /* NotificationsProtocols.swift in Sources */,
 				D1B7779E7CB722ADBFB21575 /* GeometryProxy+FASize.swift in Sources */,
@@ -1313,6 +1324,7 @@
 				4DC0710692D09858A049A06B /* ReleaseNotesTests.swift in Sources */,
 				87CCD2F92FC49A2000768FDB /* BackgroundRefreshNotificationBuilderTests.swift in Sources */,
 				7C234A3BE0E01B01BF1E5128 /* BackgroundRefreshBudgetTests.swift in Sources */,
+				2A0BBC3DFF7404B7165FBA12 /* BackgroundRefreshHistoryTests.swift in Sources */,
 				87FACE0400000000000DEECF /* NotificationCoordinatorTests.swift in Sources */,
 				87FACE0600000000000DEECF /* LoggedInViewTabTests.swift in Sources */,
 				87FACE0800000000000DEECF /* NavigationStreamTests.swift in Sources */,

@@ -258,6 +258,35 @@ struct BackgroundRefreshBudgetTests {
         #expect(settled(.completed, at: now).decision(now: now + 60, calendar: calendar) == .skip(nextSlot: slots()[3]))
     }
 
+    @Test func challenged_refundsTheFetchAndOwesNoRetry() {
+        let now = slots()[2] + 60
+        let budget = settled(.challenged, at: now)
+        #expect(budget.fetchDates.isEmpty)
+        #expect(budget.retry == nil)
+        #expect(budget.nextRunDate(after: now, calendar: calendar) == slots()[3])
+    }
+
+    @Test func challengedClaims_doNotFillTheWindow() {
+        var budget = BackgroundRefreshBudget()
+        let claims = slots().map { $0 + 10 * 60 }
+        for claim in claims { budget.recordFetch(at: claim) }
+        let tomorrow = slots(on: date(2026, 6, 11))
+        let now = tomorrow[0]
+        #expect(budget.decision(now: now, calendar: calendar) == .skip(nextSlot: tomorrow[1]))
+        budget.settle(.challenged, claimedAt: claims[0], now: claims[0] + 60)
+        budget.settle(.challenged, claimedAt: claims[2], now: claims[2] + 60)
+        #expect(budget.decision(now: now, calendar: calendar) == .fetch)
+    }
+
+    @Test func challenged_refundsAClaimAfterACodableRoundTrip() throws {
+        let claim = Date(timeIntervalSinceReferenceDate: 784_000_000.123456)
+        var budget = BackgroundRefreshBudget()
+        budget.recordFetch(at: claim)
+        var decoded = try JSONDecoder().decode(BackgroundRefreshBudget.self, from: JSONEncoder().encode(budget))
+        decoded.settle(.challenged, claimedAt: claim, now: claim + 60)
+        #expect(decoded.fetchDates.isEmpty)
+    }
+
     @Test func paidRetries_useTheTwoFetchAllowance() {
         var budget = BackgroundRefreshBudget()
         var now = day

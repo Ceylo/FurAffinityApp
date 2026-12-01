@@ -27,12 +27,12 @@ import FAPages
 /// - The network layer calls `awaitResolution()` when a request comes back with
 ///   `cf-mitigated: challenge`. The call suspends until the UI signals resolution.
 /// - Resolution happens in two stages:
-///   1. **Background** (`backgroundResolutionPending == true`): the UI mounts an
-///      invisible `FAChallengeView` — each platform hides it its own way, but it
-///      must keep rendering. Cloudflare frequently resolves a *managed* challenge
-///      passively for an authenticated session with no user interaction, so this
-///      clears the challenge with no visible sheet. Escalates to stage 2 when the
-///      challenge declares itself interactive, or when
+///   1. **Background** (`backgroundResolutionPending == true`): a passive attempt.
+///      Cloudflare frequently resolves a *managed* challenge for an authenticated
+///      session with no user interaction, so this clears it with no visible sheet.
+///      On iOS it is `foregroundResolve`, a headless WebView; on Android the UI
+///      mounts a hidden `FAChallengeView`. Escalates to stage 2 when the challenge
+///      declares itself interactive, the attempt fails, or
 ///      `backgroundResolutionSafetyTimeout` expires.
 ///   2. **Interactive** (`pending == true`): the UI presents `FAChallengeView`
 ///      in a visible sheet so the user can complete the check.
@@ -49,8 +49,6 @@ public final class CloudflareChallengeCoordinator {
 
     /// `true` while the visible interactive challenge sheet should be presented.
     public private(set) var pending: Bool = false
-    /// `true` while the hidden background `FAChallengeView` should be mounted to
-    /// attempt a passive (no-UI) resolution before falling back to the sheet.
     public private(set) var backgroundResolutionPending: Bool = false
 
     private func setStages(pending: Bool, backgroundResolution: Bool) {
@@ -65,10 +63,13 @@ public final class CloudflareChallengeCoordinator {
     /// fires within this window, we still escalate to the visible sheet.
     private var backgroundResolutionSafetyTimeout: Duration
     private var backgroundTimeoutTask: Task<Void, Never>?
+    private var resolveTask: Task<Void, Never>?
 
     // Injected dependencies (defaulted to production behavior on `shared`).
     private var isInBackground: @Sendable @MainActor () -> Bool
     private var backgroundResolve: @Sendable @MainActor () async -> Bool
+    /// Stage 1 when set; nil leaves stage 1 to a UI-mounted hidden `FAChallengeView`.
+    private var foregroundResolve: (@Sendable @MainActor () async -> Bool)?
     private var cookieProvider: @Sendable @MainActor () -> [HTTPCookie]
 
     // Only the *defaults* are platform-specific; the state machine below is not,
@@ -80,13 +81,31 @@ public final class CloudflareChallengeCoordinator {
     #if os(Android)
     private static let defaultIsInBackground: @Sendable @MainActor () -> Bool = { false }
     private static let defaultBackgroundResolve: @Sendable @MainActor () async -> Bool = { false }
+    private static let defaultForegroundResolve: (@Sendable @MainActor () async -> Bool)? = nil
     private static let defaultCookieProvider: @Sendable @MainActor () -> [HTTPCookie] = { [] }
     #else
     private static let defaultIsInBackground: @Sendable @MainActor () -> Bool = {
         UIApplication.shared.applicationState == .background
     }
-    private static let defaultBackgroundResolve: @Sendable @MainActor () async -> Bool = {
-        await BackgroundCFChallengeResolver().resolve()
+    private static let defaultBackgroundResolve: @Sendable @MainActor () async -> Bool =
+        headlessResolve(label: "background", holdsPendingCall: true)
+    // A visible 1×1 view never cleared a challenge passively (0 of 36), while this
+    // headless one clears most.
+    private static let defaultForegroundResolve: (@Sendable @MainActor () async -> Bool)? =
+        headlessResolve(label: "foreground")
+
+    private static func headlessResolve(
+        label: String,
+        holdsPendingCall: Bool = false
+    ) -> @Sendable @MainActor () async -> Bool {
+        {
+            let start = ContinuousClock.now
+            let resolver = BackgroundCFChallengeResolver(label: label, holdsPendingCall: holdsPendingCall)
+            let resolved = await resolver.resolve()
+            let summary = resolver.probe?.summary() ?? ""
+            logger.debug("[CFPROBE] \(label) resolved=\(resolved) after \(ContinuousClock.now - start) \(summary)")
+            return resolved
+        }
     }
     private static let defaultCookieProvider: @Sendable @MainActor () -> [HTTPCookie] = {
         HTTPCookieStorage.shared.cookies ?? []
@@ -123,11 +142,13 @@ public final class CloudflareChallengeCoordinator {
     init(
         isInBackground: @escaping @Sendable @MainActor () -> Bool = defaultIsInBackground,
         backgroundResolve: @escaping @Sendable @MainActor () async -> Bool = defaultBackgroundResolve,
+        foregroundResolve: (@Sendable @MainActor () async -> Bool)? = defaultForegroundResolve,
         cookieProvider: @escaping @Sendable @MainActor () -> [HTTPCookie] = defaultCookieProvider,
         safetyTimeout: Duration = .seconds(8)
     ) {
         self.isInBackground = isInBackground
         self.backgroundResolve = backgroundResolve
+        self.foregroundResolve = foregroundResolve
         self.cookieProvider = cookieProvider
         self.backgroundResolutionSafetyTimeout = safetyTimeout
     }
@@ -171,9 +192,8 @@ public final class CloudflareChallengeCoordinator {
         }
     }
 
-    /// Kick off resolution for the first waiter. Tries the hidden background
-    /// WebView first (for an authenticated session, where passive resolution is
-    /// likely); otherwise goes straight to the visible sheet.
+    /// Kick off resolution for the first waiter. Tries a passive resolution first
+    /// (for an authenticated session, where passive resolution is likely).
     private func startResolutionIfNeeded() {
         guard !pending && !backgroundResolutionPending else { return }
 
@@ -199,13 +219,23 @@ public final class CloudflareChallengeCoordinator {
             logger.info("CloudFlare background resolution safety-net timeout; escalating to interactive sheet")
             self?.escalateToInteractive()
         }
+        if let foregroundResolve {
+            resolveTask = Task { @MainActor [weak self] in
+                let resolved = await foregroundResolve()
+                guard !Task.isCancelled, let self else { return }
+                if resolved {
+                    markResolved()
+                } else {
+                    escalateToInteractive()
+                }
+            }
+        }
     }
 
-    /// Called when DOM inspection detects an interactive Turnstile checkbox,
-    /// meaning passive resolution won't happen. Escalates from the hidden
-    /// background WebView to the visible interactive sheet immediately.
     public func markInteractionRequired() {
         guard backgroundResolutionPending else { return }
+        resolveTask?.cancel()
+        resolveTask = nil
         logger.info("CloudFlare: interaction required detected; escalating to interactive sheet")
         escalateToInteractive()
     }
@@ -237,8 +267,7 @@ public final class CloudflareChallengeCoordinator {
 
     private func complete(with outcome: Outcome) {
         guard !waiters.isEmpty || pending || backgroundResolutionPending else { return }
-        backgroundTimeoutTask?.cancel()
-        backgroundTimeoutTask = nil
+        cancelStageTasks()
         setStages(pending: false, backgroundResolution: false)
         let toResume = waiters
         waiters.removeAll()
@@ -251,11 +280,17 @@ public final class CloudflareChallengeCoordinator {
         guard let idx = waiters.firstIndex(where: { $0.id == id }) else { return }
         let waiter = waiters.remove(at: idx)
         if waiters.isEmpty {
-            backgroundTimeoutTask?.cancel()
-            backgroundTimeoutTask = nil
+            cancelStageTasks()
             setStages(pending: false, backgroundResolution: false)
         }
         waiter.continuation.resume(returning: .cancelled)
+    }
+
+    private func cancelStageTasks() {
+        backgroundTimeoutTask?.cancel()
+        backgroundTimeoutTask = nil
+        resolveTask?.cancel()
+        resolveTask = nil
     }
 }
 

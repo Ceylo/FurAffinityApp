@@ -11,8 +11,6 @@ import Foundation
 import WebKit
 import FAPages
 
-/// Headless WKWebView-based CloudFlare resolver for background contexts.
-///
 /// Loads the FA homepage in an off-screen WebView seeded with the current FA
 /// auth cookies. If CF resolves the managed challenge passively (as it often
 /// does for logged-in sessions), `FAHomePage` will parse successfully and the
@@ -21,12 +19,27 @@ import FAPages
 /// No interactive fallback is attempted — the resolver either succeeds within
 /// the timeout or returns `false`.
 @MainActor
-final class BackgroundCFChallengeResolver: NSObject, WKNavigationDelegate {
+final class BackgroundCFChallengeResolver: CFProbingNavigationDelegate {
     private var webView: WKWebView?
     private var continuation: CheckedContinuation<Bool, Never>?
     private var timeoutTask: Task<Void, Never>?
+    private var tickTask: Task<Void, Never>?
+    private let holdsPendingCall: Bool
+
+    init(label: String, holdsPendingCall: Bool = false) {
+        self.holdsPendingCall = holdsPendingCall
+        super.init(probe: CFChallengeProbe(label: label))
+    }
 
     func resolve(timeout: Duration = .seconds(20)) async -> Bool {
+        await withTaskCancellationHandler {
+            await start(timeout: timeout)
+        } onCancel: {
+            Task { @MainActor [weak self] in self?.finish(success: false) }
+        }
+    }
+
+    private func start(timeout: Duration) async -> Bool {
         await withCheckedContinuation { continuation in
             self.continuation = continuation
 
@@ -37,6 +50,7 @@ final class BackgroundCFChallengeResolver: NSObject, WKNavigationDelegate {
             // HTTPCookieStorage.shared explicitly on success.
             let dataStore = WKWebsiteDataStore.nonPersistent()
             config.websiteDataStore = dataStore
+            config.userContentController.addUserScript(CFChallengeProbe.userScript)
 
             let wv = WKWebView(frame: .zero, configuration: config)
             wv.navigationDelegate = self
@@ -49,14 +63,54 @@ final class BackgroundCFChallengeResolver: NSObject, WKNavigationDelegate {
                 for cookie in authCookies {
                     await dataStore.httpCookieStore.setCookie(cookie)
                 }
+                guard self.webView === wv else { return }
                 wv.load(URLRequest(url: FAURLs.homeUrl))
+            }
+
+            // Without these evals the hidden page's timers fall below WebKit's 1/s
+            // cap and the challenge rarely clears (5 of 28, against 13 of 15).
+            tickTask = Task { [weak self] in
+                while !Task.isCancelled {
+                    try? await Task.sleep(for: .seconds(1))
+                    guard let self, let webView = self.webView, !Task.isCancelled else { return }
+                    guard let probe = self.probe else { return }
+                    await probe.tick(webView: webView)
+                    guard self.continuation != nil else { return }
+                    if let clearance = probe.clearance {
+                        // Saves the reload's 0.5–1.2 s; on 7 of 7 runs the reload kept this cookie.
+                        self.adopt(clearance, via: "tick")
+                    } else if probe.interactionRequired {
+                        logger.debug("[CFPROBE] \(probe.label) interaction required")
+                        self.finish(success: false)
+                    }
+                }
+            }
+
+            if holdsPendingCall {
+                holdPendingCall()
             }
 
             timeoutTask = Task { [weak self] in
                 try? await Task.sleep(for: timeout)
                 guard !Task.isCancelled else { return }
+                guard let self else { return }
                 logger.debug("[CFDIAG] CF background resolver: timeout after \(timeout)")
-                self?.finish(success: false)
+                finish(success: false)
+            }
+        }
+    }
+
+    /// Background solves held 13 of 17 with this call pending, 11 of 23 without.
+    /// Never awaited, so it never keeps the web view alive.
+    private func holdPendingCall() {
+        webView?.callAsyncJavaScript(
+            "await new Promise(r => setTimeout(r, 2000)); return 1",
+            in: nil, in: CFChallengeProbe.world
+        ) { [weak self] result in
+            guard case .failure = result else { self?.holdPendingCall(); return }
+            Task { [weak self] in
+                try? await Task.sleep(for: .seconds(1))
+                self?.holdPendingCall()
             }
         }
     }
@@ -64,7 +118,9 @@ final class BackgroundCFChallengeResolver: NSObject, WKNavigationDelegate {
     nonisolated func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         let url = MainActor.assumeIsolated { webView.url }
         Task { @MainActor [weak self] in
-            guard let self, let url else { return }
+            guard let self else { return }
+            probe?.navigationFinished(url)
+            guard let url else { return }
             await checkResolution(url: url, in: webView)
         }
     }
@@ -87,24 +143,30 @@ final class BackgroundCFChallengeResolver: NSObject, WKNavigationDelegate {
         }
 
         let allCookies = await webView.configuration.websiteDataStore.httpCookieStore.allCookies()
+        guard continuation != nil else { return }
         guard let clearance = allCookies.first(where: { $0.name == "cf_clearance" }) else {
             logger.warning("[CFDIAG] BackgroundCFChallengeResolver: FAHomePage parsed but no cf_clearance in WebView cookie store")
             return
         }
 
+        adopt(clearance, via: "didFinish")
+    }
+
+    private func adopt(_ clearance: HTTPCookie, via source: String) {
         let existing = (HTTPCookieStorage.shared.cookies ?? []).filter { $0.name == "cf_clearance" }
         for stale in existing {
             HTTPCookieStorage.shared.deleteCookie(stale)
         }
         HTTPCookieStorage.shared.setCookie(clearance.normalizedForSharedStorage)
-        logger.debug("[CFDIAG] CF background resolver: success — new clearance \(clearance.loggingDescription)")
-
+        logger.debug("[CFDIAG] CF background resolver: success via \(source) — new clearance \(clearance.loggingDescription)")
         finish(success: true)
     }
 
     private func finish(success: Bool) {
         timeoutTask?.cancel()
         timeoutTask = nil
+        tickTask?.cancel()
+        tickTask = nil
         webView?.navigationDelegate = nil
         webView = nil
         continuation?.resume(returning: success)

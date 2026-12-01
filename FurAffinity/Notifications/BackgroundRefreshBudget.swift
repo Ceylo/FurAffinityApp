@@ -143,6 +143,8 @@ struct BackgroundRefreshBudget: Codable, Equatable, Defaults.Serializable {
         case interrupted
         case unreachableAfterFA
         case faError
+        /// Cloudflare's challenge wasn't passed before FA's first page: the next slot tries again.
+        case challenged
     }
 
     func decision(now: Date, calendar: Calendar) -> Decision {
@@ -196,6 +198,10 @@ struct BackgroundRefreshBudget: Codable, Equatable, Defaults.Serializable {
             owe(after: Self.quickRetryDelay)
         case .faError:
             owe(after: Self.minimumRunInterval)
+        case .challenged:
+            fetchDates.removeAll { $0 == claimedAt }
+            retry = nil
+            failures = nil
         }
     }
 

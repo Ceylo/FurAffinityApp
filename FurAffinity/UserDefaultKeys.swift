@@ -48,7 +48,10 @@ extension Defaults.Keys {
     /// The CloudFlare-challenge notification was posted and no run has fetched since, so
     /// later challenged runs don't alert again.
     static let challengeNotificationPosted = Key<Bool>("challengeNotificationPosted", default: false)
+    /// Background runs challenged since the clearance last worked, in a run or in the app.
+    static let challengeFailureStreak = Key<Int>("challengeFailureStreak", default: 0)
     static let backgroundRefreshBudget = Key<BackgroundRefreshBudget>("backgroundRefreshBudget", default: .init())
+    static let backgroundRefreshHistory = Key<[BackgroundRefreshRecord]>("backgroundRefreshHistory", default: [])
     
     static let notifications = [
         notifySubmissions,

@@ -12,7 +12,11 @@ import FoundationNetworking
 
 extension HTTPCookie {
     var loggingDescription: String {
-        "[\(self.name)=\(self.value.prefix(8))…, domain=\(self.domain), path=\(self.path)]"
+        var expiry = ""
+        if name == "cf_clearance", let expiresDate {
+            expiry = ", expires=\(expiresDate.ISO8601Format())"
+        }
+        return "[\(self.name)=\(self.value.prefix(8))…, domain=\(self.domain), path=\(self.path)\(expiry)]"
     }
 }
 

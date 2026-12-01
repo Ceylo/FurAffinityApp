@@ -325,7 +325,8 @@ platform supplies `schedule`, `makeBackgroundSession`, `enrich(_:for:)` and
   tester's exported log shows the actual frequency.
 - **Retries.** Each run that claimed a budget slot logs `Background refresh outcome: …`. A
   run that never reached furaffinity.net (DNS, no route, cancelled first) is refunded and
-  retried after 5 min. One that did stays counted, so FA never sees more than 12 fetches a
+  retried after 5 min; one whose Cloudflare challenge isn't passed before FA's first page is
+  refunded too, but owes no retry. One that did stays counted, so FA never sees more than 12 fetches a
   day: its retry draws on an allowance of 2 more, and is admitted at once after an interruption,
   5 min after a network failure, and 30 min after an FA error. Each failure like the last
   doubles its delay, until it would pass the average gap between slots (2.4 h): the slots

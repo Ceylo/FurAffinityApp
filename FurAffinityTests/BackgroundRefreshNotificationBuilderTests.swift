@@ -629,6 +629,12 @@ struct BackgroundRefreshNotificationBuilderTests {
 
     // MARK: - CloudFlare challenge failure notification
 
+    @Test func challengeNotification_waitsForASecondFailureInARow() {
+        #expect(!BackgroundRefreshManager.shouldNotifyChallenge(streak: 1))
+        #expect(BackgroundRefreshManager.shouldNotifyChallenge(streak: 2))
+        #expect(BackgroundRefreshManager.shouldNotifyChallenge(streak: 3))
+    }
+
     @Test func challengeFailureNotificationContent() {
         let content = BackgroundRefreshManager.buildChallengeFailureNotification()
         #expect(content.title == "CloudFlare check required")

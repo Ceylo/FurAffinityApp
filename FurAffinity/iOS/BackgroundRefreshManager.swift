@@ -17,6 +17,7 @@ private final class BackgroundRefreshTaskRunner: @unchecked Sendable {
     private let lock = NSLock()
     private var hasCompleted = false
     private var refreshTask: Task<Void, Never>?
+    private let run = BackgroundRefreshRun()
 
     init(task: BGAppRefreshTask) {
         self.task = task
@@ -24,15 +25,11 @@ private final class BackgroundRefreshTaskRunner: @unchecked Sendable {
 
     func start() {
         refreshTask = Task {
-            let success: Bool
-            do {
-                try await BackgroundRefreshManager.performFetchAndNotify()
-                success = !Task.isCancelled
-            } catch is CancellationError {
-                success = false
-            } catch {
-                logger.error("Background refresh failed: \(error)")
-                success = false
+            let outcome = await BackgroundRefreshManager.performFetchAndNotify()
+            run.record(outcome)
+            let success = switch outcome {
+            case .unreachable, .network, .serverError, .failed, .stoppedBySystem: false
+            case .fetched, .cloudflareChallenge, .interruptedByAppOpen, .notDue, .skipped: true
             }
             BackgroundRefreshManager.schedule()
             complete(success: success)
@@ -40,6 +37,8 @@ private final class BackgroundRefreshTaskRunner: @unchecked Sendable {
     }
 
     func cancel() {
+        // Before completing the task, which can suspend the app at once.
+        run.record(.stoppedBySystem)
         refreshTask?.cancel()
         complete(success: false)
     }
