@@ -15,14 +15,4 @@ public extension FAAnnouncements {
     var unreadCount: Int {
         announcements.count { $0.unread }
     }
-
-    var allRead: Self {
-        var copy = self
-        copy.announcements = announcements.map {
-            var announcement = $0
-            announcement.unread = false
-            return announcement
-        }
-        return copy
-    }
 }

@@ -205,7 +205,16 @@ enum BackgroundRefreshManager {
             submissions = try await session.submissionPreviews(from: nil)
             notes = try await session.notePreviews(from: .inbox)
             previews = try await session.notificationPreviews()
-            announcements = Defaults[.notifyAnnouncements] ? try await session.announcements() : nil
+            if Defaults[.notifyAnnouncements] {
+                do {
+                    announcements = try await session.announcements()
+                } catch {
+                    logger.error("Background announcements fetch failed: \(error)")
+                    announcements = nil
+                }
+            } else {
+                announcements = nil
+            }
             endChallengeOutage()
         } catch is CloudflareChallengeRequired {
             logger.warning("CF challenge not resolved in background; posting notification")
@@ -312,7 +321,8 @@ enum BackgroundRefreshManager {
             + journalComments.sorted { $0.id < $1.id }.map { record(emoji: "💬", dedupKey: "journal-comment-\($0.id)", displayAuthor: $0.displayAuthor, body: $0.title, author: $0.author, url: $0.url) }
             + shouts.sorted { $0.id < $1.id }.map { record(emoji: "📣", dedupKey: "shout-\($0.id)", displayAuthor: $0.displayAuthor, body: $0.title, author: $0.author, url: $0.url) }
             + journals.sorted { $0.id < $1.id }.map { record(emoji: "📝", dedupKey: "journal-\($0.id)", displayAuthor: $0.displayAuthor, body: $0.title, author: $0.author, url: $0.url) }
-            + announcements.sorted { $0.id < $1.id }.map { record(emoji: "📢", dedupKey: "announcement-\($0.id)", displayAuthor: $0.displayAuthor, body: $0.title, author: $0.author, url: $0.url) }
+            + announcements.filter { announcement in !journals.contains { $0.id == announcement.id } }
+                .sorted { $0.id < $1.id }.map { record(emoji: "📢", dedupKey: "announcement-\($0.id)", displayAuthor: $0.displayAuthor, body: $0.title, author: $0.author, url: $0.url) }
     }
 
     private static func submissionRecord(_ submission: FASubmissionPreview) -> PendingNotificationRecord {

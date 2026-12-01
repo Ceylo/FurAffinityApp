@@ -18,7 +18,7 @@ public struct FAAnnouncementsPage: FAPage {
         public let datetime: String
         public let naturalDatetime: String
         public let commentCount: Int
-        public var unread: Bool
+        public let unread: Bool
         public let url: URL
 
         public init(id: Int, title: String, author: String, displayAuthor: String, category: String,
@@ -36,7 +36,7 @@ public struct FAAnnouncementsPage: FAPage {
         }
     }
 
-    public var announcements: [Announcement]
+    public let announcements: [Announcement]
     public let markAllReadKey: String?
 
     public init(announcements: [Announcement], markAllReadKey: String?) {
@@ -89,6 +89,10 @@ extension FAAnnouncementsPage {
         let category = try header.select("span[class^=c-AnnouncementJournal__jobDesc]").text()
         let dateNode = try header.select("span.popup_date")
         let commentCountText = try node.select("div.c-AnnouncementJournal__footer span.font-large").text()
+        let commentCount = Int(commentCountText.replacingOccurrences(of: ",", with: ""))
+        if commentCount == nil {
+            logger.error("Unexpected comment count \"\(commentCountText)\" for announcement \(id)")
+        }
 
         return Announcement(
             id: id,
@@ -98,9 +102,22 @@ extension FAAnnouncementsPage {
             category: category,
             datetime: try dateNode.attr("title"),
             naturalDatetime: try dateNode.text(),
-            commentCount: Int(commentCountText.replacingOccurrences(of: ",", with: "")) ?? 0,
+            commentCount: commentCount ?? 0,
             unread: node.hasClass("c-AnnouncementHighlight"),
             url: FAURLs.journalUrl(jid: id)
+        )
+    }
+}
+
+extension FAAnnouncementsPage {
+    public var allRead: Self {
+        .init(
+            announcements: announcements.map {
+                .init(id: $0.id, title: $0.title, author: $0.author, displayAuthor: $0.displayAuthor,
+                      category: $0.category, datetime: $0.datetime, naturalDatetime: $0.naturalDatetime,
+                      commentCount: $0.commentCount, unread: false, url: $0.url)
+            },
+            markAllReadKey: markAllReadKey
         )
     }
 }

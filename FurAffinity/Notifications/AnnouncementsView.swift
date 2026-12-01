@@ -73,18 +73,6 @@ struct AnnouncementsView: View {
             }
         }
         .listStyle(.plain)
-        .navigationTitle("Announcements")
-        .toolbar {
-            RemoteContentToolbarItem(url: FAURLs.announcementsUrl) {
-                if announcements.unreadCount > 0 {
-                    Button {
-                        Task { await markAllRead() }
-                    } label: {
-                        Label("Mark All Read", systemImage: "checkmark.circle")
-                    }
-                }
-            }
-        }
         .swap(when: announcements.announcements.isEmpty) {
             ScrollView {
                 VStack(spacing: 10) {
@@ -95,6 +83,18 @@ struct AnnouncementsView: View {
                         .foregroundColor(.secondary)
                 }
                 .padding()
+            }
+        }
+        .navigationTitle("Announcements")
+        .toolbar {
+            RemoteContentToolbarItem(url: FAURLs.announcementsUrl) {
+                if announcements.unreadCount > 0 {
+                    Button {
+                        Task { await markAllRead() }
+                    } label: {
+                        Label("Mark All Read", systemImage: "checkmark.circle")
+                    }
+                }
             }
         }
     }

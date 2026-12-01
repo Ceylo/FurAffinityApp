@@ -557,7 +557,7 @@ class Model: NotificationsNuker, NotificationsDeleter {
         do {
             try await announcements
         } catch {
-            storeError(error, in: errorStorage, action: "Announcements Refresh", webBrowserURL: FAURLs.announcementsUrl)
+            logger.error("Announcements refresh failed: \(error)")
         }
     }
 
@@ -574,7 +574,9 @@ class Model: NotificationsNuker, NotificationsDeleter {
         do {
             announcements = try await getSession().markAllAnnouncementsRead(current)
         } catch {
-            announcements = current
+            if announcements == current.allRead {
+                announcements = current
+            }
             storeError(error, in: errorStorage, action: "Mark Announcements Read", webBrowserURL: FAURLs.announcementsUrl)
         }
         updateDisplayedNotificationCount()

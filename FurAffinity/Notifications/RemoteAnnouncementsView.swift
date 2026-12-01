@@ -11,12 +11,21 @@ import FAKit
 struct RemoteAnnouncementsView: View {
     // Not private: skipstone can't bridge a private @State/@Environment.
     @Environment(Model.self) var model
+    // Not private: skipstone can't bridge a private @State/@Environment.
+    @State var loadFailed = false
 
     var body: some View {
         Group {
             if let announcements = model.announcements {
                 AnnouncementsView(announcements: announcements) {
                     await model.markAllAnnouncementsRead()
+                }
+            } else if loadFailed {
+                ScrollView {
+                    Text("Announcements could not be loaded. You may pull to refresh.")
+                        .multilineTextAlignment(.center)
+                        .foregroundColor(.secondary)
+                        .padding()
                 }
             } else {
                 ProgressView()
@@ -30,6 +39,8 @@ struct RemoteAnnouncementsView: View {
             await storeLocalizedError(in: model.errorStorage, action: "Announcements Fetch",
                                       webBrowserURL: FAURLs.announcementsUrl) {
                 try await model.fetchAnnouncements()
+            } onFailure: {
+                loadFailed = true
             }
         }
     }

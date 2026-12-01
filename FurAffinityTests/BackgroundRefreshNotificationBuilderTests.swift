@@ -307,6 +307,28 @@ struct BackgroundRefreshNotificationBuilderTests {
         #expect(records.first?.url == "https://www.furaffinity.net/journal/1/")
     }
 
+    @Test func announcementAlsoNotifiedAsJournalPostsOnce() throws {
+        let announcement = FAAnnouncement(
+            id: 7, title: "News", author: "fender", displayAuthor: "Fender",
+            category: "News & Updates", datetime: "now", naturalDatetime: "now",
+            commentCount: 0, unread: true, url: URL(string: "https://www.furaffinity.net/journal/7/")!
+        )
+        let journal = FANotificationPreview(
+            id: 7, author: "fender", displayAuthor: "Fender", title: "News",
+            datetime: "now", naturalDatetime: "now", url: announcement.url
+        )
+        let records = BackgroundRefreshManager.buildRecords(
+            submissions: [],
+            notes: [],
+            submissionComments: [],
+            journalComments: [],
+            shouts: [],
+            journals: [journal],
+            announcements: [announcement]
+        )
+        #expect(records.map(\.dedupKey) == ["journal-7"])
+    }
+
     @Test func recordsAreOrderedOldestToNewestWithinEachCategory() throws {
         // Feed order is newest-first; buildRecords must sort each category ascending by
         // id so the queue is delivered oldest → newest (newest ends up on top).
