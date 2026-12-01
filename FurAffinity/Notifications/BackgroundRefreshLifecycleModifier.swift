@@ -69,8 +69,7 @@ struct BackgroundRefreshLifecycleModifier: ViewModifier {
         BackgroundRefreshManager.updateLatestFetchedNotificationIDs(
             submissions: Array(model.submissionPreviews ?? []),
             notes: model.notePreviews[.inbox] ?? [],
-            notifications: model.notificationPreviews,
-            announcements: model.announcements
+            notifications: model.notificationPreviews
         )
         // The user is now in the app and has seen this content; drop any background
         // notifications still queued for posting. The watermark was just advanced to

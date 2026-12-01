@@ -287,10 +287,8 @@ struct BackgroundRefreshNotificationBuilderTests {
 
     @Test func announcementRecordsOpenTheJournal() throws {
         let announcements = [2, 1].map { id in
-            FAAnnouncement(id: id, title: "News \(id)", author: "fender", displayAuthor: "Fender",
-                           datetime: "now", naturalDatetime: "now",
-                           unread: true,
-                           url: URL(string: "https://www.furaffinity.net/journal/\(id)/")!)
+            FAAnnouncementsSummary.Latest(id: id, title: "News \(id)",
+                                          url: URL(string: "https://www.furaffinity.net/journal/\(id)/")!)
         }
         let records = BackgroundRefreshManager.buildRecords(
             submissions: [],
@@ -302,16 +300,15 @@ struct BackgroundRefreshNotificationBuilderTests {
             announcements: announcements
         )
         #expect(records.map(\.dedupKey) == ["announcement-1", "announcement-2"])
-        #expect(records.first?.title == "Fender")
+        #expect(records.first?.title == "Fur Affinity")
+        #expect(records.first?.author == "")
         #expect(records.first?.body == "📢 News 1")
         #expect(records.first?.url == "https://www.furaffinity.net/journal/1/")
     }
 
     @Test func announcementAlsoNotifiedAsJournalPostsOnce() throws {
-        let announcement = FAAnnouncement(
-            id: 7, title: "News", author: "fender", displayAuthor: "Fender",
-            datetime: "now", naturalDatetime: "now",
-            unread: true, url: URL(string: "https://www.furaffinity.net/journal/7/")!
+        let announcement = FAAnnouncementsSummary.Latest(
+            id: 7, title: "News", url: URL(string: "https://www.furaffinity.net/journal/7/")!
         )
         let journal = FANotificationPreview(
             id: 7, author: "fender", displayAuthor: "Fender", title: "News",
@@ -327,6 +324,35 @@ struct BackgroundRefreshNotificationBuilderTests {
             announcements: [announcement]
         )
         #expect(records.map(\.dedupKey) == ["journal-7"])
+    }
+
+    private let latestAnnouncement = FAAnnouncementsSummary.Latest(
+        id: 7, title: "News", url: URL(string: "https://www.furaffinity.net/journal/7/")!
+    )
+
+    @Test func announcementHeaderAboveWatermark_isNew() {
+        let summary = FAAnnouncementsSummary(unreadCount: 3, latest: latestAnnouncement)
+        #expect(BackgroundRefreshManager.newAnnouncements(in: summary, after: 6) == [latestAnnouncement])
+    }
+
+    @Test func announcementHeaderAtWatermark_isNotNew() {
+        let summary = FAAnnouncementsSummary(unreadCount: 3, latest: latestAnnouncement)
+        #expect(BackgroundRefreshManager.newAnnouncements(in: summary, after: 7).isEmpty)
+    }
+
+    @Test func readAnnouncementHeader_isNotNew() {
+        let summary = FAAnnouncementsSummary(unreadCount: 0, latest: latestAnnouncement)
+        #expect(BackgroundRefreshManager.newAnnouncements(in: summary, after: 6).isEmpty)
+    }
+
+    @Test func dismissedAnnouncementHeader_isNotNew() {
+        let summary = FAAnnouncementsSummary(unreadCount: 3, latest: nil)
+        #expect(BackgroundRefreshManager.newAnnouncements(in: summary, after: 6).isEmpty)
+    }
+
+    @Test func zeroAnnouncementWatermark_seedsWithoutNotifying() {
+        let summary = FAAnnouncementsSummary(unreadCount: 3, latest: latestAnnouncement)
+        #expect(BackgroundRefreshManager.newAnnouncements(in: summary, after: 0).isEmpty)
     }
 
     @Test func recordsAreOrderedOldestToNewestWithinEachCategory() throws {
