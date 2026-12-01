@@ -21,6 +21,7 @@ struct NotificationSettingsView: View {
     @Default(.badgeJournalComments) private var badgeJournalComments: Bool
     @Default(.badgeShouts) private var badgeShouts: Bool
     @Default(.badgeJournals) private var badgeJournals: Bool
+    @Default(.badgeAnnouncements) private var badgeAnnouncements: Bool
 
     var body: some View {
         Form {
@@ -32,6 +33,7 @@ struct NotificationSettingsView: View {
                 Toggle("Journal comments", isOn: $badgeJournalComments)
                 Toggle("Shouts", isOn: $badgeShouts)
                 Toggle("Journals", isOn: $badgeJournals)
+                Toggle("Announcements", isOn: $badgeAnnouncements)
             } header: {
                 Text("Tab Badges")
             } footer: {

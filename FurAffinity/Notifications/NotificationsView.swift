@@ -56,8 +56,33 @@ extension ListedSection {
 
 extension FANotificationPreview: FANavigable {}
 
+struct AnnouncementsSection: View {
+    var announcements: FAAnnouncements?
+
+    var body: some View {
+        Section {
+            NavigationLink(value: FATarget.announcements) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(announcements?.announcements.first?.title ?? "Site announcements")
+                        .font(.headline)
+                        .lineLimit(1)
+                    if let announcements {
+                        Text(announcements.unreadCount > 0 ? "\(announcements.unreadCount) unread" : "All read")
+                            .font(.subheadline)
+                            .foregroundColor(announcements.unreadCount > 0 ? .accentColor : .secondary)
+                    }
+                }
+            }
+        } header: {
+            Text("Announcements")
+                .font(.title2)
+        }
+    }
+}
+
 struct NotificationsView: View {
     var notifications: FANotificationPreviews
+    var announcements: FAAnnouncements?
     var actions: NotificationsDeleter & NotificationsNuker
     
     var noNotification: Bool {
@@ -96,6 +121,8 @@ struct NotificationsView: View {
 
     var body: some View {
         List {
+            AnnouncementsSection(announcements: announcements)
+
             ListedSection("Submission Comments", notifications.submissionComments,
                           onDelete: delete(.submissionComment)) { item in
                 CommentNotificationItemView(
@@ -127,6 +154,21 @@ struct NotificationsView: View {
                     target: userFATarget(for: item)
                 )
             }
+
+            if noNotification {
+                VStack(spacing: 10) {
+                    Text("It's a bit empty in here.")
+                        .font(.headline)
+                    Text(markdown: "Notifications from [\(FAURLs.notificationsUrl.schemelessDisplayString)](\(FAURLs.notificationsUrl)) will be displayed here.")
+                        .multilineTextAlignment(.center)
+                        .foregroundColor(.secondary)
+                    Text("You may pull to refresh.")
+                        .foregroundColor(.secondary)
+                }
+                .frame(maxWidth: .infinity)
+                .padding()
+                .listRowSeparator(.hidden)
+            }
         }
         .listStyle(.plain)
         .navigationBarTitleDisplayMode(.inline)
@@ -141,20 +183,6 @@ struct NotificationsView: View {
                 nuker: actions
             )
             .padding(.trailing, 16)
-        }
-        .swap(when: noNotification) {
-            ScrollView {
-                VStack(spacing: 10) {
-                    Text("It's a bit empty in here.")
-                        .font(.headline)
-                    Text(markdown: "Notifications from [\(FAURLs.notificationsUrl.schemelessDisplayString)](\(FAURLs.notificationsUrl)) will be displayed here.")
-                        .multilineTextAlignment(.center)
-                        .foregroundColor(.secondary)
-                    Text("You may pull to refresh.")
-                        .foregroundColor(.secondary)
-                }
-                .padding()
-            }
         }
     }
 }
@@ -173,6 +201,7 @@ private struct DummyActions: NotificationsNuker, NotificationsDeleter {
         NavigationStack {
             NotificationsView(
                 notifications: OfflineFASession.default.notificationPreviews,
+                announcements: .demo,
                 actions: DummyActions()
             )
         }

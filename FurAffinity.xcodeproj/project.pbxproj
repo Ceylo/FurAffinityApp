@@ -174,6 +174,8 @@
 		87E996C6307AB4B300BF2EDC /* Android.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87E996C5307AB4B300BF2EDC /* Android.swift */; };
 		87EAA2DB29EB4F1800677446 /* RemoteNotificationsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87EAA2DA29EB4F1800677446 /* RemoteNotificationsView.swift */; };
 		87EAA2DD29EB4F3700677446 /* JournalNotificationItemView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87EAA2DC29EB4F3700677446 /* JournalNotificationItemView.swift */; };
+		8EB6783224A19FB53CFA6B1B /* AnnouncementsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 446C1E314EA3E8001C31F402 /* AnnouncementsView.swift */; };
+		A193CB9A59812E47ECD38513 /* RemoteAnnouncementsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E6AAA8620CBC404CC4196415 /* RemoteAnnouncementsView.swift */; };
 		87F074A82C91AF0C00218D0E /* RemoteSubmissionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87F074A72C91AF0C00218D0E /* RemoteSubmissionView.swift */; };
 		87F0DE5B2F7C1A0000C0FFEE /* UndoSnackbar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87F0DE5A2F7C1A0000C0FFEE /* UndoSnackbar.swift */; };
 		87F1A0022F0B000100A1B2C3 /* View+floatingGlass.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87F1A0012F0B000100A1B2C3 /* View+floatingGlass.swift */; };
@@ -419,6 +421,8 @@
 		87E996C5307AB4B300BF2EDC /* Android.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Android.swift; sourceTree = "<group>"; };
 		87EAA2DA29EB4F1800677446 /* RemoteNotificationsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteNotificationsView.swift; sourceTree = "<group>"; };
 		87EAA2DC29EB4F3700677446 /* JournalNotificationItemView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JournalNotificationItemView.swift; sourceTree = "<group>"; };
+		446C1E314EA3E8001C31F402 /* AnnouncementsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnnouncementsView.swift; sourceTree = "<group>"; };
+		E6AAA8620CBC404CC4196415 /* RemoteAnnouncementsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteAnnouncementsView.swift; sourceTree = "<group>"; };
 		87F074A72C91AF0C00218D0E /* RemoteSubmissionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteSubmissionView.swift; sourceTree = "<group>"; };
 		87F0DE5A2F7C1A0000C0FFEE /* UndoSnackbar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UndoSnackbar.swift; sourceTree = "<group>"; };
 		87F1A0012F0B000100A1B2C3 /* View+floatingGlass.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "View+floatingGlass.swift"; sourceTree = "<group>"; };
@@ -620,6 +624,8 @@
 				873B2D1829EB2A0F00FA5F58 /* NotificationsView.swift */,
 				87C13F8629FF0A89001C7CB2 /* CommentNotificationItemView.swift */,
 				87EAA2DC29EB4F3700677446 /* JournalNotificationItemView.swift */,
+				446C1E314EA3E8001C31F402 /* AnnouncementsView.swift */,
+				E6AAA8620CBC404CC4196415 /* RemoteAnnouncementsView.swift */,
 				87C443592C73C59900200991 /* ShoutNotificationItemView.swift */,
 				877C8A9C2A0043D000B2F02B /* NotificationsActionView.swift */,
 				E47802CF8DFEA36285E68BE4 /* PendingNotificationRecord.swift */,
@@ -1154,6 +1160,8 @@
 				87D64FCD2C88B00100AB6F44 /* FALink.swift in Sources */,
 				8799FAE22741672E0068A049 /* SubmissionFeedItemView.swift in Sources */,
 				87EAA2DD29EB4F3700677446 /* JournalNotificationItemView.swift in Sources */,
+				8EB6783224A19FB53CFA6B1B /* AnnouncementsView.swift in Sources */,
+				A193CB9A59812E47ECD38513 /* RemoteAnnouncementsView.swift in Sources */,
 				87750CEB2D44F67B00A4A205 /* View+scrollToItem.swift in Sources */,
 				8774EE742DFB78B90074E015 /* Replying.swift in Sources */,
 				87E0E2BA2801DCDB005207A8 /* NoteItemView.swift in Sources */,

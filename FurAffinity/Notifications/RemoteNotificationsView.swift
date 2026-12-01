@@ -16,6 +16,7 @@ struct RemoteNotificationsView: View {
             if let notifications = model.notificationPreviews {
                 NotificationsView(
                     notifications: notifications,
+                    announcements: model.announcements,
                     actions: model
                 )
             } else {

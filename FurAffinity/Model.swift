@@ -73,6 +73,8 @@ class Model: NotificationsNuker, NotificationsDeleter {
     private(set) var lastNotificationPreviewsFetchDate: Date?
     private(set) var displayedNotificationCount = 0
     @ObservationIgnored private(set) var notificationDeletion: StagedDeletion<StagedNotification>!
+
+    private(set) var announcements: FAAnnouncements?
     
     private(set) var faPlusOverlay: FAPlusOverlay?
     private(set) var faPlusLastStatus: FAPlusStatus? = Defaults[.faPlusLastStatus] {
@@ -212,6 +214,7 @@ class Model: NotificationsNuker, NotificationsDeleter {
             notificationPreviews = nil
             notificationDeletion.reset()
             lastNotificationPreviewsFetchDate = nil
+            announcements = nil
             displayedNotificationCount = 0
             shouldCheckForNewerSubmissionsAfterRestore = false
             searchResults = nil
@@ -547,9 +550,30 @@ class Model: NotificationsNuker, NotificationsDeleter {
     
     // MARK: - Notifications feed
     func fetchNotificationPreviews() async throws {
+        async let announcements: Void = fetchAnnouncements()
         try await fetchNotificationPreviews { session in
             try await session.notificationPreviews()
         }
+        try await announcements
+    }
+
+    // MARK: - Announcements
+    func fetchAnnouncements() async throws {
+        announcements = try await getSession().announcements()
+        updateDisplayedNotificationCount()
+    }
+
+    func markAllAnnouncementsRead() async {
+        guard let current = announcements, current.unreadCount > 0 else { return }
+        announcements = current.allRead
+        updateDisplayedNotificationCount()
+        do {
+            announcements = try await getSession().markAllAnnouncementsRead(current)
+        } catch {
+            announcements = current
+            storeError(error, in: errorStorage, action: "Mark Announcements Read", webBrowserURL: FAURLs.announcementsUrl)
+        }
+        updateDisplayedNotificationCount()
     }
     
     var notificationPreviewsSourceUrl: URL {
@@ -673,6 +697,10 @@ class Model: NotificationsNuker, NotificationsDeleter {
 
                 return count
             } ?? 0
+
+        if Defaults[.badgeAnnouncements] {
+            displayedNotificationCount += announcements?.unreadCount ?? 0
+        }
     }
     
     // MARK: - Submission

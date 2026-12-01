@@ -318,6 +318,48 @@ struct ModelTests {
         #expect(mock.deletedNotificationBatches.isEmpty)
     }
 
+    private func makeAnnouncement(id: Int, unread: Bool) -> FAAnnouncement {
+        .init(id: id, title: "Announcement \(id)", author: "fender", displayAuthor: "Fender",
+              category: "News & Updates", datetime: "now", naturalDatetime: "now",
+              commentCount: 0, unread: unread,
+              url: URL(string: "https://www.furaffinity.net/journal/\(id)/")!)
+    }
+
+    private func makeModelWithAnnouncements(failingMarkRead: Bool = false) async throws -> (Model, MockFASession) {
+        let mock = MockFASession()
+        mock.mockAnnouncements = FAAnnouncements(
+            announcements: [makeAnnouncement(id: 3, unread: true), makeAnnouncement(id: 2, unread: true),
+                            makeAnnouncement(id: 1, unread: false)],
+            markAllReadKey: "key"
+        )
+        mock.shouldMarkAnnouncementsReadFail = failingMarkRead
+        let model = Model()
+        try await model.setSession(mock)
+        return (model, mock)
+    }
+
+    @Test func unreadAnnouncements_countInNotificationBadge() async throws {
+        let (model, _) = try await makeModelWithAnnouncements()
+        #expect(model.announcements?.unreadCount == 2)
+        #expect(model.displayedNotificationCount == 2)
+    }
+
+    @Test func markAllAnnouncementsRead_clearsBadge() async throws {
+        let (model, _) = try await makeModelWithAnnouncements()
+        await model.markAllAnnouncementsRead()
+        #expect(model.announcements?.unreadCount == 0)
+        #expect(model.displayedNotificationCount == 0)
+        #expect(model.errorStorage.error == nil)
+    }
+
+    @Test func markAllAnnouncementsRead_rollsBackOnFailure() async throws {
+        let (model, _) = try await makeModelWithAnnouncements(failingMarkRead: true)
+        await model.markAllAnnouncementsRead()
+        #expect(model.announcements?.unreadCount == 2)
+        #expect(model.displayedNotificationCount == 2)
+        #expect(model.errorStorage.error != nil)
+    }
+
     @Test func defaultsWriteFromBackgroundDoesNotCrashModelObservers() async {
         // Model.init runs two @MainActor loops over Defaults.updates (the Defaults
         // library observes the standard suite via KVO). Writing an observed key off the

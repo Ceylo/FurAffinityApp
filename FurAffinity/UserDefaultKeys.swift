@@ -65,13 +65,15 @@ extension Defaults.Keys {
     static let badgeJournalComments = Key<Bool>("badgeJournalComments", default: true)
     static let badgeShouts = Key<Bool>("badgeShouts", default: true)
     static let badgeJournals = Key<Bool>("badgeJournals", default: false)
+    static let badgeAnnouncements = Key<Bool>("badgeAnnouncements", default: true)
 
     static let badges = [
         badgeNotes,
         badgeSubmissionComments,
         badgeJournalComments,
         badgeShouts,
-        badgeJournals
+        badgeJournals,
+        badgeAnnouncements
     ]
 
     // MARK: - Migration
