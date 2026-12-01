@@ -86,32 +86,29 @@ extension FAComment: Identifiable {
 }
 
 extension FAComment {
-    init(_ comment: FAVisiblePageComment) async throws {
-        self = try .visible(.init(
-            cid: comment.cid,
-            author: comment.author,
-            displayAuthor: comment.displayAuthor,
-            datetime: comment.datetime,
-            naturalDatetime: comment.naturalDatetime,
-            message: await AttributedString(FAHTML: comment.htmlMessage.selfContainedFAHtmlComment),
-            answers: []
-        ))
-    }
-    
-    init(_ comment: FAHiddenPageComment) async throws {
-        self = try .hidden(.init(
-            cid: comment.cid,
-            message: await AttributedString(FAHTML: comment.htmlMessage.selfContainedFAHtmlComment),
-            answers: []
-        ))
-    }
-    
     init(_ comment: FAPageComment) async throws {
+        let message = try await AttributedString.convertingFAHTMLComments([comment.htmlMessage])[0]
+        self.init(comment, message: message)
+    }
+
+    init(_ comment: FAPageComment, message: AttributedString) {
         switch comment {
         case let .visible(comment):
-            try await self.init(comment)
+            self = .visible(.init(
+                cid: comment.cid,
+                author: comment.author,
+                displayAuthor: comment.displayAuthor,
+                datetime: comment.datetime,
+                naturalDatetime: comment.naturalDatetime,
+                message: message,
+                answers: []
+            ))
         case let .hidden(comment):
-            try await self.init(comment)
+            self = .hidden(.init(
+                cid: comment.cid,
+                message: message,
+                answers: []
+            ))
         }
     }
     
@@ -169,8 +166,8 @@ extension FAComment {
             }
         }
         
-        // Each message converts independently, so they convert concurrently.
-        let converted = try await comments.parallelMap { try await FAComment($0) }
+        let messages = try await AttributedString.convertingFAHTMLComments(comments.map(\.htmlMessage))
+        let converted = zip(comments, messages).map { FAComment($0, message: $1) }
         let index = Dictionary(uniqueKeysWithValues: zip(comments.map(\.cid), converted))
         return rootCommentIDs.map { cid in
             index[cid]!.withAnswers(childrenOf(cid: cid, in: graph, index: index))
