@@ -135,6 +135,23 @@ struct CloudflareChallengeCoordinatorTests {
         #expect(coordinator.backgroundResolutionPending == false)
     }
 
+    @Test func markResolvedWithoutNewClearanceThrowsUnchanged() async throws {
+        let coordinator = Self.foregroundCoordinator(safetyTimeout: .seconds(60))
+
+        let waiters = (0..<3).map { _ in Task { try await coordinator.awaitResolution() } }
+        while !coordinator.backgroundResolutionPending { await Task.yield() }
+        for _ in 0..<64 { await Task.yield() }
+
+        coordinator.markResolvedWithoutNewClearance()
+        for waiter in waiters {
+            await #expect(throws: CloudflareClearanceUnchanged.self) {
+                try await waiter.value
+            }
+        }
+        #expect(coordinator.pending == false)
+        #expect(coordinator.backgroundResolutionPending == false)
+    }
+
     @Test func cancellationThrowsAndClearsFlags() async {
         let coordinator = Self.foregroundCoordinator(safetyTimeout: .seconds(60))
         let task = Task { try await coordinator.awaitResolution() }

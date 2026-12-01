@@ -17,6 +17,10 @@ public struct CloudflareChallengeRequired: LocalizedError {
     }
 }
 
+public struct CloudflareClearanceUnchanged: Error {
+    public init() {}
+}
+
 public enum HTTPMethod: String, CustomStringConvertible, Sendable {
     public var description: String { rawValue }
     

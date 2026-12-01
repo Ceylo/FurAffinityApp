@@ -127,7 +127,7 @@ public final class CloudflareChallengeCoordinator {
         if let safetyTimeout { self.backgroundResolutionSafetyTimeout = safetyTimeout }
     }
 
-    private enum Outcome { case resolved, failed, cancelled }
+    private enum Outcome { case resolved, unchanged, failed, cancelled }
     private struct Waiter {
         let id: UUID
         let continuation: CheckedContinuation<Outcome, Never>
@@ -156,6 +156,7 @@ public final class CloudflareChallengeCoordinator {
     /// Suspend the caller until the UI signals resolution.
     /// - Throws `CloudflareChallengeRequired` if the challenge can't be presented
     ///   (background) or the user dismisses the sheet without solving it.
+    /// - Throws `CloudflareClearanceUnchanged` if the solve kept the same clearance.
     /// - Throws `CancellationError` if the calling task is cancelled while parked.
     public func awaitResolution() async throws {
         let inBackground = isInBackground()
@@ -185,6 +186,8 @@ public final class CloudflareChallengeCoordinator {
         switch outcome {
         case .resolved:
             return
+        case .unchanged:
+            throw CloudflareClearanceUnchanged()
         case .failed:
             throw CloudflareChallengeRequired()
         case .cancelled:
@@ -257,6 +260,10 @@ public final class CloudflareChallengeCoordinator {
     /// deposited in `HTTPCookieStorage.shared`. Releases all parked callers.
     public func markResolved() {
         complete(with: .resolved)
+    }
+
+    public func markResolvedWithoutNewClearance() {
+        complete(with: .unchanged)
     }
 
     /// Called by the UI when the challenge sheet is dismissed without solving

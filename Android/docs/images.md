@@ -67,6 +67,10 @@ a challenge on the one the app has is *repairable* rather than a lost draw. See
 - **A challenge is reported, not retried into.** `FAImageFetchBridge` hands
   `cf-mitigated: challenge` back to Swift once its five attempts are spent. `FAImageStore`
   parks on `awaitResolution()` and retries once on the repaired pool.
+- **A solve that kept the same `cf_clearance` repairs nothing** (`Park.unchanged`). The
+  hidden solve "resolves" whenever the www home page loads, even when only t. is
+  challenging: in a 2026-11-30 log, 47 of 48 solves kept the clearance, and each one
+  evicted the pool into a fresh round of challenges.
 - **A visible load promotes the prefetch it joins** (`FAImageStore.promote`). The
   prefetcher probes the cache synchronously, while `KFImage` first waits on an async disk
   lookup, so the row usually joins a prefetch already queued low. Without promotion, on
@@ -93,7 +97,10 @@ a challenge on the one the app has is *repairable* rather than a lost draw. See
   going out, not the `Task` being created.
 - **Retry only what a fresh connection could answer differently** (`worthRedrawing`).
   FA answers **404** for a user without a custom avatar, which used to cost five requests
-  and ~4 s of a permit each. 403, 408, 429 and non-HTTP failures keep their retries.
+  and ~4 s of a permit each. Only 403, 408, 429 and socket errors other than a timeout
+  keep their retries: a 5xx is FA's server answering behind Cloudflare, and a timeout
+  holds a permit for 10 s or more per try (a 2026-11-30 log lost 146 images to 502s and
+  timeouts retried into challenges).
 - **A 404 whose body is an image is shown** (`isPlaceholder`, and `DownloadDelegate` on
   iOS): FA answers a story without a thumbnail of its own, e.g. /view/45521233/, with
   its generic placeholder that way, and browsers display it.
