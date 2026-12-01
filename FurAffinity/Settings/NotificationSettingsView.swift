@@ -15,6 +15,7 @@ struct NotificationSettingsView: View {
     @Default(.notifyJournalComments) private var notifyJournalComments: Bool
     @Default(.notifyShouts) private var notifyShouts: Bool
     @Default(.notifyJournals) private var notifyJournals: Bool
+    @Default(.notifyAnnouncements) private var notifyAnnouncements: Bool
 
     @Default(.badgeNotes) private var badgeNotes: Bool
     @Default(.badgeSubmissionComments) private var badgeSubmissionComments: Bool
@@ -51,6 +52,7 @@ struct NotificationSettingsView: View {
             Toggle("Journal comments", isOn: $notifyJournalComments)
             Toggle("Shouts", isOn: $notifyShouts)
             Toggle("Journals", isOn: $notifyJournals)
+            Toggle("Announcements", isOn: $notifyAnnouncements)
         } header: {
             Text("Notifications")
         } footer: {

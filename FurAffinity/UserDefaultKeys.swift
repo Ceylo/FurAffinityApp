@@ -36,12 +36,14 @@ extension Defaults.Keys {
     static let notifyJournalComments = Key<Bool>("notifyJournalComments", default: true)
     static let notifyShouts = Key<Bool>("notifyShouts", default: true)
     static let notifyJournals = Key<Bool>("notifyJournals", default: true)
+    static let notifyAnnouncements = Key<Bool>("notifyAnnouncements", default: true)
     static let latestSubmissionNotificationID = Key<Int>("latestSubmissionNotificationID", default: 0)
     static let latestNoteNotificationID = Key<Int>("latestNoteNotificationID", default: 0)
     static let latestSubmissionCommentNotificationID = Key<Int>("latestSubmissionCommentNotificationID", default: 0)
     static let latestJournalCommentNotificationID = Key<Int>("latestJournalCommentNotificationID", default: 0)
     static let latestShoutNotificationID = Key<Int>("latestShoutNotificationID", default: 0)
     static let latestJournalNotificationID = Key<Int>("latestJournalNotificationID", default: 0)
+    static let latestAnnouncementNotificationID = Key<Int>("latestAnnouncementNotificationID", default: 0)
     /// Notifications discovered by a background refresh but not yet posted. Persisted
     /// before the slow media+post phase so an expired run resumes the remainder.
     static let pendingNotificationQueue = Key<[PendingNotificationRecord]>("pendingNotificationQueue", default: [])
@@ -56,7 +58,8 @@ extension Defaults.Keys {
         notifySubmissionComments,
         notifyJournalComments,
         notifyShouts,
-        notifyJournals
+        notifyJournals,
+        notifyAnnouncements
     ]
 
     // MARK: - Badges
@@ -88,7 +91,8 @@ extension Defaults.Keys {
         latestSubmissionCommentNotificationID,
         latestJournalCommentNotificationID,
         latestShoutNotificationID,
-        latestJournalNotificationID
+        latestJournalNotificationID,
+        latestAnnouncementNotificationID
     ]
     
     // MARK: - Sharing

@@ -23,6 +23,7 @@ fileprivate struct LatestNotificationIDs {
     var journalCommentID: Int
     var shoutID: Int
     var journalID: Int
+    var announcementID: Int
 
     static func load() -> Self {
         Self(
@@ -31,7 +32,8 @@ fileprivate struct LatestNotificationIDs {
             submissionCommentID: Defaults[.latestSubmissionCommentNotificationID],
             journalCommentID: Defaults[.latestJournalCommentNotificationID],
             shoutID: Defaults[.latestShoutNotificationID],
-            journalID: Defaults[.latestJournalNotificationID]
+            journalID: Defaults[.latestJournalNotificationID],
+            announcementID: Defaults[.latestAnnouncementNotificationID]
         )
     }
 
@@ -42,6 +44,7 @@ fileprivate struct LatestNotificationIDs {
         journalCommentID = max(journalCommentID, other.journalCommentID)
         shoutID = max(shoutID, other.shoutID)
         journalID = max(journalID, other.journalID)
+        announcementID = max(announcementID, other.announcementID)
     }
 
     func save() {
@@ -51,18 +54,21 @@ fileprivate struct LatestNotificationIDs {
         Defaults[.latestJournalCommentNotificationID] = journalCommentID
         Defaults[.latestShoutNotificationID] = shoutID
         Defaults[.latestJournalNotificationID] = journalID
+        Defaults[.latestAnnouncementNotificationID] = announcementID
     }
 }
 
 extension LatestNotificationIDs {
-    init(submissions: [FASubmissionPreview], notes: [FANotePreview], previews: FANotificationPreviews?) {
+    init(submissions: [FASubmissionPreview], notes: [FANotePreview], previews: FANotificationPreviews?,
+         announcements: FAAnnouncements?) {
         self.init(
             submissionID: submissions.latestID,
             noteID: notes.latestID,
             submissionCommentID: previews?.submissionComments.latestID ?? 0,
             journalCommentID: previews?.journalComments.latestID ?? 0,
             shoutID: previews?.shouts.latestID ?? 0,
-            journalID: previews?.journals.latestID ?? 0
+            journalID: previews?.journals.latestID ?? 0,
+            announcementID: announcements?.announcements.latestID ?? 0
         )
     }
 }
@@ -101,14 +107,17 @@ enum BackgroundRefreshManager {
     static func updateLatestFetchedNotificationIDs(
         submissions: [FASubmissionPreview],
         notes: [FANotePreview],
-        notifications: FANotificationPreviews?
+        notifications: FANotificationPreviews?,
+        announcements: FAAnnouncements?
     ) {
-        guard !submissions.isEmpty || !notes.isEmpty || notifications != nil else {
+        guard !submissions.isEmpty || !notes.isEmpty || notifications != nil || announcements != nil else {
             return
         }
 
         var latestNotificationIDs = LatestNotificationIDs.load()
-        latestNotificationIDs.merge(LatestNotificationIDs(submissions: submissions, notes: notes, previews: notifications))
+        latestNotificationIDs.merge(LatestNotificationIDs(
+            submissions: submissions, notes: notes, previews: notifications, announcements: announcements
+        ))
         latestNotificationIDs.save()
     }
 
@@ -185,6 +194,7 @@ enum BackgroundRefreshManager {
         let submissions: [FASubmissionPreview]
         let notes: [FANotePreview]
         let previews: FANotificationPreviews
+        let announcements: FAAnnouncements
         do {
             // Building the session fetches its first page, which can be challenged too.
             guard let session = try await makeBackgroundSession() else {
@@ -195,6 +205,7 @@ enum BackgroundRefreshManager {
             submissions = try await session.submissionPreviews(from: nil)
             notes = try await session.notePreviews(from: .inbox)
             previews = try await session.notificationPreviews()
+            announcements = try await session.announcements()
             endChallengeOutage()
         } catch is CloudflareChallengeRequired {
             logger.warning("CF challenge not resolved in background; posting notification")
@@ -213,6 +224,9 @@ enum BackgroundRefreshManager {
         let newJournalComments = previews.journalComments.filter { $0.id > latestNotificationIDs.journalCommentID }
         let newShouts = previews.shouts.filter { $0.id > latestNotificationIDs.shoutID }
         let newJournals = previews.journals.filter { $0.id > latestNotificationIDs.journalID }
+        let newAnnouncements = latestNotificationIDs.announcementID == 0 ? [] : announcements.announcements.filter {
+            $0.unread && $0.id > latestNotificationIDs.announcementID
+        }
 
         let filtered = applyPreferences(
             newSubmissions: newSubmissions,
@@ -220,7 +234,8 @@ enum BackgroundRefreshManager {
             newSubmissionComments: newSubmissionComments,
             newJournalComments: newJournalComments,
             newShouts: newShouts,
-            newJournals: newJournals
+            newJournals: newJournals,
+            newAnnouncements: newAnnouncements
         )
         let records = buildRecords(
             submissions: filtered.submissions,
@@ -228,7 +243,8 @@ enum BackgroundRefreshManager {
             submissionComments: filtered.submissionComments,
             journalComments: filtered.journalComments,
             shouts: filtered.shouts,
-            journals: filtered.journals
+            journals: filtered.journals,
+            announcements: filtered.announcements
         )
 
         // Checkpoint that survives expiration: advance the watermark to everything
@@ -241,7 +257,9 @@ enum BackgroundRefreshManager {
             return .interrupted
         }
         Defaults[.pendingNotificationQueue] = enqueue(records, into: Defaults[.pendingNotificationQueue])
-        latestNotificationIDs.merge(LatestNotificationIDs(submissions: submissions, notes: notes, previews: previews))
+        latestNotificationIDs.merge(LatestNotificationIDs(
+            submissions: submissions, notes: notes, previews: previews, announcements: announcements
+        ))
         latestNotificationIDs.save()
 
         return await flushQueue(soundEnabled: soundEnabled)
@@ -253,14 +271,16 @@ enum BackgroundRefreshManager {
         newSubmissionComments: [FANotificationPreview],
         newJournalComments: [FANotificationPreview],
         newShouts: [FANotificationPreview],
-        newJournals: [FANotificationPreview]
+        newJournals: [FANotificationPreview],
+        newAnnouncements: [FAAnnouncement] = []
     ) -> (
         submissions: [FASubmissionPreview],
         notes: [FANotePreview],
         submissionComments: [FANotificationPreview],
         journalComments: [FANotificationPreview],
         shouts: [FANotificationPreview],
-        journals: [FANotificationPreview]
+        journals: [FANotificationPreview],
+        announcements: [FAAnnouncement]
     ) {
         (
             submissions: Defaults[.notifySubmissions] ? newSubmissions : [],
@@ -268,7 +288,8 @@ enum BackgroundRefreshManager {
             submissionComments: Defaults[.notifySubmissionComments] ? newSubmissionComments : [],
             journalComments: Defaults[.notifyJournalComments] ? newJournalComments : [],
             shouts: Defaults[.notifyShouts] ? newShouts : [],
-            journals: Defaults[.notifyJournals] ? newJournals : []
+            journals: Defaults[.notifyJournals] ? newJournals : [],
+            announcements: Defaults[.notifyAnnouncements] ? newAnnouncements : []
         )
     }
 
@@ -278,7 +299,8 @@ enum BackgroundRefreshManager {
         submissionComments: [FANotificationPreview],
         journalComments: [FANotificationPreview],
         shouts: [FANotificationPreview],
-        journals: [FANotificationPreview]
+        journals: [FANotificationPreview],
+        announcements: [FAAnnouncement] = []
     ) -> [PendingNotificationRecord] {
         // Sort each category oldest → newest (ascending id): the queue is flushed in
         // order, so the newest item posts last and lands on top of Notification Center,
@@ -290,6 +312,7 @@ enum BackgroundRefreshManager {
             + journalComments.sorted { $0.id < $1.id }.map { record(emoji: "💬", dedupKey: "journal-comment-\($0.id)", displayAuthor: $0.displayAuthor, body: $0.title, author: $0.author, url: $0.url) }
             + shouts.sorted { $0.id < $1.id }.map { record(emoji: "📣", dedupKey: "shout-\($0.id)", displayAuthor: $0.displayAuthor, body: $0.title, author: $0.author, url: $0.url) }
             + journals.sorted { $0.id < $1.id }.map { record(emoji: "📝", dedupKey: "journal-\($0.id)", displayAuthor: $0.displayAuthor, body: $0.title, author: $0.author, url: $0.url) }
+            + announcements.sorted { $0.id < $1.id }.map { record(emoji: "📢", dedupKey: "announcement-\($0.id)", displayAuthor: $0.displayAuthor, body: $0.title, author: $0.author, url: $0.url) }
     }
 
     private static func submissionRecord(_ submission: FASubmissionPreview) -> PendingNotificationRecord {
