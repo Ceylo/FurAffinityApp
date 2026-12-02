@@ -26,7 +26,6 @@ final class AudioPlaybackController {
     private let streamUrl: URL
     private let title: String
     private let author: String
-    /// Nil while the cover is blocked: no unblurred art on the lock screen.
     private let coverImageUrl: URL?
     private let downloadUrl: URL
     private let downloadDocument: (_ url: URL) async throws -> Data
