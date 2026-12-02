@@ -26,9 +26,9 @@ struct FAContentBlocklist {
     static let metaTagCount = 4
 
     /// `censor.js`: non-word characters become `_`, runs of `_` collapse, edge `_` go.
-    static func userTag(_ lowercasedName: String) -> String {
+    static func userTag(_ name: String) -> String {
         var result = ""
-        for char in lowercasedName {
+        for char in name.lowercased() {
             let isWord = char.isASCII && (char.isLetter || char.isNumber) || char == "-"
             if isWord {
                 result.append(char)

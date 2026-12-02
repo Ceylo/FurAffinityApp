@@ -66,7 +66,7 @@ struct FAContentBlocklistTests {
     func userMatch_normalizesNamesAndLowercasesTokens() throws {
         #expect(FAContentBlocklist.userTag("some.user") == "u_some_user")
         #expect(FAContentBlocklist.userTag("_a..b-c__") == "u_a_b-c")
-        let list = try blocklist(users: "some.user")
+        let list = try blocklist(users: "Some.User")
         #expect(list.reasons(forDataTags: "U_Some_User c_all t_all s_any art") == [.user])
         #expect(list.reasons(forDataTags: "u_other c_all t_all s_any art") == [])
     }
