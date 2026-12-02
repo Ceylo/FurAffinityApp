@@ -255,11 +255,15 @@ class Model: NotificationsNuker, NotificationsDeleter {
         // We also take into account any preview deletion that may have happened since the fetch started
             .filter { preview in !submissionDeletion.hides { $0 == preview } }
         submissionDeletion.fetchApplied()
-        
+
+        let refetched = Dictionary(latestSubmissions.map { ($0.sid, $0) }, uniquingKeysWith: { first, _ in first })
+        let existing = (submissionPreviews ?? []).map { refetched[$0.sid] ?? $0 }
         if !newSubmissions.isEmpty {
-            submissionPreviews = OrderedSet(newSubmissions).appending(contentsOf: submissionPreviews ?? [])
+            submissionPreviews = OrderedSet(newSubmissions).appending(contentsOf: existing)
         } else if submissionPreviews == nil {
             submissionPreviews = []
+        } else if submissionPreviews?.elements != existing {
+            submissionPreviews = OrderedSet(existing)
         }
         return newSubmissions.count
     }
