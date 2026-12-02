@@ -69,6 +69,7 @@
 		8733DDFB28F75B1A00CD8BCF /* Logs.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8733DDFA28F75B1A00CD8BCF /* Logs.swift */; };
 		8733DDFD28F75C1200CD8BCF /* Sharing.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8733DDFC28F75C1200CD8BCF /* Sharing.swift */; };
 		8733DDFF28FAD58D00CD8BCF /* SwapView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8733DDFE28FAD58D00CD8BCF /* SwapView.swift */; };
+		AE38E0C42F6CE7A39C989025 /* BlockedContentOverlay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 79AEEEE5D4C2BFCAB618B667 /* BlockedContentOverlay.swift */; };
 		87346B372B0A658F000407C7 /* RemoteView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87346B362B0A658F000407C7 /* RemoteView.swift */; };
 		87353CFD2DC3CFD50077DB87 /* WatchButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87353CFC2DC3CFD50077DB87 /* WatchButton.swift */; };
 		873B2D1929EB2A0F00FA5F58 /* NotificationsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 873B2D1829EB2A0F00FA5F58 /* NotificationsView.swift */; };
@@ -322,6 +323,7 @@
 		8733DDFA28F75B1A00CD8BCF /* Logs.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Logs.swift; sourceTree = "<group>"; };
 		8733DDFC28F75C1200CD8BCF /* Sharing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sharing.swift; sourceTree = "<group>"; };
 		8733DDFE28FAD58D00CD8BCF /* SwapView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwapView.swift; sourceTree = "<group>"; };
+		79AEEEE5D4C2BFCAB618B667 /* BlockedContentOverlay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BlockedContentOverlay.swift; sourceTree = "<group>"; };
 		87346B362B0A658F000407C7 /* RemoteView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteView.swift; sourceTree = "<group>"; };
 		87353CFC2DC3CFD50077DB87 /* WatchButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchButton.swift; sourceTree = "<group>"; };
 		873B2D1829EB2A0F00FA5F58 /* NotificationsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationsView.swift; sourceTree = "<group>"; };
@@ -853,6 +855,7 @@
 				73E1B64B13221F02358461DD /* FAPlusInvitationCard.swift */,
 				873E65F127529866009C8767 /* SaveButton.swift */,
 				8733DDFE28FAD58D00CD8BCF /* SwapView.swift */,
+				79AEEEE5D4C2BFCAB618B667 /* BlockedContentOverlay.swift */,
 				87F5EE8E29C5D9DD00649C5B /* DateTimeButton.swift */,
 				87F8FA332761347200CDD985 /* TitleAuthorHeader.swift */,
 				A1B2C3D4E5F6071829304150 /* LoadingPlaceholder.swift */,
@@ -1299,6 +1302,7 @@
 				8791D5FB29C4CBBA003FDBBE /* FATarget.swift in Sources */,
 				8773058329D5FB8E004F8019 /* SubmissionView.swift in Sources */,
 				8733DDFF28FAD58D00CD8BCF /* SwapView.swift in Sources */,
+				AE38E0C42F6CE7A39C989025 /* BlockedContentOverlay.swift in Sources */,
 				B955B3A262FCFEE6696E3642 /* AppDelegate.swift in Sources */,
 				9D9673BCD0A3A58360370D7B /* ExplorationView.swift in Sources */,
 				4795204787AD8342F991F685 /* SearchFiltersView.swift in Sources */,

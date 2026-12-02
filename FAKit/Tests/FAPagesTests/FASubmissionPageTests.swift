@@ -26,7 +26,8 @@ extension FASubmissionPage {
             favoriteUrl: favoriteUrl,
             comments: comments,
             targetCommentId: targetCommentId,
-            acceptsNewComments: acceptsNewComments
+            acceptsNewComments: acceptsNewComments,
+            blockReasons: blockReasons
         )
     }
 }
@@ -112,7 +113,8 @@ YCH for
             favoriteUrl: URL(string: "https://www.furaffinity.net/fav/49338772/?key=8456f8bf60d0d0624adaf06213a48486398a2a964d909dc0d08d3301ffc5d1d7")!,
             comments: [],
             targetCommentId: nil,
-            acceptsNewComments: true
+            acceptsNewComments: true,
+            blockReasons: []
         )
         
         #expect(page.ignoringUUID() == expected.ignoringUUID())

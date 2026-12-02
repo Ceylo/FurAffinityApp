@@ -29,7 +29,8 @@ extension FASearchPage {
             let doc = try SwiftSoup.parse(string, url.absoluteString)
 
             let items = try doc.select("section#gallery-search-results figure")
-            self.submissions = try items.map { try FASubmissionsPage.Submission($0) }
+            let blocklist = try FAContentBlocklist(doc)
+            self.submissions = try items.map { try FASubmissionsPage.Submission($0, blocklist: blocklist) }
 
             let resultsNode = try doc.select("#search-results").first()
             self.displayingRecentUploads = resultsNode?.hasClass("query-not-provided") ?? false

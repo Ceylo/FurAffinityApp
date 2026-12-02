@@ -393,13 +393,14 @@ class Model: NotificationsNuker, NotificationsDeleter {
         let newSubmissions = OrderedSet(latestSubmissions)
             .filter { $0.sid > lastKnownSid }
         // We also take into account any preview deletion that may have happened since the fetch started
-            .filter { preview in !submissionDeletion.hides { $0 == preview } }
+            .filter { preview in !submissionDeletion.hides { $0.sid == preview.sid } }
         submissionDeletion.fetchApplied()
-        
-        if !newSubmissions.isEmpty {
-            submissionPreviews = OrderedSet(newSubmissions).appending(contentsOf: submissionPreviews ?? [])
-        } else if submissionPreviews == nil {
-            submissionPreviews = []
+
+        let refetched = Dictionary(latestSubmissions.map { ($0.sid, $0) }, uniquingKeysWith: { first, _ in first })
+        let existing = (submissionPreviews ?? []).map { refetched[$0.sid] ?? $0 }
+        let updated = newSubmissions.appending(contentsOf: existing)
+        if submissionPreviews != updated {
+            submissionPreviews = updated
         }
         return newSubmissions.count
     }

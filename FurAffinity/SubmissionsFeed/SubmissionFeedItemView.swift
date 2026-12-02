@@ -57,6 +57,7 @@ struct SubmissionFeedItemView<HeaderView: SubmissionHeaderView>: View {
             }
         }
         .aspectRatio(Double(submission.thumbnailWidthOnHeightRatio), contentMode: .fit)
+        .blockedContent(submission.blockReasons, revealable: false)
     }
     
     var body: some View {

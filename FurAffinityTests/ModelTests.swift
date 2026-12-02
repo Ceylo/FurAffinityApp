@@ -18,7 +18,8 @@ struct ModelTests {
         id: Int = 1,
         author: String = "author",
         display: String? = nil,
-        title: String = "Submission Title"
+        title: String = "Submission Title",
+        blockReasons: [FABlockReason] = []
     ) -> FASubmissionPreview {
         .init(
             sid: id,
@@ -28,7 +29,8 @@ struct ModelTests {
             title: title,
             author: author,
             displayAuthor: display ?? author.capitalized,
-            rating: .general
+            rating: .general,
+            blockReasons: blockReasons
         )
     }
 
@@ -174,6 +176,32 @@ struct ModelTests {
 
         #expect(model.submissionPreviews?.map(\.sid) == [2, 1])
         #expect(model.submissionDeletion.staged == [staged])
+    }
+
+    @Test func fetchSubmissionPreviews_refreshesExistingRows() async throws {
+        let (model, mock) = try await makeModelWithSubmissions([3, 2, 1])
+        mock.mockSubmissionPreviews = [
+            makeSubmission(id: 3),
+            makeSubmission(id: 2, blockReasons: [.tags(["x"])]),
+            makeSubmission(id: 1),
+        ]
+
+        _ = try await model.fetchSubmissionPreviews()
+
+        #expect(model.submissionPreviews?.map(\.sid) == [3, 2, 1])
+        #expect(model.submissionPreviews?[1].blockReasons == [.tags(["x"])])
+    }
+
+    @Test func fetchSubmissionPreviews_hidesStagedRowWhoseRefetchChanged() async throws {
+        let (model, mock) = try await makeModelWithSubmissions([3, 2, 1])
+        model.stageSubmissionPreviewsDeletion([model.submissionPreviews![0]])
+        mock.mockSubmissionPreviews[0] = makeSubmission(id: 3, blockReasons: [.user])
+
+        _ = try await model.fetchSubmissionPreviews()
+        #expect(model.submissionPreviews?.map(\.sid) == [2, 1])
+
+        model.submissionDeletion.undo()
+        #expect(model.submissionPreviews?.map(\.sid) == [3, 2, 1])
     }
 
     @Test func undoSubmissionDeletion_restoresOrder() async throws {

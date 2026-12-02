@@ -310,7 +310,7 @@ enum BackgroundRefreshManager {
         announcements: [FAAnnouncementsSummary.Latest]
     ) {
         (
-            submissions: Defaults[.notifySubmissions] ? newSubmissions : [],
+            submissions: Defaults[.notifySubmissions] ? newSubmissions.filter { $0.blockReasons.isEmpty } : [],
             notes: Defaults[.notifyNotes] ? newNotes : [],
             submissionComments: Defaults[.notifySubmissionComments] ? newSubmissionComments : [],
             journalComments: Defaults[.notifyJournalComments] ? newJournalComments : [],

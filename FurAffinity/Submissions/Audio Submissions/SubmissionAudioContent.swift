@@ -23,6 +23,7 @@ struct SubmissionAudioContent: View {
     var author: String
     var thumbnail: DynamicThumbnail?
     var thumbnailWidthOnHeightRatio: Float?
+    var blockReasons: [FABlockReason]
     @Binding var controller: AudioPlaybackController?
     var downloadDocument: (_ url: URL) async throws -> Data
 
@@ -35,6 +36,7 @@ struct SubmissionAudioContent: View {
                 allowZoomableSheet: false,
                 fullResolutionMediaFileUrl: .constant(nil)
             )
+            .blockedContent(blockReasons, revealable: true)
 
             playerArea
                 .padding(.horizontal, 10)
@@ -63,7 +65,7 @@ struct SubmissionAudioContent: View {
             streamUrl: audioContent.streamUrl,
             title: title,
             author: author,
-            coverImageUrl: audioContent.coverImageUrl,
+            coverImageUrl: blockReasons.isEmpty ? audioContent.coverImageUrl : nil,
             downloadUrl: audioContent.downloadUrl,
             downloadDocument: downloadDocument,
             errorStorage: errorStorage
@@ -93,6 +95,7 @@ struct SubmissionAudioContent: View {
             author: submission.author,
             thumbnail: nil,
             thumbnailWidthOnHeightRatio: nil,
+            blockReasons: [],
             controller: $controller,
             downloadDocument: { try await OfflineFASession.default.file(at: $0) }
         )

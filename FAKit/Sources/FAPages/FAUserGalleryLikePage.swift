@@ -55,7 +55,8 @@ extension FAUserGalleryLikePage {
             )
             let itemsQuery = "section.gallery-section div.section-body section figure"
             let items = try siteContentNode.select(itemsQuery)
-            self.previews = try items.map { try FASubmissionsPage.Submission($0) }
+            let blocklist = try FAContentBlocklist(doc)
+            self.previews = try items.map { try FASubmissionsPage.Submission($0, blocklist: blocklist) }
             
             let userNode = try siteContentNode.select(
                 "userpage-nav-header userpage-nav-user-details username div.c-usernameBlock a.c-usernameBlock__displayName"
