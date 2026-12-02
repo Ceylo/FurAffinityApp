@@ -11,6 +11,7 @@ import FAKit
 struct BlockedContentOverlay: ViewModifier {
     let reasons: [FABlockReason]
     let revealable: Bool
+    let onReveal: () -> Void
 
     // Not private: skipstone can't bridge a private @State/@Environment.
     @State var isRevealed = false
@@ -38,7 +39,10 @@ struct BlockedContentOverlay: ViewModifier {
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .contentShape(Rectangle())
-                    .onTapGesture { isRevealed = true }
+                    .onTapGesture {
+                        isRevealed = true
+                        onReveal()
+                    }
                     .allowsHitTesting(revealable)
                 }
             }
@@ -74,7 +78,7 @@ struct BlockedContentOverlay: ViewModifier {
 }
 
 extension View {
-    func blockedContent(_ reasons: [FABlockReason], revealable: Bool) -> some View {
-        modifier(BlockedContentOverlay(reasons: reasons, revealable: revealable))
+    func blockedContent(_ reasons: [FABlockReason], revealable: Bool, onReveal: @escaping () -> Void = {}) -> some View {
+        modifier(BlockedContentOverlay(reasons: reasons, revealable: revealable, onReveal: onReveal))
     }
 }

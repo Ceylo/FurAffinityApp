@@ -27,12 +27,15 @@ struct SubmissionTextContent: View {
     @State var readerContent: StoryReaderView.Content?
     /// Extracted once, reused so re-opening doesn't re-download or re-parse.
     @State var loadedContent: StoryReaderView.Content?
+    @State var isCoverRevealed = false
 
     #if os(Android)
     private static let glyphSize: CGFloat = 18 // Material 3's button icon
     #else
     private static let glyphSize: CGFloat = 17
     #endif
+
+    private var isLocked: Bool { !blockReasons.isEmpty && !isCoverRevealed }
 
     private var coverUrl: URL {
         textContent.renderedPreviewUrl
@@ -47,7 +50,7 @@ struct SubmissionTextContent: View {
                 allowZoomableSheet: false,
                 fullResolutionMediaFileUrl: .constant(nil)
             )
-            .blockedContent(blockReasons, revealable: true)
+            .blockedContent(blockReasons, revealable: true, onReveal: { isCoverRevealed = true })
             .overlay {
                 if isDownloading {
                     ZStack {
@@ -87,7 +90,7 @@ struct SubmissionTextContent: View {
             }
             .controlSize(.large)
             .buttonStyle(.glassProminent)
-            .disabled(isDownloading)
+            .disabled(isDownloading || isLocked)
             .padding(.horizontal, 10)
         }
         #if os(Android)
