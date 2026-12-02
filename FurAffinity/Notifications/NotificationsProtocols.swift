@@ -53,7 +53,8 @@ extension FANotificationPreviews {
             submissionComments: transform(.submissionComment, submissionComments),
             journalComments: transform(.journalComment, journalComments),
             shouts: transform(.shout, shouts),
-            journals: transform(.journal, journals)
+            journals: transform(.journal, journals),
+            announcements: announcements
         )
     }
 

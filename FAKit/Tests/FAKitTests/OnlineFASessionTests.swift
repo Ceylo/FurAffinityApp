@@ -171,4 +171,25 @@ struct OnlineFASessionTests {
         ])
         #expect(try await session.faPlusStatus() == .inactive)
     }
+
+    @Test
+    func announcements_areFetched() async throws {
+        let session = try await makeLoggedInSession(extraData: [
+            FAURLs.announcementsUrl: testData("www.furaffinity.net:announcements.html")
+        ])
+        let announcements = try await session.announcements()
+        #expect(announcements.announcements.count == 30)
+        #expect(announcements.unreadCount == 15)
+    }
+
+    @Test
+    func markAllAnnouncementsRead_throwsWhenItemsStayUnread() async throws {
+        let session = try await makeLoggedInSession(extraData: [
+            FAURLs.announcementsUrl: testData("www.furaffinity.net:announcements.html")
+        ])
+        let announcements = try await session.announcements()
+        await #expect(throws: OnlineFASession.Error.self) {
+            try await session.markAllAnnouncementsRead(announcements)
+        }
+    }
 }

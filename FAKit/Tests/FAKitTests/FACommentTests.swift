@@ -140,3 +140,9 @@ struct FACommentTests {
         #expect(tree.recursivePath(toCid: 999) == nil)
     }
 }
+
+private extension FAComment {
+    init(_ comment: FAPageComment) async throws {
+        self = try await Self.converting([comment])[0]
+    }
+}

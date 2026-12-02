@@ -23,6 +23,7 @@ fileprivate struct LatestNotificationIDs {
     var journalCommentID: Int
     var shoutID: Int
     var journalID: Int
+    var announcementID: Int
 
     static func load() -> Self {
         Self(
@@ -31,7 +32,8 @@ fileprivate struct LatestNotificationIDs {
             submissionCommentID: Defaults[.latestSubmissionCommentNotificationID],
             journalCommentID: Defaults[.latestJournalCommentNotificationID],
             shoutID: Defaults[.latestShoutNotificationID],
-            journalID: Defaults[.latestJournalNotificationID]
+            journalID: Defaults[.latestJournalNotificationID],
+            announcementID: Defaults[.latestAnnouncementNotificationID]
         )
     }
 
@@ -42,6 +44,7 @@ fileprivate struct LatestNotificationIDs {
         journalCommentID = max(journalCommentID, other.journalCommentID)
         shoutID = max(shoutID, other.shoutID)
         journalID = max(journalID, other.journalID)
+        announcementID = max(announcementID, other.announcementID)
     }
 
     func save() {
@@ -51,6 +54,7 @@ fileprivate struct LatestNotificationIDs {
         Defaults[.latestJournalCommentNotificationID] = journalCommentID
         Defaults[.latestShoutNotificationID] = shoutID
         Defaults[.latestJournalNotificationID] = journalID
+        Defaults[.latestAnnouncementNotificationID] = announcementID
     }
 }
 
@@ -62,7 +66,8 @@ extension LatestNotificationIDs {
             submissionCommentID: previews?.submissionComments.latestID ?? 0,
             journalCommentID: previews?.journalComments.latestID ?? 0,
             shoutID: previews?.shouts.latestID ?? 0,
-            journalID: previews?.journals.latestID ?? 0
+            journalID: previews?.journals.latestID ?? 0,
+            announcementID: previews?.announcements.latest?.id ?? 0
         )
     }
 }
@@ -108,7 +113,9 @@ enum BackgroundRefreshManager {
         }
 
         var latestNotificationIDs = LatestNotificationIDs.load()
-        latestNotificationIDs.merge(LatestNotificationIDs(submissions: submissions, notes: notes, previews: notifications))
+        latestNotificationIDs.merge(LatestNotificationIDs(
+            submissions: submissions, notes: notes, previews: notifications
+        ))
         latestNotificationIDs.save()
     }
 
@@ -228,6 +235,7 @@ enum BackgroundRefreshManager {
         let newJournalComments = previews.journalComments.filter { $0.id > latestNotificationIDs.journalCommentID }
         let newShouts = previews.shouts.filter { $0.id > latestNotificationIDs.shoutID }
         let newJournals = previews.journals.filter { $0.id > latestNotificationIDs.journalID }
+        let newAnnouncements = newAnnouncements(in: previews.announcements, after: latestNotificationIDs.announcementID)
 
         let filtered = applyPreferences(
             newSubmissions: newSubmissions,
@@ -235,7 +243,8 @@ enum BackgroundRefreshManager {
             newSubmissionComments: newSubmissionComments,
             newJournalComments: newJournalComments,
             newShouts: newShouts,
-            newJournals: newJournals
+            newJournals: newJournals,
+            newAnnouncements: newAnnouncements
         )
         let records = buildRecords(
             submissions: filtered.submissions,
@@ -243,7 +252,8 @@ enum BackgroundRefreshManager {
             submissionComments: filtered.submissionComments,
             journalComments: filtered.journalComments,
             shouts: filtered.shouts,
-            journals: filtered.journals
+            journals: filtered.journals,
+            announcements: filtered.announcements
         )
 
         // Checkpoint that survives expiration: advance the watermark to everything
@@ -256,7 +266,9 @@ enum BackgroundRefreshManager {
             return (.interrupted, .stoppedBySystem)
         }
         Defaults[.pendingNotificationQueue] = enqueue(records, into: Defaults[.pendingNotificationQueue])
-        latestNotificationIDs.merge(LatestNotificationIDs(submissions: submissions, notes: notes, previews: previews))
+        latestNotificationIDs.merge(LatestNotificationIDs(
+            submissions: submissions, notes: notes, previews: previews
+        ))
         latestNotificationIDs.save()
 
         let budgetOutcome = await flushQueue(soundEnabled: soundEnabled)
@@ -270,20 +282,32 @@ enum BackgroundRefreshManager {
         )))
     }
 
+    static func newAnnouncements(
+        in summary: FAAnnouncementsSummary,
+        after watermark: Int
+    ) -> [FAAnnouncementsSummary.Latest] {
+        guard watermark > 0, summary.unreadCount > 0, let latest = summary.latest, latest.id > watermark else {
+            return []
+        }
+        return [latest]
+    }
+
     static func applyPreferences(
         newSubmissions: [FASubmissionPreview],
         newNotes: [FANotePreview],
         newSubmissionComments: [FANotificationPreview],
         newJournalComments: [FANotificationPreview],
         newShouts: [FANotificationPreview],
-        newJournals: [FANotificationPreview]
+        newJournals: [FANotificationPreview],
+        newAnnouncements: [FAAnnouncementsSummary.Latest]
     ) -> (
         submissions: [FASubmissionPreview],
         notes: [FANotePreview],
         submissionComments: [FANotificationPreview],
         journalComments: [FANotificationPreview],
         shouts: [FANotificationPreview],
-        journals: [FANotificationPreview]
+        journals: [FANotificationPreview],
+        announcements: [FAAnnouncementsSummary.Latest]
     ) {
         (
             submissions: Defaults[.notifySubmissions] ? newSubmissions : [],
@@ -291,7 +315,8 @@ enum BackgroundRefreshManager {
             submissionComments: Defaults[.notifySubmissionComments] ? newSubmissionComments : [],
             journalComments: Defaults[.notifyJournalComments] ? newJournalComments : [],
             shouts: Defaults[.notifyShouts] ? newShouts : [],
-            journals: Defaults[.notifyJournals] ? newJournals : []
+            journals: Defaults[.notifyJournals] ? newJournals : [],
+            announcements: Defaults[.notifyAnnouncements] ? newAnnouncements : []
         )
     }
 
@@ -301,7 +326,8 @@ enum BackgroundRefreshManager {
         submissionComments: [FANotificationPreview],
         journalComments: [FANotificationPreview],
         shouts: [FANotificationPreview],
-        journals: [FANotificationPreview]
+        journals: [FANotificationPreview],
+        announcements: [FAAnnouncementsSummary.Latest]
     ) -> [PendingNotificationRecord] {
         // Sort each category oldest → newest (ascending id): the queue is flushed in
         // order, so the newest item posts last and lands on top of Notification Center,
@@ -313,6 +339,8 @@ enum BackgroundRefreshManager {
             + journalComments.sorted { $0.id < $1.id }.map { record(emoji: "💬", dedupKey: "journal-comment-\($0.id)", displayAuthor: $0.displayAuthor, body: $0.title, author: $0.author, url: $0.url) }
             + shouts.sorted { $0.id < $1.id }.map { record(emoji: "📣", dedupKey: "shout-\($0.id)", displayAuthor: $0.displayAuthor, body: $0.title, author: $0.author, url: $0.url) }
             + journals.sorted { $0.id < $1.id }.map { record(emoji: "📝", dedupKey: "journal-\($0.id)", displayAuthor: $0.displayAuthor, body: $0.title, author: $0.author, url: $0.url) }
+            + announcements.filter { announcement in !journals.contains { $0.id == announcement.id } }
+                .sorted { $0.id < $1.id }.map { record(emoji: "📢", dedupKey: "announcement-\($0.id)", displayAuthor: "Fur Affinity", body: $0.title, author: "", url: $0.url) }
     }
 
     private static func submissionRecord(_ submission: FASubmissionPreview) -> PendingNotificationRecord {

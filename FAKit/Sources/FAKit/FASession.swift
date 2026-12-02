@@ -13,24 +13,24 @@ public struct FANotificationPreviews: Equatable, Sendable {
     public let journalComments: [FANotificationPreview]
     public let shouts: [FANotificationPreview]
     public let journals: [FANotificationPreview]
+    public let announcements: FAAnnouncementsSummary
     
     public init(
         submissionComments: [FANotificationPreview],
         journalComments: [FANotificationPreview],
         shouts: [FANotificationPreview],
-        journals: [FANotificationPreview]
+        journals: [FANotificationPreview],
+        announcements: FAAnnouncementsSummary = .init()
     ) {
         self.submissionComments = submissionComments
         self.journalComments = journalComments
         self.shouts = shouts
         self.journals = journals
+        self.announcements = announcements
     }
     
     public init() {
-        self.submissionComments = []
-        self.journalComments = []
-        self.shouts = []
-        self.journals = []
+        self.init(submissionComments: [], journalComments: [], shouts: [], journals: [])
     }
 }
 
@@ -124,6 +124,10 @@ public protocol FASession: AnyObject, Equatable {
     func nukeAllJournalCommentNotifications() async throws -> FANotificationPreviews
     func nukeAllShoutNotifications() async throws -> FANotificationPreviews
     func nukeAllJournalNotifications() async throws -> FANotificationPreviews
+    
+    // MARK: - Announcements
+    func announcements() async throws -> FAAnnouncements
+    func markAllAnnouncementsRead(_ current: FAAnnouncements) async throws -> FAAnnouncements
     
     // MARK: - Users
     func user(for url: URL) async throws -> FAUser

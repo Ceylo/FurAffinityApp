@@ -83,7 +83,8 @@ struct BackgroundRefreshNotificationBuilderTests {
             submissionComments: [],
             journalComments: [],
             shouts: [],
-            journals: []
+            journals: [],
+            announcements: []
         )
         #expect(records.isEmpty)
     }
@@ -99,7 +100,8 @@ struct BackgroundRefreshNotificationBuilderTests {
             submissionComments: [],
             journalComments: [],
             shouts: [],
-            journals: []
+            journals: [],
+            announcements: []
         )
 
         #expect(records.count == 2)
@@ -125,7 +127,8 @@ struct BackgroundRefreshNotificationBuilderTests {
             submissionComments: comments,
             journalComments: [],
             shouts: [],
-            journals: []
+            journals: [],
+            announcements: []
         )
 
         #expect(records.count == 2)
@@ -150,7 +153,8 @@ struct BackgroundRefreshNotificationBuilderTests {
             submissionComments: [],
             journalComments: comments,
             shouts: [],
-            journals: []
+            journals: [],
+            announcements: []
         )
 
         #expect(records.count == 2)
@@ -175,7 +179,8 @@ struct BackgroundRefreshNotificationBuilderTests {
             submissionComments: [],
             journalComments: [],
             shouts: shouts,
-            journals: []
+            journals: [],
+            announcements: []
         )
 
         #expect(records.count == 2)
@@ -201,7 +206,8 @@ struct BackgroundRefreshNotificationBuilderTests {
             submissionComments: [],
             journalComments: [],
             shouts: [],
-            journals: []
+            journals: [],
+            announcements: []
         )
 
         #expect(records.count == 3)
@@ -248,7 +254,8 @@ struct BackgroundRefreshNotificationBuilderTests {
             submissionComments: [],
             journalComments: [],
             shouts: [],
-            journals: []
+            journals: [],
+            announcements: []
         )
         #expect(records.map(\.dedupKey) == ["submission-1"])
         #expect(records.map(\.submissionPreviewJSON) == [nil])
@@ -262,7 +269,8 @@ struct BackgroundRefreshNotificationBuilderTests {
             submissionComments: [],
             journalComments: [],
             shouts: [],
-            journals: []
+            journals: [],
+            announcements: []
         )
         #expect(records.map(\.submissionPreviewJSON) == [nil])
     }
@@ -277,6 +285,76 @@ struct BackgroundRefreshNotificationBuilderTests {
         #expect(record.submissionPreviewJSON == nil)
     }
 
+    @Test func announcementRecordsOpenTheJournal() throws {
+        let announcements = [2, 1].map { id in
+            FAAnnouncementsSummary.Latest(id: id, title: "News \(id)",
+                                          url: URL(string: "https://www.furaffinity.net/journal/\(id)/")!)
+        }
+        let records = BackgroundRefreshManager.buildRecords(
+            submissions: [],
+            notes: [],
+            submissionComments: [],
+            journalComments: [],
+            shouts: [],
+            journals: [],
+            announcements: announcements
+        )
+        #expect(records.map(\.dedupKey) == ["announcement-1", "announcement-2"])
+        #expect(records.first?.title == "Fur Affinity")
+        #expect(records.first?.author == "")
+        #expect(records.first?.body == "📢 News 1")
+        #expect(records.first?.url == "https://www.furaffinity.net/journal/1/")
+    }
+
+    @Test func announcementAlsoNotifiedAsJournalPostsOnce() throws {
+        let announcement = FAAnnouncementsSummary.Latest(
+            id: 7, title: "News", url: URL(string: "https://www.furaffinity.net/journal/7/")!
+        )
+        let journal = FANotificationPreview(
+            id: 7, author: "fender", displayAuthor: "Fender", title: "News",
+            datetime: "now", naturalDatetime: "now", url: announcement.url
+        )
+        let records = BackgroundRefreshManager.buildRecords(
+            submissions: [],
+            notes: [],
+            submissionComments: [],
+            journalComments: [],
+            shouts: [],
+            journals: [journal],
+            announcements: [announcement]
+        )
+        #expect(records.map(\.dedupKey) == ["journal-7"])
+    }
+
+    private let latestAnnouncement = FAAnnouncementsSummary.Latest(
+        id: 7, title: "News", url: URL(string: "https://www.furaffinity.net/journal/7/")!
+    )
+
+    @Test func announcementHeaderAboveWatermark_isNew() {
+        let summary = FAAnnouncementsSummary(unreadCount: 3, latest: latestAnnouncement)
+        #expect(BackgroundRefreshManager.newAnnouncements(in: summary, after: 6) == [latestAnnouncement])
+    }
+
+    @Test func announcementHeaderAtWatermark_isNotNew() {
+        let summary = FAAnnouncementsSummary(unreadCount: 3, latest: latestAnnouncement)
+        #expect(BackgroundRefreshManager.newAnnouncements(in: summary, after: 7).isEmpty)
+    }
+
+    @Test func readAnnouncementHeader_isNotNew() {
+        let summary = FAAnnouncementsSummary(unreadCount: 0, latest: latestAnnouncement)
+        #expect(BackgroundRefreshManager.newAnnouncements(in: summary, after: 6).isEmpty)
+    }
+
+    @Test func dismissedAnnouncementHeader_isNotNew() {
+        let summary = FAAnnouncementsSummary(unreadCount: 3, latest: nil)
+        #expect(BackgroundRefreshManager.newAnnouncements(in: summary, after: 6).isEmpty)
+    }
+
+    @Test func zeroAnnouncementWatermark_seedsWithoutNotifying() {
+        let summary = FAAnnouncementsSummary(unreadCount: 3, latest: latestAnnouncement)
+        #expect(BackgroundRefreshManager.newAnnouncements(in: summary, after: 0).isEmpty)
+    }
+
     @Test func recordsAreOrderedOldestToNewestWithinEachCategory() throws {
         // Feed order is newest-first; buildRecords must sort each category ascending by
         // id so the queue is delivered oldest → newest (newest ends up on top).
@@ -288,7 +366,8 @@ struct BackgroundRefreshNotificationBuilderTests {
             submissionComments: [],
             journalComments: [],
             shouts: [],
-            journals: []
+            journals: [],
+            announcements: []
         )
 
         #expect(records.map(\.dedupKey) == [
@@ -309,7 +388,8 @@ struct BackgroundRefreshNotificationBuilderTests {
             submissionComments: [],
             journalComments: [],
             shouts: [],
-            journals: []
+            journals: [],
+            announcements: []
         )
 
         #expect(records.map(\.needsBlur) == [false, true, true])
@@ -327,7 +407,8 @@ struct BackgroundRefreshNotificationBuilderTests {
             submissionComments: [],
             journalComments: [],
             shouts: [],
-            journals: journals
+            journals: journals,
+            announcements: []
         )
 
         #expect(records.count == 2)
@@ -353,7 +434,8 @@ struct BackgroundRefreshNotificationBuilderTests {
             submissionComments: [],
             journalComments: [],
             shouts: [],
-            journals: []
+            journals: [],
+            announcements: []
         )
 
         #expect(records.count == 2)
@@ -373,7 +455,8 @@ struct BackgroundRefreshNotificationBuilderTests {
             submissionComments: [],
             journalComments: [],
             shouts: [],
-            journals: []
+            journals: [],
+            announcements: []
         )
 
         #expect(records.isEmpty)
@@ -393,7 +476,8 @@ struct BackgroundRefreshNotificationBuilderTests {
             submissionComments: [subComment],
             journalComments: [journalComment],
             shouts: [shout],
-            journals: [journal]
+            journals: [journal],
+            announcements: []
         )
 
         #expect(records.map(\.title) == ["Alice", "Bob", "Carol", "Dave", "Eve", "Alice"])

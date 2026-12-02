@@ -364,8 +364,35 @@ public class OnlineFASession: FASession {
             submissionComments: submissionCommentHeaders,
             journalComments: journalCommentHeaders,
             shouts: shoutHeaders,
-            journals: journalHeaders
+            journals: journalHeaders,
+            announcements: page.announcementsSummary
         )
+    }
+    
+    // MARK: - Announcements
+    public func announcements() async throws -> FAAnnouncements {
+        try await announcements(method: .GET, parameters: [])
+    }
+    
+    public func markAllAnnouncementsRead(_ current: FAAnnouncements) async throws -> FAAnnouncements {
+        let url = FAURLs.announcementsUrl
+        let key = try current.markAllReadKey.unwrap()
+        let result = try await announcements(method: .POST, parameters: [
+            URLQueryItem(name: "key", value: key),
+            URLQueryItem(name: "mark_all_read", value: "1"),
+        ])
+        guard result.unreadCount == 0 else {
+            throw Error.parsingError(sourceUrl: url, underlyingError: nil)
+        }
+        return result
+    }
+    
+    private func announcements(method: HTTPMethod, parameters: [URLQueryItem]) async throws -> FAAnnouncements {
+        let url = FAURLs.announcementsUrl
+        let data = try await dataSource.httpData(from: url, cookies: cookies, method: method, parameters: parameters)
+        let announcements = try await make(FAAnnouncements.self, with: data, url: url)
+        logger.info("Got \(announcements.announcements.count) announcements, \(announcements.unreadCount) unread")
+        return announcements
     }
     
     // MARK: - Users
