@@ -258,12 +258,9 @@ class Model: NotificationsNuker, NotificationsDeleter {
 
         let refetched = Dictionary(latestSubmissions.map { ($0.sid, $0) }, uniquingKeysWith: { first, _ in first })
         let existing = (submissionPreviews ?? []).map { refetched[$0.sid] ?? $0 }
-        if !newSubmissions.isEmpty {
-            submissionPreviews = OrderedSet(newSubmissions).appending(contentsOf: existing)
-        } else if submissionPreviews == nil {
-            submissionPreviews = []
-        } else if submissionPreviews?.elements != existing {
-            submissionPreviews = OrderedSet(existing)
+        let updated = newSubmissions.appending(contentsOf: existing)
+        if submissionPreviews != updated {
+            submissionPreviews = updated
         }
         return newSubmissions.count
     }
