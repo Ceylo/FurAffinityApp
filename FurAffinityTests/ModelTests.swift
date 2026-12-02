@@ -191,6 +191,18 @@ struct ModelTests {
         #expect(model.submissionPreviews?[1].blockReasons == [.tags(["x"])])
     }
 
+    @Test func fetchSubmissionPreviews_hidesStagedRowWhoseRefetchChanged() async throws {
+        let (model, mock) = try await makeModelWithSubmissions([3, 2, 1])
+        model.stageSubmissionPreviewsDeletion([model.submissionPreviews![0]])
+        mock.mockSubmissionPreviews[0] = makeSubmission(id: 3, blockReasons: [.user])
+
+        _ = try await model.fetchSubmissionPreviews()
+        #expect(model.submissionPreviews?.map(\.sid) == [2, 1])
+
+        model.submissionDeletion.undo()
+        #expect(model.submissionPreviews?.map(\.sid) == [3, 2, 1])
+    }
+
     @Test func undoSubmissionDeletion_restoresOrder() async throws {
         let (model, mock) = try await makeModelWithSubmissions([4, 3, 2, 1])
         model.stageSubmissionPreviewsDeletion([model.submissionPreviews![1], model.submissionPreviews![3]])

@@ -253,7 +253,7 @@ class Model: NotificationsNuker, NotificationsDeleter {
         let newSubmissions = OrderedSet(latestSubmissions)
             .filter { $0.sid > lastKnownSid }
         // We also take into account any preview deletion that may have happened since the fetch started
-            .filter { preview in !submissionDeletion.hides { $0 == preview } }
+            .filter { preview in !submissionDeletion.hides { $0.sid == preview.sid } }
         submissionDeletion.fetchApplied()
 
         let refetched = Dictionary(latestSubmissions.map { ($0.sid, $0) }, uniquingKeysWith: { first, _ in first })
