@@ -54,20 +54,4 @@ extension FASubmissionPreview: Comparable {
     }
 }
 
-extension FASubmissionPreview: Codable {
-    public init(from decoder: Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
-        self.init(
-            sid: try container.decode(Int.self, forKey: .sid),
-            url: try container.decode(URL.self, forKey: .url),
-            thumbnailUrl: try container.decode(URL.self, forKey: .thumbnailUrl),
-            thumbnailWidthOnHeightRatio: try container.decode(Float.self, forKey: .thumbnailWidthOnHeightRatio),
-            title: try container.decode(String.self, forKey: .title),
-            author: try container.decode(String.self, forKey: .author),
-            displayAuthor: try container.decode(String.self, forKey: .displayAuthor),
-            rating: try container.decode(Rating.self, forKey: .rating),
-            // Absent from previews stored before blocklists were parsed.
-            blockReasons: try container.decodeIfPresent([FABlockReason].self, forKey: .blockReasons) ?? []
-        )
-    }
-}
+extension FASubmissionPreview: Codable {}
