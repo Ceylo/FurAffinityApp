@@ -26,6 +26,11 @@ Never on the PC, by design: `profile.sh` and `run.sh --profile` (the timings wou
 measure the PC), `check-crash-reporting.sh` (it verifies the arm64 build) and
 `start-emulator.sh`.
 
+For a stuck or worn-out emulator, use `remote-emulator.sh restart --cold`. It kills the
+emulator over ssh, not through its adb or console: a stuck emulator ignores those, and
+`emu kill` can leave the next boot `offline`. A force-kill saves no snapshot: `down` keeps
+`emu kill` because it is the only stop that saves one.
+
 Each worktree's debug app needs its own FA login on the PC too, as on any emulator.
 
 ## The PC, as set up
@@ -57,7 +62,13 @@ Windows with an Intel CPU. Everything under the user account; the SDK is
   rem adb spawned by the emulator inherits this log handle and outlives it, so each run gets its own file.
   set LOG=%USERPROFILE%\fa-emulator-logs\%RANDOM%%RANDOM%.log
   mkdir "%USERPROFILE%\fa-emulator-logs" 2>nul
-  "%LOCALAPPDATA%\Android\Sdk\emulator\emulator.exe" -avd fa-x86 -no-boot-anim -gpu host -memory 4096 %* > "%LOG%" 2>&1
+  rem schtasks /run takes no arguments: remote-emulator.sh restart --cold leaves this one-shot flag instead.
+  set EXTRA=
+  if exist "%USERPROFILE%\fa-emulator-cold" (
+    del "%USERPROFILE%\fa-emulator-cold"
+    set EXTRA=-no-snapshot-load
+  )
+  "%LOCALAPPDATA%\Android\Sdk\emulator\emulator.exe" -avd fa-x86 -no-boot-anim -gpu host -memory 4096 %EXTRA% %* > "%LOG%" 2>&1
   ```
 
   One log per run because the adb server the emulator spawns inherits its stdout handle
