@@ -207,9 +207,8 @@ compiles it: for Android (`os(Android)` true) and for the Darwin bridge (`os(And
   `content:` label, so type-erase the generic parameter instead (see
   `ScrollToItemModifier`).
 - **State property wrappers are matched by attribute name.** skipstone emits a bridged
-  view's `Java_initState_<name>` from the literal attribute (`@State`, `@AppStorage`, …)
-  — and the fork's runtime loop, for a view with private state, lists only the view's
-  own fields, never walking into a custom `DynamicProperty` — so a wrapper of your own gets no Compose state and neither persists nor recomposes,
+  view's `Java_initState_<name>` from the literal attribute (`@State`, `@AppStorage`, …),
+  so a wrapper of your own gets no Compose state and neither persists nor recomposes,
   silently; wrapping or typealiasing `AppStorage` does not help. A custom wrapper works
   if it **owns its own box**: `AndroidDefault.swift` keeps a static
   `BridgedAppStorageBox` per key (public skip-fuse-ui API), which suits process-lived
@@ -255,5 +254,5 @@ grep -l Java_initState_ \
 ```
 
 The second `*/*` covers FAKit's bridges (`fakit/FAKit`) as well as the app's.
-A view with private state takes the fork's runtime path instead, and has no
-`Java_initState_`: grep it for `Swift_dynamicPropertyKinds`.
+A private property's helpers reach it through `Java_bridgedProperty(self, "_<name>")`
+instead of `$<name>`.

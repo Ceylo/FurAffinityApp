@@ -9,7 +9,7 @@
 | `Ceylo/skip-foundation` | Android `UserDefaults` storing arrays and dictionaries; `JSONSerialization` keeping characters outside the BMP ([below](#why-skip-foundation-is-forked)) |
 | `Ceylo/skip-web` | dependency identity only: it must name `Ceylo/skip-ui` and `Ceylo/skip-fuse-ui`, no source changes |
 | `Ceylo/skip-bridge`, `Ceylo/skip-model`, `Ceylo/skip-android-bridge`, `Ceylo/skip-fuse` | dependency identity only, like skip-web: each names the forks above it, so the graph has one `skip-foundation` |
-| `skipstone` (local only, [private-state.md](private-state.md)) | bridges private state: `Evaluate` syncs state found at runtime by SkipSwiftUI rather than per-name helpers |
+| `skipstone` (local only, [private-state.md](private-state.md)) | bridges private state: the per-name helpers reach a private property through SkipSwiftUI's by-label lookup (skip #757) |
 
 Which commit is which patch, and where each stands upstream, is the inventory in
 [upstreaming.md](upstreaming.md), along with the gates each project sets for a PR.

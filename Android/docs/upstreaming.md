@@ -324,9 +324,9 @@ skiptools/skip, so a generator patch goes to `Ceylo/skip` (topic branches only, 
 The first attempt, hybrid generation (skip-fuse-ui #151 + skipstone #282), was closed on
 2026-11-02 for the much smaller by-name pair: skip-fuse-ui #165 (merged 2026-12-01, in
 1.20.0) and skipstone #316, reopened after the archive as skip #757. The app-side fork
-set `Scripts/Android/skip-forks.sh` points at, `SkipForks/wt/upstream-private-state-app/`,
-still carries the hybrid patch on skip 1.9.12; `wt/private-state-by-name-app/` carries
-the by-name one. Both go away once a skip release ships #757.
+set `Scripts/Android/skip-forks.sh` points at, `SkipForks/wt/private-state-by-name-app/`,
+carries the by-name pair on the app's pins ([private-state.md](private-state.md#how-it-is-wired));
+it goes away once a skip release ships #757.
 
 ### Gates
 
