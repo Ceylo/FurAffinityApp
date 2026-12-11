@@ -3,6 +3,7 @@
 //  FurAffinityTests
 //
 
+import Defaults
 import FAKit
 import Foundation
 import Testing
@@ -17,7 +18,8 @@ struct ModelTests {
         id: Int = 1,
         author: String = "author",
         display: String? = nil,
-        title: String = "Submission Title"
+        title: String = "Submission Title",
+        blockReasons: [FABlockReason] = []
     ) -> FASubmissionPreview {
         .init(
             sid: id,
@@ -27,7 +29,8 @@ struct ModelTests {
             title: title,
             author: author,
             displayAuthor: display ?? author.capitalized,
-            rating: .general
+            rating: .general,
+            blockReasons: blockReasons
         )
     }
 
@@ -157,7 +160,7 @@ struct ModelTests {
         model.stageSubmissionPreviewsDeletion([staged])
 
         #expect(model.submissionPreviews?.map(\.sid) == [3, 1])
-        #expect(model.stagedSubmissionPreviewsDeletion == [staged])
+        #expect(model.submissionDeletion.staged == [staged])
         try await Task.sleep(nanoseconds: 100_000_000)
         #expect(mock.deletedSubmissionPreviewBatches.isEmpty)
     }
@@ -172,40 +175,66 @@ struct ModelTests {
         _ = try await model.fetchSubmissionPreviews()
 
         #expect(model.submissionPreviews?.map(\.sid) == [2, 1])
-        #expect(model.stagedSubmissionPreviewsDeletion == [staged])
+        #expect(model.submissionDeletion.staged == [staged])
     }
 
-    @Test func undoStagedSubmissionPreviewsDeletion_restoresOrder() async throws {
+    @Test func fetchSubmissionPreviews_refreshesExistingRows() async throws {
+        let (model, mock) = try await makeModelWithSubmissions([3, 2, 1])
+        mock.mockSubmissionPreviews = [
+            makeSubmission(id: 3),
+            makeSubmission(id: 2, blockReasons: [.tags(["x"])]),
+            makeSubmission(id: 1),
+        ]
+
+        _ = try await model.fetchSubmissionPreviews()
+
+        #expect(model.submissionPreviews?.map(\.sid) == [3, 2, 1])
+        #expect(model.submissionPreviews?[1].blockReasons == [.tags(["x"])])
+    }
+
+    @Test func fetchSubmissionPreviews_hidesStagedRowWhoseRefetchChanged() async throws {
+        let (model, mock) = try await makeModelWithSubmissions([3, 2, 1])
+        model.stageSubmissionPreviewsDeletion([model.submissionPreviews![0]])
+        mock.mockSubmissionPreviews[0] = makeSubmission(id: 3, blockReasons: [.user])
+
+        _ = try await model.fetchSubmissionPreviews()
+        #expect(model.submissionPreviews?.map(\.sid) == [2, 1])
+
+        model.submissionDeletion.undo()
+        #expect(model.submissionPreviews?.map(\.sid) == [3, 2, 1])
+    }
+
+    @Test func undoSubmissionDeletion_restoresOrder() async throws {
         let (model, mock) = try await makeModelWithSubmissions([4, 3, 2, 1])
         model.stageSubmissionPreviewsDeletion([model.submissionPreviews![1], model.submissionPreviews![3]])
         #expect(model.submissionPreviews?.map(\.sid) == [4, 2])
 
-        model.undoStagedSubmissionPreviewsDeletion()
+        model.submissionDeletion.undo()
 
         #expect(model.submissionPreviews?.map(\.sid) == [4, 3, 2, 1])
-        #expect(model.stagedSubmissionPreviewsDeletion.isEmpty)
-        #expect(model.commitStagedSubmissionPreviewsDeletion() == nil)
+        #expect(model.submissionDeletion.staged.isEmpty)
+        #expect(model.submissionDeletion.commit() == nil)
         #expect(mock.deletedSubmissionPreviewBatches.isEmpty)
     }
 
-    @Test func commitStagedSubmissionPreviewsDeletion_callsSession() async throws {
+    @Test func commitSubmissionDeletion_callsSession() async throws {
         let (model, mock) = try await makeModelWithSubmissions([3, 2, 1])
         let staged = model.submissionPreviews![1]
         model.stageSubmissionPreviewsDeletion([staged])
 
-        await model.commitStagedSubmissionPreviewsDeletion()?.value
+        await model.submissionDeletion.commit()?.value
 
         #expect(mock.deletedSubmissionPreviewBatches == [[staged]])
-        #expect(model.stagedSubmissionPreviewsDeletion.isEmpty)
+        #expect(model.submissionDeletion.staged.isEmpty)
         #expect(model.submissionPreviews?.map(\.sid) == [3, 1])
     }
 
-    @Test func commitStagedSubmissionPreviewsDeletion_rollsBackOnFailure() async throws {
+    @Test func commitSubmissionDeletion_rollsBackOnFailure() async throws {
         let (model, mock) = try await makeModelWithSubmissions([3, 2, 1])
         mock.shouldDeleteFail = true
         model.stageSubmissionPreviewsDeletion([model.submissionPreviews![1]])
 
-        await model.commitStagedSubmissionPreviewsDeletion()?.value
+        await model.submissionDeletion.commit()?.value
 
         #expect(mock.deletedSubmissionPreviewBatches.count == 1)
         #expect(model.submissionPreviews?.map(\.sid) == [3, 2, 1])
@@ -213,22 +242,22 @@ struct ModelTests {
 
     @Test func stageSubmissionPreviewsDeletion_commitsAfterUndoDelay() async throws {
         let (model, mock) = try await makeModelWithSubmissions([3, 2, 1])
-        model.stagedDeletionUndoDelay = .seconds(1)
+        model.submissionDeletion.undoDelay = .seconds(1)
         let undone = model.submissionPreviews![0]
         let staged = model.submissionPreviews![1]
 
         // An undone batch's countdown must not commit the next one early. Nothing
         // suspends before the await, so its timer runs with `staged` already staged.
         model.stageSubmissionPreviewsDeletion([undone])
-        let undoneTimer = model.stagedDeletionCommitTimer
-        model.undoStagedSubmissionPreviewsDeletion()
+        let undoneTimer = model.submissionDeletion.commitTimer
+        model.submissionDeletion.undo()
         model.stageSubmissionPreviewsDeletion([staged])
         await undoneTimer?.value
         #expect(mock.deletedSubmissionPreviewBatches.isEmpty)
 
-        await model.stagedDeletionCommitTimer?.value
+        await model.submissionDeletion.commitTimer?.value
         #expect(mock.deletedSubmissionPreviewBatches == [[staged]])
-        #expect(model.stagedSubmissionPreviewsDeletion.isEmpty)
+        #expect(model.submissionDeletion.staged.isEmpty)
     }
 
     @Test func stageSubmissionPreviewsDeletion_commitsPreviousBatch() async throws {
@@ -241,8 +270,140 @@ struct ModelTests {
         try await Task.sleep(nanoseconds: 100_000_000)
 
         #expect(mock.deletedSubmissionPreviewBatches == [[first]])
-        #expect(model.stagedSubmissionPreviewsDeletion == [second])
+        #expect(model.submissionDeletion.staged == [second])
         #expect(model.submissionPreviews?.map(\.sid) == [2])
+    }
+
+    private func makeNotification(id: Int) -> FANotificationPreview {
+        .init(
+            id: id,
+            author: "author",
+            displayAuthor: "Author",
+            title: "Title \(id)",
+            datetime: "on Apr 30, 2023 09:50 PM",
+            naturalDatetime: "a few seconds ago",
+            url: URL(string: "https://www.furaffinity.net/view/\(1000 + id)/#cid:\(id)")!
+        )
+    }
+
+    private func makeModelWithNotifications() async throws -> (Model, MockFASession) {
+        let mock = MockFASession(mockNotificationPreviews: .init(
+            submissionComments: [makeNotification(id: 1)],
+            journalComments: [makeNotification(id: 2)],
+            shouts: [4, 5, 6, 7].map(makeNotification),
+            journals: [makeNotification(id: 3)]
+        ))
+        let model = Model()
+        try await model.setSession(mock)
+        return (model, mock)
+    }
+
+    @Test func commitNotificationsDeletion_callsMatchingSessionMethod() async throws {
+        let (model, mock) = try await makeModelWithNotifications()
+        let notifications = try #require(model.notificationPreviews)
+
+        for kind in NotificationKind.allCases {
+            model.stageNotificationsDeletion([notifications[kind][0]], of: kind)
+            await model.notificationDeletion.commit()?.value
+        }
+
+        #expect(mock.deletedNotificationBatches == NotificationKind.allCases.map {
+            .init(kind: $0, previews: [notifications[$0][0]])
+        })
+        #expect(model.notificationPreviews?.shouts.map(\.id) == [5, 6, 7])
+        #expect(model.notificationPreviews?.submissionComments.isEmpty == true)
+    }
+
+    @Test func undoNotificationsDeletion_restoresOrderInSection() async throws {
+        let (model, mock) = try await makeModelWithNotifications()
+        let shouts = try #require(model.notificationPreviews?.shouts)
+
+        model.stageNotificationsDeletion([shouts[1], shouts[3]], of: .shout)
+        #expect(model.notificationPreviews?.shouts.map(\.id) == [4, 6])
+        model.notificationDeletion.undo()
+
+        #expect(model.notificationPreviews?.shouts.map(\.id) == [4, 5, 6, 7])
+        #expect(model.notificationPreviews?.journals.map(\.id) == [3])
+        #expect(mock.deletedNotificationBatches.isEmpty)
+    }
+
+    @Test func fetchNotificationPreviews_doesNotBringBackStagedRows() async throws {
+        let (model, mock) = try await makeModelWithNotifications()
+        let shout = try #require(model.notificationPreviews?.shouts.first)
+
+        model.stageNotificationsDeletion([shout], of: .shout)
+        // FA renews `naturalDatetime` on every fetch.
+        mock.mockNotificationPreviews = mock.mockNotificationPreviews.mapSections { _, section in
+            section.map {
+                FANotificationPreview(id: $0.id, author: $0.author, displayAuthor: $0.displayAuthor,
+                                      title: $0.title, datetime: $0.datetime,
+                                      naturalDatetime: "a minute ago", url: $0.url)
+            }
+        }
+        try await model.fetchNotificationPreviews()
+
+        #expect(model.notificationPreviews?.shouts.map(\.id) == [5, 6, 7])
+        #expect(mock.deletedNotificationBatches.isEmpty)
+    }
+
+    private func makeAnnouncement(id: Int, unread: Bool) -> FAAnnouncement {
+        .init(id: id, title: "Announcement \(id)", author: "fender", displayAuthor: "Fender",
+              datetime: "now", naturalDatetime: "now",
+              unread: unread,
+              url: URL(string: "https://www.furaffinity.net/journal/\(id)/")!)
+    }
+
+    private func makeModelWithAnnouncements(failingMarkRead: Bool = false) async throws -> (Model, MockFASession) {
+        let mock = MockFASession()
+        mock.mockAnnouncements = FAAnnouncements(
+            announcements: [makeAnnouncement(id: 3, unread: true), makeAnnouncement(id: 2, unread: true),
+                            makeAnnouncement(id: 1, unread: false)],
+            markAllReadKey: "key"
+        )
+        mock.mockNotificationPreviews = FANotificationPreviews(
+            submissionComments: [], journalComments: [], shouts: [], journals: [],
+            announcements: mock.mockAnnouncements.summary
+        )
+        mock.shouldMarkAnnouncementsReadFail = failingMarkRead
+        let model = Model()
+        try await model.setSession(mock)
+        return (model, mock)
+    }
+
+    @Test func unreadAnnouncements_countInNotificationBadge() async throws {
+        let (model, mock) = try await makeModelWithAnnouncements()
+        #expect(model.announcementsSummary?.unreadCount == 2)
+        #expect(model.displayedNotificationCount == 2)
+        #expect(mock.announcementsRequests == 0)
+    }
+
+    @Test func notificationsWithoutAnnouncementHeader_keepLastTitle() async throws {
+        let (model, mock) = try await makeModelWithAnnouncements()
+        mock.mockNotificationPreviews = FANotificationPreviews(
+            submissionComments: [], journalComments: [], shouts: [], journals: [],
+            announcements: .init(unreadCount: 1, latest: nil)
+        )
+        try await model.fetchNotificationPreviews()
+        #expect(model.announcementsSummary?.unreadCount == 1)
+        #expect(model.announcementsSummary?.latest?.title == "Announcement 3")
+    }
+
+    @Test func markAllAnnouncementsRead_clearsBadge() async throws {
+        let (model, _) = try await makeModelWithAnnouncements()
+        try await model.fetchAnnouncements()
+        await model.markAllAnnouncementsRead()
+        #expect(model.announcementsSummary?.unreadCount == 0)
+        #expect(model.displayedNotificationCount == 0)
+        #expect(model.errorStorage.error == nil)
+    }
+
+    @Test func markAllAnnouncementsRead_rollsBackOnFailure() async throws {
+        let (model, _) = try await makeModelWithAnnouncements(failingMarkRead: true)
+        try await model.fetchAnnouncements()
+        await model.markAllAnnouncementsRead()
+        #expect(model.announcementsSummary?.unreadCount == 2)
+        #expect(model.displayedNotificationCount == 2)
+        #expect(model.errorStorage.error != nil)
     }
 
     @Test func defaultsWriteFromBackgroundDoesNotCrashModelObservers() async {
@@ -271,5 +432,88 @@ struct ModelTests {
         // Keep observers alive across the write. Reaching here without aborting
         // means the event was delivered safely on the main actor.
         withExtendedLifetime(model) {}
+    }
+
+    // MARK: - FA+ invitation
+}
+
+@MainActor @Suite(.serialized)
+struct ModelFAPlusTests {
+    @Test func checkFAPlus_invitesThenStaysQuietAfterDismissal() async throws {
+        let keys: [Defaults.Keys] = [.faPlusFirstLaunch, .faPlusLastCheck, .faPlusLastStatus,
+                                     .faPlusInvitationLastDismissal, .faPlusLearnMoreTapped]
+        defer { Defaults.reset(keys) }
+        let day: TimeInterval = 24 * 3600
+        let now = Date()
+        Defaults.reset(keys)
+        Defaults[.faPlusFirstLaunch] = now.addingTimeInterval(-8 * day)
+
+        let mock = MockFASession()
+        mock.mockFAPlusStatus = .inactive
+        let model = Model()
+        try await model.setSession(mock)
+        #expect(model.faPlusOverlay == .invitation)
+        #expect(model.faPlusLastStatus == .inactive)
+
+        model.dismissFAPlusOverlay(now: now.addingTimeInterval(10 * day))
+        #expect(model.faPlusOverlay == nil)
+
+        let relaunched = Model()
+        try await relaunched.setSession(mock)
+        await relaunched.checkFAPlus(now: now.addingTimeInterval(31 * day))
+        #expect(relaunched.faPlusOverlay == nil)
+        await relaunched.checkFAPlus(now: now.addingTimeInterval(41 * day))
+        #expect(relaunched.faPlusOverlay == .invitation)
+    }
+
+    @Test func learnAboutFAPlus_rechecksOnTheNextForeground() async throws {
+        let keys: [Defaults.Keys] = [.faPlusFirstLaunch, .faPlusLastCheck, .faPlusLastStatus,
+                                     .faPlusInvitationLastDismissal, .faPlusLearnMoreTapped]
+        defer { Defaults.reset(keys) }
+        Defaults.reset(keys)
+        Defaults[.faPlusFirstLaunch] = Date().addingTimeInterval(-8 * 24 * 3600)
+
+        let mock = MockFASession()
+        mock.mockFAPlusStatus = .inactive
+        let model = Model()
+        try await model.setSession(mock)
+        #expect(model.faPlusOverlay == .invitation)
+
+        model.learnAboutFAPlus()
+        mock.mockFAPlusStatus = .active
+        await model.checkFAPlus()
+        #expect(model.faPlusOverlay == .thanks)
+    }
+
+    @Test func refreshFAPlusStatus_fetchesOnceADayUnlessForced() async throws {
+        let keys: [Defaults.Keys] = [.faPlusFirstLaunch, .faPlusLastCheck, .faPlusLastStatus,
+                                     .faPlusLastStatusDate, .faPlusInvitationLastDismissal,
+                                     .faPlusLearnMoreTapped]
+        defer { Defaults.reset(keys) }
+        Defaults.reset(keys)
+
+        let mock = MockFASession()
+        let model = Model()
+        try await model.setSession(mock)
+        await model.refreshFAPlusStatus()
+        #expect(model.faPlusStatusFetch == .failed)
+        #expect(model.faPlusLastStatus == nil)
+
+        mock.mockFAPlusStatus = .active
+        await model.refreshFAPlusStatus()
+        #expect(model.faPlusStatusFetch == .idle)
+        #expect(model.faPlusLastStatus == .active)
+        let requests = mock.faPlusStatusRequests
+
+        await model.refreshFAPlusStatus()
+        #expect(mock.faPlusStatusRequests == requests)
+
+        mock.mockFAPlusStatus = .inactive
+        await model.refreshFAPlusStatus(force: true)
+        #expect(model.faPlusLastStatus == .inactive)
+
+        Defaults[.faPlusLastStatusDate] = Date().addingTimeInterval(-25 * 3600)
+        await model.refreshFAPlusStatus()
+        #expect(mock.faPlusStatusRequests == requests + 2)
     }
 }

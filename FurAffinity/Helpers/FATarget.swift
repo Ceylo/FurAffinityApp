@@ -17,6 +17,7 @@ enum FATarget: Hashable {
     case favorites(url: URL)
     case journals(url: URL)
     case watchlist(url: URL)
+    case announcements
     case submissionMetadata(FASubmission.Metadata, resolution: String?)
 }
 
@@ -41,6 +42,7 @@ extension FATarget {
         let favoritesRegex = #//favorites/.+/#          // https://www.furaffinity.net/favorites/xxx
         let journalsRegex = #//journals/.+/#            // https://www.furaffinity.net/journals/xxx/
         let watchlistRegex = #//watchlist/[toby]{2}/.+/#// https://www.furaffinity.net/watchlist/by/xxx/
+        let announcementsRegex = #/^/announcements/?$/#  // https://www.furaffinity.net/announcements/
         
         switch components.path {
         case submissionRegex:
@@ -59,6 +61,8 @@ extension FATarget {
             self = .journals(url: url)
         case watchlistRegex:
             self = .watchlist(url: url)
+        case announcementsRegex:
+            self = .announcements
         default:
             return nil
         }

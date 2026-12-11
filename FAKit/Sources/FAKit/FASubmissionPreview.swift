@@ -17,10 +17,11 @@ public struct FASubmissionPreview: Hashable, Identifiable, Sendable {
     public let author: String
     public let displayAuthor: String
     public var id: Int { sid }
-    public let dynamicThumbnail: DynamicThumbnail
+    public var dynamicThumbnail: DynamicThumbnail { .init(thumbnailUrl: thumbnailUrl) }
     public let rating: Rating
+    public let blockReasons: [FABlockReason]
 
-    public init(sid: Int, url: URL, thumbnailUrl: URL, thumbnailWidthOnHeightRatio: Float, title: String, author: String, displayAuthor: String, rating: Rating) {
+    public init(sid: Int, url: URL, thumbnailUrl: URL, thumbnailWidthOnHeightRatio: Float, title: String, author: String, displayAuthor: String, rating: Rating, blockReasons: [FABlockReason] = []) {
         self.sid = sid
         self.url = url
         self.thumbnailUrl = thumbnailUrl
@@ -28,8 +29,8 @@ public struct FASubmissionPreview: Hashable, Identifiable, Sendable {
         self.title = title
         self.author = author
         self.displayAuthor = displayAuthor
-        self.dynamicThumbnail = .init(thumbnailUrl: thumbnailUrl)
         self.rating = rating
+        self.blockReasons = blockReasons
     }
 }
 
@@ -42,7 +43,8 @@ public extension FASubmissionPreview {
                   title: submission.title,
                   author: submission.author,
                   displayAuthor: submission.displayAuthor,
-                  rating: submission.rating)
+                  rating: submission.rating,
+                  blockReasons: submission.blockReasons)
     }
 }
 
@@ -51,3 +53,5 @@ extension FASubmissionPreview: Comparable {
         lhs.sid < rhs.sid
     }
 }
+
+extension FASubmissionPreview: Codable {}

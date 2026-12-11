@@ -13,6 +13,16 @@
          process down. Normal (install-time) permission — never requested at runtime. -->
     <uses-permission android:name="android.permission.VIBRATE" />
 
+    <!-- The background refresh's notifications; asked for at the first logged-in launch
+         (API 33+). -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <!-- Keeps the background refresh's job scheduled across reboots (setPersisted). -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+
     <!-- allowBackup is off deliberately: there are no backup rules, so the WebView's
          cookie jar — the FA auth cookies and cf_clearance — would otherwise be eligible
          for Google cloud backup, and restoring it onto another device would hand over a
@@ -27,9 +37,12 @@
              DSN and the user hasn't opted out. -->
         <meta-data android:name="io.sentry.auto-init" android:value="false" />
 
+        <!-- singleTop: a notification group's summary opens the plain launcher intent, which
+             otherwise stacks a second, fresh activity on a task a notification tap started. -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
+            android:launchMode="singleTop"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|mnc|colorMode|density|fontScale|fontWeightAdjustment|keyboard|layoutDirection|locale|mcc|navigation|smallestScreenSize|touchscreen|uiMode"
             android:theme="@style/Theme.AppCompat.DayNight.NoActionBar"
             android:windowSoftInputMode="adjustResize">
@@ -38,6 +51,23 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- The background refresh. See FABackgroundRefreshJobService.kt. -->
+        <service
+            android:name=".FABackgroundRefreshJobService"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
+        <!-- Exported, as Media3 requires: the system UI and media buttons bind to
+             the session through it. -->
+        <service
+            android:name=".FAAudioPlaybackService"
+            android:exported="true"
+            android:foregroundServiceType="mediaPlayback">
+            <intent-filter>
+                <action android:name="androidx.media3.session.MediaSessionService" />
+            </intent-filter>
+        </service>
 
         <!-- Shared files live in the app cache, which no other app may read directly;
              FAMediaBridge stages them here and shares a content:// URI. -->

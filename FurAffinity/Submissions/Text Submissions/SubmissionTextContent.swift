@@ -18,6 +18,7 @@ struct SubmissionTextContent: View {
     var textContent: FASubmission.TextContent
     var thumbnail: DynamicThumbnail?
     var thumbnailWidthOnHeightRatio: Float?
+    var blockReasons: [FABlockReason]
     @Binding var documentFileUrl: URL?
     var downloadDocument: (_ url: URL) async throws -> Data
 
@@ -25,6 +26,15 @@ struct SubmissionTextContent: View {
     @State private var readerContent: StoryReaderView.Content?
     /// Extracted once, reused so re-opening doesn't re-download or re-parse.
     @State private var loadedContent: StoryReaderView.Content?
+    @State private var isCoverRevealed = false
+
+    #if os(Android)
+    private static let glyphSize: CGFloat = 18 // Material 3's button icon
+    #else
+    private static let glyphSize: CGFloat = 17
+    #endif
+
+    private var isLocked: Bool { !blockReasons.isEmpty && !isCoverRevealed }
 
     private var coverUrl: URL {
         textContent.renderedPreviewUrl
@@ -39,6 +49,7 @@ struct SubmissionTextContent: View {
                 allowZoomableSheet: false,
                 fullResolutionMediaFileUrl: .constant(nil)
             )
+            .blockedContent(blockReasons, revealable: true, onReveal: { isCoverRevealed = true })
             .overlay {
                 if isDownloading {
                     ZStack {
@@ -67,26 +78,29 @@ struct SubmissionTextContent: View {
                                 .controlSize(.small)
                         } else {
                             Image(systemName: "book")
+                                #if os(Android)
+                                .resizable()
+                                #endif
                         }
                     }
-                    .frame(width: 17, height: 17)
+                    .frame(width: Self.glyphSize, height: Self.glyphSize)
                     Text(isDownloading ? "Downloading…" : "Read story")
                 }
             }
             .controlSize(.large)
-            .applying {
-                if #available(iOS 26, *) {
-                    $0.buttonStyle(.glassProminent)
-                } else {
-                    $0.buttonStyle(.borderedProminent)
-                }
-            }
-            .disabled(isDownloading)
+            .buttonStyle(.glassProminent)
+            .disabled(isDownloading || isLocked)
             .padding(.horizontal, 10)
         }
+        #if os(Android)
+        .fullScreenCover(item: $readerContent) { content in
+            StoryReaderView(title: title, content: content)
+        }
+        #else
         .sheet(item: $readerContent) { content in
             StoryReaderView(title: title, content: content)
         }
+        #endif
     }
 
     private func readStory() {
@@ -135,6 +149,7 @@ struct SubmissionTextContent: View {
             textContent: text,
             thumbnail: nil,
             thumbnailWidthOnHeightRatio: nil,
+            blockReasons: [],
             documentFileUrl: .constant(nil),
             downloadDocument: { try await OfflineFASession.default.file(at: $0) }
         )

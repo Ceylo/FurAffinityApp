@@ -5,8 +5,6 @@
 //  Created by Ceylo on 15/04/2023.
 //
 
-#if !FA_SKIP_MODULE
-
 import SwiftUI
 
 struct RemoteNotificationsView: View {
@@ -17,12 +15,21 @@ struct RemoteNotificationsView: View {
             if let notifications = model.notificationPreviews {
                 NotificationsView(
                     notifications: notifications,
+                    announcementsSummary: model.announcementsSummary,
                     actions: model
                 )
             } else {
                 ProgressView()
             }
         }
+        // Only Android stages a deletion (see NotificationsView's `delete`).
+        #if FA_SKIP_MODULE
+        .overlay(alignment: .bottom) {
+            model.notificationDeletion.undoSnackbar {
+                $0 > 1 ? "\($0) notifications deleted" : "Notification deleted"
+            }
+        }
+        #endif
         .refreshable(actionTitle: "Notifications Refresh", webBrowserURL: model.notificationPreviewsSourceUrl) {
             try await model.fetchNotificationPreviews()
         }
@@ -48,5 +55,3 @@ struct RemoteNotificationsView: View {
         }
     }
 }
-
-#endif

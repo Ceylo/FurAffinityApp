@@ -5,8 +5,6 @@
 //  Created by Ceylo on 30/03/2023.
 //
 
-#if !FA_SKIP_MODULE
-
 import SwiftUI
 import FAKit
 import Kingfisher
@@ -23,9 +21,10 @@ struct UserView: View {
     var banner: some View {
         GeometryReader { geometry in
             FAImage(user.bannerUrl)
+                // Not pulsing: Kingfisher keeps the placeholder if loading fails.
                 .placeholder {
                     Rectangle()
-                        .foregroundColor(.white.opacity(0.1))
+                        .fill(Color.primary.opacity(0.12))
                 }
                 .fade(duration: 0.25)
                 .aspectRatio(contentMode: .fill)
@@ -142,5 +141,3 @@ struct UserView: View {
     }
     //        .preferredColorScheme(.dark)
 }
-
-#endif

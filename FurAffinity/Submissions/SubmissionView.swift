@@ -74,12 +74,14 @@ struct SubmissionView: View {
                 fullResolutionMediaUrl: image.mediaUrl,
                 fullResolutionMediaFileUrl: $fullResolutionMediaFileUrl
             )
+            .blockedContent(submission.blockReasons, revealable: true)
         case let .text(text):
             SubmissionTextContent(
                 title: submission.title,
                 textContent: text,
                 thumbnail: thumbnail,
                 thumbnailWidthOnHeightRatio: thumbnailWidthOnHeightRatio,
+                blockReasons: submission.blockReasons,
                 documentFileUrl: $documentFileUrl,
                 downloadDocument: downloadDocument
             )
@@ -90,6 +92,7 @@ struct SubmissionView: View {
                 author: submission.author,
                 thumbnail: thumbnail,
                 thumbnailWidthOnHeightRatio: thumbnailWidthOnHeightRatio,
+                blockReasons: submission.blockReasons,
                 controller: $audioController,
                 downloadDocument: downloadDocument
             )

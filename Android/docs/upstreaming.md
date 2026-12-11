@@ -21,7 +21,9 @@ is never described as submitted.
 | `Ceylo/Kingfisher` | the Android port, only if onevcat wants one | skipstone plugin, the unconditional `SkipFuseUI` edge, the `Documentation.docc` deletion, the dynamic-library manifest |
 | `Ceylo/Defaults` | `Defaults.defaultSuite`, pitched on its own merits | dropping `DefaultsMacros` + swift-syntax, the `#if !os(Android)` guards |
 | `Ceylo/skip-web` | nothing | `64de0f8` — dependency locations only; required today, retires when the two above land |
-| `skipstone` | the hybrid generator patch (see [skipstone](#skipstone) below) | nothing — no GitHub fork exists yet, and none of the plugin-build/`SKIPLOCAL` machinery is a patch to send |
+| `Ceylo/skip-foundation` | both patches | — |
+| `Ceylo/skip-bridge`, `skip-model`, `skip-android-bridge`, `skip-fuse` | nothing | the `Package.swift` re-point to `Ceylo/skip-foundation`; retire with its patches |
+| `skipstone` (now `skipstone/` in `skiptools/skip`) | the by-name generator patch (see [skipstone](#skipstone) below) | nothing — none of the plugin-build/`SKIPLOCAL` machinery is a patch to send |
 
 Per patch. "Paired" means the change touches API surface and so needs a matching
 `skip-fuse-ui` PR *and* a Showcase playground (see [Skip](#skip-ui--skip-fuse-ui) below).
@@ -29,72 +31,74 @@ Per patch. "Paired" means the change touches API surface and so needs a matching
 | Patch | Goes to | Paired | Note |
 |---|---|---|---|
 | `22e8919` `listRowInsets` | skip-ui + `0d5d47a` | yes | un-`unavailable`s API in both repos |
-| `5110e81` innermost `listRow*` wins | skip-ui | no | bug fix; SwiftUI-parity argument stands alone |
-| `5eee865` + `80c72b4` SF Symbol mappings | skip-ui | no | same shape as merged #476. Merged as #525 on 2026-10-01 (topic branch `feature/sf-symbol-mappings`), remapped by shape rather than by the app's meaning, with showcase `feature/symbol-playground-rows`; the fork took the upstream mapping back in `301cfcc`, and fork merge `c5e8482` contains the merge commit `d132af0`. `text.badge.star` stays fork-only |
+| `5110e81` innermost `listRow*` wins | skip-ui | no | drafted as #549 (topic `fix/list-row-innermost-wins`), re-cut on `main` without `insets` (background and separator only), with Robolectric `testInnermostListRowBackgroundWins` and showcase #139 (a Row Modifiers page). iOS 26.5 confirmed innermost-wins for both. #532 edits the same lines; its new comment claims innermost-wins over unchanged outermost-wins code |
 | `1b25638` `FlowRow` | skip-ui + `09a3e69` | yes | new container; `Layout` cannot be emulated, so argue the container |
-| `6f06ae4` `.disabled` on menu items | skip-ui | no | fixes skip-ui #246 (filed by marcprux). Topic branch `fix/menu-item-disabled` adds what the fork lacks — the dimming, a disabled nested `Menu` opening with its items disabled (iOS 26.5 parity), and Robolectric tests — plus showcase `feature/menu-disabled-playground`. Merged upstream as #524 on 2026-09-23; taken back in fork merge `0a6d781` |
 | `23ac3bd` menu body text + visible divider | skip-ui | no | **split into two PRs** — the text/icon size and the `outlineVariant` divider are separate fixes |
-| `ad375fb` `.subheadline` → `bodyMedium` | skip-ui | no | one token; carries a measured screenshot argument |
+| `ad375fb` `.subheadline` → `bodyMedium` | skip-ui | no | drafted as #551 (topic `fix/subheadline-body-token`) with `testSubheadlineIsRegularWeight`. Measured on the Text playground: ink per px of width 8.9 → 7.2 (`.body` 7.8, `.headline` 9.7). Side effect review found: `bodyMedium`'s letter spacing is 0.25sp vs 0.1sp, so text can rewrap |
 | `eaa6abe` resume animation across disposal | skip-ui | no | the recycling-boundary fix; largest single non-text patch |
-| `4b30753` `ScrollView` fills its scrolled axis | skip-ui | no | sent as #541 (topic `fix/scrollview-fills-scrolled-axis`), **vertical half only**: review dropped the `fillMaxWidth()` before `horizontalScroll`, which the vertical pull never needed and which only took horizontal drags from parent gestures. Adds a Robolectric pull-below-short-content test. Large title, measured: a drag on short content already collapsed it; the patch only extends where the drag can start. `ScrollView { LazyVStack }` has the same gap, unfixed — a likely follow-up |
 | `f4776db` `glassEffect` / `AnyTransition.animation` pass-throughs | skip-fuse-ui | no | fuse-ui only; `glassEffect`'s half is superseded by `9b8671b` + `6c66c8d` |
 | `ef2f9e3` `GlassEffectContainer` pass-through | skip-fuse-ui | no | send with `f4776db`: same argument, same file. Drew nothing until `e0600ec` bridged it as a `Group` — squash the two |
 | `9b8671b` + `6c66c8d` `glassEffect` draws the M3 floating surface; `glassEffectUnion`/`glassEffectID` pass-throughs | skip-ui + skip-fuse-ui | yes | a design call (opaque `surfaceContainer` + 3 dp shadow, not a blur) — argue it from M3's floating toolbar/FAB |
-| `f54f6e8` `rectangle.grid.2x2` / `slider.horizontal.3` mappings | skip-ui | no | same shape as #525 |
+| `f54f6e8` `rectangle.grid.2x2` / `slider.horizontal.3` mappings | skip-ui | no | drafted as #548 (topic `feature/sf-symbol-grid-tune`) with glyph comments 􀇷 / 􀌆; the rows were added to showcase #123 rather than a new PR |
+| `3dcb579` Notes SF Symbol mappings | skip-ui | no | same shape as #525; both forms of the filter symbol map to `FilterList` |
+| `4479648` principal toolbar item in the title slot; flexible top-bar spacer as a fixed gap | skip-ui | no | **two PRs**, one fix each; Robolectric `ToolbarItemsTests`, mutation-checked |
+| `9399636` a button's symbol takes the button's content color | skip-ui | no | fixes upstream #293; no Robolectric test yet: add one before sending |
+| `a1b8842` + `4f1cee3` finite `maxWidth` frame clamped to its parent | skip-ui | no | upstream PR #510 (not ours; fixes #339), cherry-picked; drop it from the fork when #510 merges |
+| `c8bff3d` `Picker` listed inline in a `Menu` | skip-ui | no | no Robolectric test yet: add one before sending |
 | `001f4ec` tab re-tap pops to root, then scrolls to top | skip-ui | no | Material and iOS parity; adds internal `Navigator.navigateToRoot()` |
 | `ca5fad0` `List` under the status bar with the nav bar hidden | skip-ui | no | bug fix plus its two `List` follow-ons (`scrollTo` offset, late header) |
-| `1335ebf` bridged `.task(id:)` is really cancelled | skip-ui | no | sent as #540 (topic `fix/bridged-task-cancellation`, with `22ff079` squashed in). **Upstream differs from the fork**: review found `1335ebf` could run `onCancel` twice (handler and re-check both fire) from an unsynchronised captured var; the PR awaits a completion `Job` under `withTaskCancellationHandler`, registered after the action, and captures the effect's own `bridgedAction` instead of `rememberUpdatedState`. Take #540's version back into the fork. Regression from #420 |
+| `91826c2` `List` restores its scroll position by row key | skip-ui | no | Robolectric `testListRestoresFirstVisibleRowByKey`, mutation-checked. Upstream, argue it from rows inserted above while away, since the late header is `ca5fad0`'s; `LazyVStack` and the grids keep the index-only restore |
 | `88ac81d` `.updatesFrequently` → polite live region | skip-ui | no | sent as #539 (topic `fix/updates-frequently-live-region`). Not VoiceOver's meaning — Apple's trait lets the client *poll*, TalkBack reads every change (a 1 Hz `Text` queued 8 times in 8 s); the PR puts that trade-off first, and keeping the mapping is Ceylo's call. Pitfall, measured: a region that stays mounted while it **animates** out is read again (3–4×); without the animation it isn't, so apply it only while shown, as M3's `SnackbarHost` does. The trait doesn't reach a container's children |
-| `84586ee` shadow copy out of the accessibility tree | skip-ui | no | sent as #538 (topic `fix/shadow-accessibility`), with a second test for a shadowed button's click node. Compose already drops a semantics node a sibling fully covers, so a zero-offset copy was never announced; the copy leaks only where the shadow extends past the content (an offset: label twice, plus an unlabelled click target). The copy still takes touches |
 | `d1905bc` `AccessibilityTraits()` recursion | skip-fuse-ui | no | already upstream as PR #132 (not ours), cherry-picked; drop it from the fork when #132 merges |
 | `d9ad308` + `15a34f4` `#Preview` / `@Previewable` stubs | skip-fuse-ui | no | fixes skiptools/skip#439 (no maintainer reply since 2025-06). Squash the two; topic branch `feature/preview-macro` is cut from 1.18.2 and names upstream skip-ui. Expect pushback on the from-source swift-syntax build |
-| `60671f0` → `1d56dc9` + `f0e4d6c` runs encoder | skip-ui + skip-fuse-ui | yes | **collides**, see below. `60671f0`/`79dc36f` are the superseded markdown cut — do not send them |
-| `59f7693` + `de02184` inline content + its link | skip-ui + `737dcfa` | yes | **collides** |
-| `193e97c` doc-comment correction on `Text(_:inlineViews:)` | skip-fuse-ui | no | squash into whichever inline-views PR goes; not a PR of its own |
-| `bf0c6ad` + `28717f9` HTML via `fromHtml` | skip-ui + `30a2abd` | yes | **collides** with #436 on link handling |
-| `cad81a8` `Text + Text` | skip-ui + `967a19a` | yes | **collides** head-on with #453/#118 |
-| `9eb2c87` `@_disfavoredOverload` on `Text(AttributedString)` | skip-fuse-ui | no | belongs with whichever attributed-text PR lands; the trap is worth writing up either way |
+| `bf0c6ad` + `28717f9` HTML via `fromHtml`, with `59f7693` + `de02184` inline views | skip-ui + `30a2abd` | yes | **collides** with #436 on link handling. The only text patch left: #584/#164 render `AttributedString`, #118 `Text + Text` |
 | `5a21355` `GeometryReader` composes on the measure pass | skip-ui | no | fidelity fix (no blank first frame). Before sending, check whether it causes the intrinsic-measurement crash under a scroll: `BoxWithConstraints` is a `SubcomposeLayout` and the old `Box` was not. Now rebased onto #500's `GeometryReaderState` in fork merge `0a6d781` |
 | `23154a0` `ImageHolder`, read in the draw phase | skip-ui + `c59b1a7` | yes | new API; its only caller today is the Kingfisher fork (`07f72deb`), so argue it from Coil's `AsyncImagePainter`, not from Kingfisher |
-| `524153a` `.id` resets state positionally | skip-ui | no | no API change; fixes a regression in upstream `4ed8380`/#330. Swapping in a fresh `ComposeStateSaver` strands every `Key` a descendant already saved, and a bridged `@State` then force-unwraps the nil. Argue it as Compose correctness: positional scoping is the documented reset mechanism, and `rememberSaveable`'s own `key` parameter is deprecated precisely for bypassing it |
+| `524153a` `.id` resets state positionally | skip-ui | no | no API change; fixes a regression in upstream `4ed8380`/#330. Swapping in a fresh `ComposeStateSaver` strands every `Key` a descendant already saved, and a bridged `@State` then force-unwraps the nil. Argue it as Compose correctness: positional scoping is the documented reset mechanism, and `rememberSaveable`'s own `key` parameter is deprecated precisely for bypassing it. Sent as #550 (draft) |
 | `7ef63a0` geometry reports the laid-out frame, not the clipped one | skip-ui | no | no API change; SwiftUI parity in one helper (`onGloballyPositionedInRoot`). `boundsInRoot()` is `localBoundingBoxOf(this, clipBounds = true)` — an unexamined default since the first `GeometryReader`. Mention the one-argument alternative, `localBoundingBoxOf(this, clipBounds = false)`, and why not: it returns a bounding box, so a rotated node's size would differ, where `positionInRoot()` + `size` is SwiftUI's untransformed frame. Since #500 the *size* half is upstream's own; argue the frame against its `globalFrameReaderObservesMovementAndClipping`, which asserts the clip ([forks.md § After upstream #500](forks.md#after-upstream-500)) |
-| `7111bfa` drops #500's `.stretch` no-intrinsic `RenderPainter` branch | skip-ui | no | a regression report on #500 rather than a patch: a resizable asset image lays out greedy and stays that way after the load ([forks.md § After upstream #500](forks.md#after-upstream-500)). Needs a showcase repro before it goes |
+| `e844ccd` + `0e97371` + `cca6f8a` a filled image cropped by its frame's alignment | skip-ui | no | squash the three. Robolectric `testFilledImageOverflow*`, mutation-checked (leading/trailing fail without `e844ccd`; the one-axis-frame and overlay cases without `cca6f8a`). Adds the internal `_frameAlignment` environment value |
+| `908239e` `folder` mapping | skip-ui | no | Robolectric `testFolderSymbolMapsToMaterialIcon`; same shape as #548 |
+| `e8d66fc` `pause.fill` mapping | skip-ui | no | Robolectric `testSymbolsMapToMaterialIcons`; same shape as #548 |
+| `23c140a` + `f524ed4` + `51e3863` image-failure card symbol mappings | skip-ui | no | squash; covered by `testSymbolsMapToMaterialIcons`; same shape as #548 |
+| `f997496` + `2882676` `textSelection` | skip-ui + skip-fuse-ui | yes | un-stubs real API. Robolectric `testSelectableTextKeepsItsSize` / `testUnselectableTextKeepsItsSize` only pin the size; selection itself checked on the emulator. Needs a Showcase row |
+| `e1b64ac` + `d5d0286` `isPresented` for navigation entries and sheets | skip-ui + skip-fuse-ui | yes | un-stubs real API. Robolectric `testPushedViewIsPresentedUntilPopped`, fails without the navigation half. Argue it from Skip freeing `@State` only after GC: without it a destination can't tell a pop from being covered |
+| `bb96c29` primary action trailing-most | skip-ui | no | Robolectric `ToolbarItemsTests.primaryActionStaysTrailingMost`, fails without the patch |
+| `69b4cb8` menu dividers only between items | skip-ui | no | Robolectric `MenuDividerTests.onlyDividersBetweenItemsAreDrawn`, fails without the patch (100 px vs 97) |
+| `dc39400` + `168d90d` + `5b608cd` local notifications as iOS posts them | skip-ui + skip-fuse-ui | yes | **split into four PRs**: application context, attachments as large icon / big picture (with the options init), immediate post with `setWhen`, `SINGLE_TOP`. Robolectric `NotificationRequestTests` covers the post and the icons |
+| `9edd402`…`a616f6e` + `bd03c7e`…`18ad2d9` notification categories and actions, `interruptionLevel`, attachment store | skip-ui + skip-fuse-ui | yes | squash: the reveal keys of `9edd402`–`cca0169` are gone. Two PRs: the attachment store (iOS semantics, needed by any delayed request), then categories/actions with `interruptionLevel`. Robolectric `testCategoryActionsBecomeButtons`, `testButtonHandsItsResponseToTheDelegate` (presses the real button), `testCategoriesAreSaved`, `testPassiveInterruptionLevelPostsSilently`, `testForegroundButtonIntentIsItsActionsResponse`, `testTapResponseCarriesTheRequestsContent`, `testCustomDismissActionReportsTheDismissal`, `testAttachmentCopyOutlivesTheOriginal` |
+| `aa6ac8c` + `d4a7788` + `c491a7e` + `cbf4494` + `d2fbd5d` communication notifications as conversations | skip-ui + skip-fuse-ui | yes | squash. Apple's Intents types plus `updating(from:)`/`mutableCopy()`; after the categories PR, since it builds on the attachment store. No Robolectric test yet: it needs one posting a message intent and checking the `MessagingStyle` messages and the pushed shortcut |
+| `109697d` `threadIdentifier` as an Android notification group, with its summary | skip-ui | no | after the conversations PR, whose `post` it extends. Real API, no new symbol |
+| `844f754` + `36c9bef` + `96a940d` `UserDefaults` arrays and dictionaries | skip-foundation | no | squash the three. Robolectric `test_setValue_Array` / `test_setValue_Dictionary`. Cut from 1.4.6 |
+| `6953840` `JSONSerialization` outside the BMP | skip-foundation | no | Robolectric `test_serializeStringOutsideTheBMP`; any Skip app's JSON loses its emoji today |
 | `2b2dc459` + `66eb74df` + `ae0b4f07` Android port | Kingfisher | no | issue first; large parts can never leave the fork |
 | `058eb5d4`, `2296a263`, `07f72deb`, `731194ee` Android first-frame work | Kingfisher | no | part of the port, and depends on skip-ui `23154a0`. `07f72deb` replaces most of the first two. `731194ee` sits on the *target*-cache-hit path; #2572/#2573 rewrote the *original*-cache-hit path beside it, and `239c970b` merged them without touching it |
+| `ad062ce0` Android `KFAnimatedImage` | Kingfisher | no | part of the port: the decode keeps a GIF's bytes on a `UIImage` subclass, and a Kotlin `Modifier.Node` plays them over the holder-drawn first frame, so it depends on skip-ui `23154a0` too |
 | `fb0ef04` `Defaults.defaultSuite` | Defaults | no | issue first; re-pitch without the Android rationale |
 | `4c1ad29` drop macros + guards | — | — | fork-only, permanently |
 | `e67bf25` + `4f7ad45` Android `@Default` | — | — | nothing to send: the second commit moved it out of the fork again, so the pair is a no-op against upstream |
 | `cfa7d82`, `64de0f8` fork re-points | — | — | fork-only, and load-bearing: they are what gives skip-ui one location across the graph. They retire with the patches above |
-| private-state runtime (`BridgedDynamicProperty` + `DynamicPropertyDiscovery`) | skip-fuse-ui | yes | reflection-based sync entry points, gated `#if SKIP_BRIDGE` (`_forEachField` on Android, the existing `@_silgen_name` shim in the host bridge build), so generated bridge code can reach a `private`/`fileprivate` state or environment property it cannot name. **Opened**: [#151](https://github.com/skiptools/skip-fuse-ui/pull/151), topic branch `feature/private-state-bridging` in `SkipForks/wt/upstream-private-state/skip-fuse-ui` — `3046b58`, `8a3adc4`, `56e4f00` (class views on Android: `_forEachField` needs `.classType`), `3c2f9b9`, `16ece23` (fixture and test commented out until skipstone ships; a follow-up reverts it). See [skipstone](#skipstone) |
-| private-state hybrid generation (`KotlinBridgeToKotlinVisitor.swift`) | skipstone | yes (skip-fuse-ui above) | per-view: unaffected views keep today's per-name output byte-for-byte; a view with a `private`/`fileprivate` state or environment property switches its whole `Evaluate` to the dynamic loop instead of erroring (`kotlinBridgeStatePrivate` goes away). **Opened**: [#282](https://github.com/skiptools/skipstone/pull/282), topic branch `feature/private-state-bridging` in `SkipForks/wt/upstream-private-state/skipstone` — `0d20f4c5`, `43997768`, `8bb87d93`, `a158e707`, `ac96da85`. See [skipstone](#skipstone) |
+| `9ed3eca`, `43ffce6`, `a6d70f1`, `b0fc5c2`, and the matching commits in skip-ui, skip-fuse-ui and skip-web | — | — | the same for skip-foundation, in skip-bridge, skip-model, skip-android-bridge and skip-fuse. They retire with the skip-foundation patches |
+| private-state lookup (`BridgedStateProperty<Support>`, `Java_bridgedProperty`) | skip-fuse-ui | yes | a `Mirror` lookup by the property's name, so generated bridge code reaches a `private`/`fileprivate` state or environment property it cannot name. **Merged** as [#165](https://github.com/skiptools/skip-fuse-ui/pull/165) (2026-12-01), released in 1.20.0; its fixture and test ship commented out until skip ships #757 — follow-up branch `feature/private-state-by-name-tests` |
+| private-state by-name generation (`KotlinBridgeToKotlinVisitor.swift`) | skip (`skipstone/`) | yes (skip-fuse-ui above) | keeps the per-name bridge and swaps only `$name.box!` for the lookup; `kotlinBridgeStatePrivate` goes away. **Opened** as [skip #757](https://github.com/skiptools/skip/pull/757) (topic `feature/private-state-by-name`, worktree `SkipForks/wt/private-state-by-name/skip-mono`). See [skipstone](#skipstone) |
 
 ## Before any PR
 
 - **Draft only.** Repeated because it is the rule most easily read past.
-- **All four PR-raising repositories are real forks and are PR-ready.** `Ceylo/Defaults` and
-  `Ceylo/Kingfisher` were not, until 2026-09-06: created by push rather than forked, they had
-  an empty `parent` and sat outside the upstream repository network, and GitHub opens a
-  cross-repo PR only inside a network — making them public would not have joined one. They
-  were deleted and recreated with `gh repo fork`, then the `android` branch pushed back; URLs
-  and commit SHAs are unchanged, so `Package.resolved` still resolves. If either is ever
-  recreated by push again, the same fix applies.
-  `Ceylo/skip-web` is the one non-fork left, and never needs to raise a PR — see
-  [skip-web](#skip-web).
+- **A fork must be a real GitHub fork** (a `parent`, inside upstream's repository
+  network), or GitHub cannot open a cross-repo PR from it. All five PR-raising forks are.
+  A repository created by push is fixed by recreating it with `gh repo fork` and pushing
+  `android` back; URLs and SHAs are unchanged. `Ceylo/skip-web` is not a fork and never
+  raises a PR — see [skip-web](#skip-web).
 - **Never PR the `android` branch.** One topic branch per patch, cut from the current upstream
   default, rebased onto it — not merged. A PR carrying seventeen unrelated commits is the
   single most reliable way to be ignored.
 - **Strip the `Claude-Session:` trailer** from commits that go upstream: those URLs are dead
-  links for a maintainer. Keep `Co-Authored-By`. As of 2026-09-06 five commits carry one —
-  three in Kingfisher, one in skip-web, one in skip-fuse-ui; skip-ui's seventeen and
-  Defaults' four are clean. Every commit is authored as
-  `451334+Ceylo@users.noreply.github.com`, so no personal address is exposed.
-  **Recounted 2026-09-12: ten.** Kingfisher 6 (`66eb74df`, `b01358ef`, `ae0b4f07`, `07f72deb`,
-  `731194ee`, `47267203`), skip-fuse-ui 2 (`cfa7d82`, `c59b1a7`), skip-ui 1 (`23154a0`),
-  skip-web 1; Defaults is still clean. The fork commits keep their trailers. Only the
-  topic-branch copy loses it (`git commit --amend --reset-author`, message rewritten).
+  links for a maintainer. Keep `Co-Authored-By`. The fork commits keep their trailers; only
+  the topic-branch copy loses it (`git commit --amend --reset-author`, message rewritten).
+  Check with `git log upstream/main.. --format=%B | grep Claude-Session`. Commits are
+  authored as `451334+Ceylo@users.noreply.github.com`, so no personal address is exposed.
   **Exception, by Ceylo's decision:** skip-ui #524 and skipapp-showcase #122 carry no
-  `Co-Authored-By` either. For those, AI use is disclosed in the template's checkbox
-  instead, naming Claude Code.
+  `Co-Authored-By` either; AI use is disclosed in the template's checkbox instead.
 - **Rewrite the app-specific comments.** The Kingfisher fork's `Sources/` names FurAffinity
   in one place since #2576 replaced the `DownloadTask` doc comment (2026-09-13): a
   `KFImage.swift` comment about cap insets. A library shouldn't know about one app, so
@@ -174,6 +178,20 @@ installed APK must contain `libSkipFuseUI.so`. A one-off `CopySwiftLibs … No s
 directory` in the iOS half is a race: re-run before reading anything into it.
 
 Take iOS screenshots with the app launched `-AppleLanguages "(en)"`; the simulator is French.
+
+Harness drift seen on 2026-10-04, all local to `~/Development/SkipUpstream/`:
+- Showcase `main` did not build against the dependencies' current `main`s (skip-kit #46 removed
+  `SBOMView`, which Showcase still uses; Fuse also failed on a duplicated static `SkipFFI`). The
+  evidence was built on Showcase `c2e4ab3` with the dependency checkouts at their clone commits.
+  The playgrounds touched are unchanged between the two, so the PR branches are still cut from
+  `main`.
+- `AlertPlayground` times out the type checker in this Xcode; it is stubbed in the working tree
+  (`logs/alert-playground-harness-stub.patch`), never committed.
+- This Xcode keeps SimulatorKit under `SharedFrameworks`, so `xcodebuildmcp ui-automation`
+  needs a `DEVELOPER_DIR` shadow of `Xcode.app` with a `PrivateFrameworks/SimulatorKit.framework`
+  symlink. `ios-tap.sh <sim> <label>` scrolls to a label and taps it.
+- `SKIP_UI_DIR=<checkout> mutation-run.sh …` runs the tests from another `skip-ui` worktree, so a
+  test run never swaps a file under a Showcase build. In `drive-android.sh` steps, `~` is a space.
 
 **Per patch:**
 
@@ -288,27 +306,27 @@ in the body so it is not read as a failure.
 
 ### Known collisions
 
-Re-check these before sending anything from the text stack; all four were open as of
-2026-09-23.
+Re-check these before sending the HTML patch (states as of 2026-11-11).
 
 | PR | Overlaps |
 |---|---|
-| skip-ui [#453](https://github.com/skiptools/skip-ui/pull/453) + skip-fuse-ui [#118](https://github.com/skiptools/skip-fuse-ui/pull/118) | `cad81a8` / `967a19a` — an independent `Text + Text` run model, changes-requested already satisfied |
-| skip-ui [#434](https://github.com/skiptools/skip-ui/pull/434) | `1d56dc9` / `f0e4d6c` — real `AttributedString` rendering (draft, depends on skip-foundation #122) |
-| skip-ui [#436](https://github.com/skiptools/skip-ui/pull/436) | `bf0c6ad` — rewrites `Text` link handling onto `LinkInteractionListener`, which our HTML path also relies on |
+| skip-fuse-ui [#118](https://github.com/skiptools/skip-fuse-ui/pull/118) (open) | none now: the fork carries it cherry-picked for the app's `Text + Text`; drop it when it merges |
+| skip-ui [#434](https://github.com/skiptools/skip-ui/pull/434) (draft) | none of ours: real `AttributedString` rendering and `+`, both now upstream through #584/#164 and #453 |
+| skip-ui [#436](https://github.com/skiptools/skip-ui/pull/436) (open) | `bf0c6ad` — rewrites `Text` link handling onto `LinkInteractionListener`, which our HTML path also relies on |
 
 ## skipstone
 
-`Ceylo/skipstone` exists since 2026-09-27, created to open #282; it carries topic
-branches only, no `android` branch. The app builds from a local source checkout
-(`SKIPLOCAL`, see [private-state.md](private-state.md#how-it-is-wired)).
+skiptools/skipstone was archived on 2026-11-11 and now lives under `skipstone/` in
+skiptools/skip, so a generator patch goes to `Ceylo/skip` (topic branches only, no
+`android` branch). The app builds from a local source checkout (`SKIPLOCAL`, see
+[private-state.md](private-state.md#how-it-is-wired)).
 
-The app-side fork branches that carry the private-state topic commits on top of
-`android` — skip-fuse-ui and skipstone `android-upstream-private-state`, cherry-picked
-so upstream `main` stays out, then kept current by merging `android` (skipstone: the
-release tag) — live in `SkipForks/wt/upstream-private-state-app/`,
-which `Scripts/Android/skip-forks.sh` points at. Once #151 and #282 merge and ship,
-they go away in favour of the next release.
+The first attempt, hybrid generation (skip-fuse-ui #151 + skipstone #282), was closed on
+2026-11-02 for the much smaller by-name pair: skip-fuse-ui #165 (merged 2026-12-01, in
+1.20.0) and skipstone #316, reopened after the archive as skip #757. The app-side fork
+set `Scripts/Android/skip-forks.sh` points at, `SkipForks/wt/upstream-private-state-app/`,
+still carries the hybrid patch on skip 1.9.12; `wt/private-state-by-name-app/` carries
+the by-name one. Both go away once a skip release ships #757.
 
 ### Gates
 
@@ -362,13 +380,12 @@ changed, not to make the test pass by construction.
 
 ### Pairing and red CI
 
-Three steps, stated in both bodies: **skip-fuse-ui #151, then skipstone #282, then a
-follow-up**. skip-fuse-ui's new Robolectric fixture and test exercise the dynamic-property
-path only once skipstone generates the loop for them, so #151 ships them commented out
-(`16ece23`) and is green on the released skipstone. #282 needs #151's runtime. The
-follow-up (branch `feature/private-state-bridging-tests`, reverting `16ece23`) is opened
-only once a skipstone release carries #282. #282's red macOS emulator jobs are runner
-timeouts, red the same way on skipstone `main`.
+Three steps: **skip-fuse-ui #165 (merged), then skip #757, then a follow-up**.
+skip-fuse-ui's Robolectric fixture and test exercise the lookup only once skipstone
+generates it, so #165 shipped them commented out. The follow-up (branch
+`feature/private-state-by-name-tests`, reverting that) is opened once a skip release
+carries #757. #757's two red `android-ci` jobs (2026-11-11) failed downloading the
+Swift toolchain and Android SDK, not on the patch.
 
 ## Kingfisher
 
@@ -411,12 +428,6 @@ One bug, one mechanism, tests attached, merged in days: #2561, #2556, #2540, #25
 contributors merge routinely here — this is not a closed shop (#2572, #2571, #2569, #2565 and
 #2563 in August–September 2026 alone).
 
-[#2107](https://github.com/onevcat/Kingfisher/pull/2107) is the precedent for `b01358ef`: a
-public `ImageDownloadResult` init, merged so that an `ImageDownloader` subclass could build
-its result outside the module. Its own override returned `nil` for the loads it handled
-itself. Kingfisher 8 made `downloadImage` return a non-optional `DownloadTask` while every
-initializer stayed internal, so that pattern stopped compiling.
-
 ### What the rejected PRs missed
 
 - **#2545 was declined with a reproduction.** onevcat DYLD-interposed `malloc` to show the
@@ -436,10 +447,6 @@ initializer stayed internal, so that pattern stopped compiling.
 `Package.swift` declares Apple platforms only, and nothing in the tracker suggests interest
 in Android. So:
 
-- **`b01358ef` stands on its own merits** and must not be framed as Android work:
-  `ImageDownloader.downloadImage` is `open`, but every `DownloadTask` initializer is
-  internal, so an override outside the module can only return the task of a `super` call. That
-  is a plain API-consistency bug, provable with a test.
 - **The Android port gets an issue before any code.** Skip's own docs encourage submitting
   Android-compat PRs to third-party libraries so they earn the Swift Package Index Android
   badge, which is the argument to make — but it is onevcat's call, and the skipstone plugin,
@@ -458,22 +465,69 @@ result. Read the state with
 
 ## Opened PRs
 
-State is one of draft / opened / merged / rejected; fetch the PR for anything more.
+State is one of draft / opened / merged / rejected / closed, as of 2026-12-11; refresh it with
+`gh pr view <n> -R <repo> --json state,isDraft`.
 
 | PR | Patch | State |
 |---|---|---|
-| Kingfisher [#2576](https://github.com/onevcat/Kingfisher/pull/2576) | `b01358ef` | merged |
-| Kingfisher [#2579](https://github.com/onevcat/Kingfisher/pull/2579) | `47267203`, API half | merged |
-| skip-ui [#524](https://github.com/skiptools/skip-ui/pull/524) | `6f06ae4` | merged |
 | skipapp-showcase [#122](https://github.com/skiptools/skipapp-showcase/pull/122) | playground for skip-ui #524 | opened |
-| skip-ui [#525](https://github.com/skiptools/skip-ui/pull/525) | `5eee865` + `80c72b4`, remapped | merged 2026-10-01 as `d132af0`; taken back in fork merge `c5e8482` |
 | skipapp-showcase [#123](https://github.com/skiptools/skipapp-showcase/pull/123) | playground rows for skip-ui #525 | opened |
-| skip-fuse-ui [#151](https://github.com/skiptools/skip-fuse-ui/pull/151) | `3046b58`–`16ece23`, private-state runtime; merges first, green on the released skipstone because `16ece23` comments out the fixture and test that need #282. Follow-up once a skipstone release carries #282: branch `feature/private-state-bridging-tests` on the fork (`b547411`, reverts `16ece23`; worktree `SkipForks/wt/upstream-private-state-tests`), [diff](https://github.com/Ceylo/skip-fuse-ui/compare/feature/private-state-bridging...feature/private-state-bridging-tests) linked from both bodies, PR not opened | opened, CI green |
-| skipstone [#282](https://github.com/skiptools/skipstone/pull/282) | `0d20f4c5`–`ac96da85`, private-state hybrid generation, upstream `main` merged in; needs skip-fuse-ui #151 | opened |
-| skip-ui [#538](https://github.com/skiptools/skip-ui/pull/538) | `84586ee` | opened |
 | skip-ui [#539](https://github.com/skiptools/skip-ui/pull/539) | `88ac81d` | opened |
-| skip-ui [#540](https://github.com/skiptools/skip-ui/pull/540) | `1335ebf` + `22ff079`, reworked in review | opened |
-| skip-ui [#541](https://github.com/skiptools/skip-ui/pull/541) | `4b30753`, vertical half | opened |
+| skip-ui [#548](https://github.com/skiptools/skip-ui/pull/548) | `f54f6e8`; rows added to showcase #123 | opened |
+| skip-ui [#549](https://github.com/skiptools/skip-ui/pull/549) | `5110e81`, re-cut without `insets` | draft |
+| skipapp-showcase [#139](https://github.com/skiptools/skipapp-showcase/pull/139) | Row Modifiers page for skip-ui #549 | draft |
+| skip-ui [#550](https://github.com/skiptools/skip-ui/pull/550) | `524153a`, reworked in review | draft |
+| skip-ui [#551](https://github.com/skiptools/skip-ui/pull/551) | `ad375fb` | draft |
+| actions [#23](https://github.com/skiptools/actions/issues/23) (issue) | the plan every Intel-exit PR links to | opened |
+| skip [#757](https://github.com/skiptools/skip/pull/757) | private `@State`/`@Environment` bridging by name, generator half; its two red `android-ci` jobs were toolchain-download network failures | opened, no review yet |
+| skip-fuse-ui [#165](https://github.com/skiptools/skip-fuse-ui/pull/165) | the same, runtime half; merged by piercifani, in 1.20.0. The tests follow-up waits for a skip release with #757 | merged 2026-12-01 |
+
+## CI instabilities
+
+Red CI unrelated to a PR costs the maintainer a check on every PR. Scope: the repositories we
+send PRs to. Every failed run from 2026-09-04 to 2026-10-04 was classified by failing step and
+log signature:
+
+| Instability | Hit | Root cause | Fix |
+|---|---|---|---|
+| skipstone `android-ci`: APK install on a half-booted emulator (`Can't find service: package`, `system providers not installed`) | ~110 jobs in a month | a blank `sys.boot_completed` taken as booted | fixed by our skipstone #288 (merged 2026-10-13), which also raised the launch timeout 300 → 900 s: Intel launches waited 6–14 min, so that leaves under a minute of margin. Still unfixed: a post-boot `system_server` loss (`Can't find service: package` 30 min after boot) |
+| skipapp-showcase Fuse "Export project": `SkipFFI-product` linked as a static library by three images | every Fuse run 2026-09-27 to 2026-10-19 | skip-ffi lacked the `SKIP_DYNAMIC_LIBRARIES`/`SKIP_BRIDGE` gate the other libraries got | gone since skipapp-showcase #141 (2026-10-19), skip-ffi still 1.2.3; our skip-ffi #14 closed as no longer needed |
+| Network blips in `setup-skip` (tap clone, `skip android sdk install`) and in `skip export`'s package fetch | ~8 | no retries | setup-skip is being rewritten by actions#20: a comment there, not a PR; the export side fits skipstone #283's `runCommand(retryingOn:attempts:)` later |
+| A connected Android test hangs (skip-ui #548: 116 min against 13–22) | 1 | no step timeout in `skip-framework.yml` (job: 180 min) | branch `fix/connected-test-timeout` at 90 min, not sent: the slowest green connected step sampled across nine Skip repos took 50 min (skip-av), so the planned 60 was unsafe, and a timeout only fails a hung job sooner |
+
+Not instabilities: skip-fuse-ui paired PRs compiling against the last skip-ui release
+(structural, see above); Kingfisher's red runs (workflow refused for fork PRs, zero jobs).
+
+### Leaving Intel macOS runners
+
+Skip's CI defaults to `macos-26-intel`. The plan is actions #23. GitHub's 2025 notice dated the end of
+x86_64 macOS at fall 2027, but `macos-26-intel` shipped since with no end date: argue speed and
+queues, not a deadline. Each PR opens with its purpose and gains, and says where its emulator
+tests run. Findings (2026-10-04), each from a fork run:
+
+- **No emulator on arm macOS runners.** `HVF error: HV_UNSUPPORTED` on `macos-15` and
+  `macos-26`, API 28 and 34; `emulator -accel-check` says HVF is fine regardless. Emulator work
+  goes to `ubuntu-24.04` (KVM).
+- **Software acceleration may bring the emulator back to arm macOS.** marcprux ran it on
+  `macos-26` with hardware acceleration off, at API 28 (API 35 took over an hour):
+  [actions #23](https://github.com/skiptools/actions/issues/23#issuecomment-6685760871).
+  Not yet rolled into `actions/`; it would make the Ubuntu hand-off below optional.
+- **Intel queues dominate.** skiptools shares one org macOS concurrency pool: Intel jobs waited
+  10–56 min (skip-ffi) and up to 7.9 h (skipstone) to start. Fork runs don't share that pool,
+  so their few-second arm queues predict nothing.
+- **skip-ui has moved** ([#591](https://github.com/skiptools/skip-ui/pull/591), piercifani):
+  everything but the emulator on `macos-26`, the emulator tests on `ubuntu-24.04` through
+  actions #25's `emulator-host-build: transpile`, since its host `swift test` doesn't build on
+  Linux (`no such module 'CoreGraphics'`). 81 min → 16–19 min. skip-fuse-ui hasn't: its host
+  build on Linux fails on duplicate static Skip products.
+- **skip-ffi has moved** ([#15](https://github.com/skiptools/skip-ffi/pull/15), ours, merged
+  2026-12-03): `macos-26` plus Ubuntu.
+- **Fuse doesn't build on Linux** (skipstone `android-ci`): duplicate static products, then a
+  skip-android-bridge compile error with `SKIP_DYNAMIC_LIBRARIES=1`. Hence the `macos-26-intel` leg skipstone #300 kept (it folded our #289 in).
+- Coverage was checked per PR with `~/Development/SkipUpstream/ci-ledger.py OWNER/REPO RUN…`,
+  which counts executed tests per step and prints each step's summary sequence. Fork runs need
+  a fork-only commit (push trigger, or a caller pointed at `Ceylo/actions@<branch>`): the
+  skip-ffi and skipstone forks never registered upstream's workflows, so `gh workflow run` 404s.
 
 ## Defaults
 
@@ -517,11 +571,9 @@ resolved by him shipping his own release). Keep it to one public symbol plus its
 ## skip-web
 
 Nothing to upstream, and this fork never raises a PR — but it is **required**, and it is not
-a scratch repository. Its `android` branch is upstream plus dependency locations, no
-source: upstream skip-web names `github.com/skiptools/skip-ui`, and SwiftPM allows a package identity exactly one
-location across the whole graph. Since `Ceylo/skip-fuse-ui` calls fork-only `SkipUI` API
-outside `#if SKIP`, every chain must name `github.com/Ceylo/skip-ui` — which is the whole
-reason this fork exists. See [forks.md § One location per identity](forks.md#one-location-per-identity).
+a scratch repository. Its `android` branch is upstream plus dependency locations, no source,
+for the reason in [forks.md § One location per
+identity](forks.md#one-location-per-identity).
 
 So it retires exactly when the skip-ui and skip-fuse-ui patches land upstream and the graph
 can name upstream skip-ui again — not before. `Ceylo/Kingfisher` and `FAKit` carry the same

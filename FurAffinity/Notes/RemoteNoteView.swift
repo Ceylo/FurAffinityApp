@@ -5,8 +5,6 @@
 //  Created by Ceylo on 25/04/2025.
 //
 
-#if !FA_SKIP_MODULE
-
 import SwiftUI
 
 struct RemoteNoteView: View {
@@ -20,10 +18,8 @@ struct RemoteNoteView: View {
             view: { note, updateHandler in
                 NoteView(
                     note: note,
-                    replyAction: { destinationUser, subject, text in
+                    replyAction: { _, subject, text in
                         let session = try model.session.unwrap()
-                        assert(destinationUser == note.author)
-                        
                         return try await session.sendNote(
                             apiKey: note.answerKey,
                             toUsername: note.author,
@@ -51,5 +47,3 @@ struct RemoteNoteView: View {
         .environment($0.errorStorage)
     }
 }
-
-#endif

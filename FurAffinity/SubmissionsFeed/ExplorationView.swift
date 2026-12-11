@@ -5,11 +5,9 @@
 //  Created by Ceylo on 21/06/2026.
 //
 
-#if !FA_SKIP_MODULE
-
 import SwiftUI
 import FAKit
-import Collections
+import OrderedCollections
 
 /// The "Explore" mode of the Submissions tab: displays furaffinity.net search
 /// results, reusing the watched-feed card layout. The query (free text, tags,
@@ -39,7 +37,7 @@ struct ExplorationView: View {
                         .listRowSeparator(.hidden)
                 }
                 ForEach(Array(results)) { preview in
-                    SubmissionPreviewRow(preview: preview)
+                    SubmissionPreviewRow<TitleAuthorHeader>(preview: preview)
                 }
                 .listRowSeparator(.hidden)
                 .listRowInsets(EdgeInsets(top: 10, leading: 0, bottom: 10, trailing: 0))
@@ -52,7 +50,7 @@ struct ExplorationView: View {
             .listStyle(.plain)
             .scrollDismissesKeyboard(.immediately)
             .refreshable { await model.refreshSearch() }
-            .prefetchingPreviews(model.searchResults, availableWidth: geometry.size.width)
+            .prefetchingPreviews(model.searchResults, availableWidth: geometry.faSize.width)
         }
     }
 
@@ -139,5 +137,3 @@ struct ExplorationView: View {
         .environment($0.errorStorage)
     }
 }
-
-#endif

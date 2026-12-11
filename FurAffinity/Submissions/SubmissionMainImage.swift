@@ -15,12 +15,6 @@ import SwiftUI
 import FAKit
 import Kingfisher
 
-// KFAnimatedImage may display with an incorrect aspect ratio
-// on the initial display, so we don't use it unless needed. On Android
-// `FAAnimatedImage` is the same static view, so this only ever costs a branch.
-private func canAnimate(_ url: URL?) -> Bool {
-    url?.pathExtension.lowercased() == "gif"
-}
 
 struct SubmissionMainImage: View {
     var widthOnHeightRatio: Float
@@ -32,7 +26,7 @@ struct SubmissionMainImage: View {
 
     // All outside every `#if`: skipstone doesn't bridge a `@State` inside a
     // conditional block, and silently never recomposes it.
-    @State private var errorMessage: String?
+    @State private var failure: ImageLoadFailure?
     @State private var showZoomableSheet = false
     /// Set once the viewer would have something to show — differently per platform,
     /// which is what lets the tap gate be shared.
@@ -41,45 +35,43 @@ struct SubmissionMainImage: View {
     @State private var fullResolutionImage: UIImage?
 
     var body: some View {
-        GeometryReader { geometry in
-            if let errorMessage {
-                Centered {
-                    VStack(spacing: 10) {
-                        Text("Oops, image loading failed 😞")
-                        Text(errorMessage)
-                            .font(.caption)
-                    }
+        Group {
+            if let failure {
+                ImageLoadFailureView(failure: failure, widthOnHeightRatio: Double(widthOnHeightRatio)) {
+                    self.failure = nil
                 }
             } else {
-                loader(geometry: geometry)
-                    .aspectRatio(contentMode: .fit)
-                    .fadingSheet(isPresented: $showZoomableSheet) {
-                        zoomableViewer
-                    }
-                    // Only when zooming is allowed, or it silently eats taps meant for
-                    // a wrapping handler — the story cover's tap-to-read. And only once
-                    // there is something to zoom: opening early is a black screen.
-                    .applying {
-                        if allowZoomableSheet {
-                            $0.onTapGesture {
-                                if canPresentViewer {
-                                    showZoomableSheet = true
-                                }
-                            }
-                        } else {
-                            $0
+                GeometryReader { geometry in
+                    loader(geometry: geometry)
+                        .aspectRatio(contentMode: .fit)
+                        .fadingSheet(isPresented: $showZoomableSheet) {
+                            zoomableViewer
                         }
-                    }
+                        // Only when zooming is allowed, or it silently eats taps meant for
+                        // a wrapping handler — the story cover's tap-to-read. And only once
+                        // there is something to zoom: opening early is a black screen.
+                        .applying {
+                            if allowZoomableSheet {
+                                $0.onTapGesture {
+                                    if canPresentViewer {
+                                        showZoomableSheet = true
+                                    }
+                                }
+                            } else {
+                                $0
+                            }
+                        }
+                }
+                .aspectRatio(CGFloat(widthOnHeightRatio), contentMode: .fit)
             }
         }
-        .aspectRatio(CGFloat(widthOnHeightRatio), contentMode: .fit)
         .applying { preparingFullResolutionMedia($0) }
     }
 
     /// What shows until the full-resolution media arrives, under the progress bar.
     @ViewBuilder
-    private func thumbnailPlaceholder(geometry: GeometryProxy) -> some View {
-        if let thumbnailUrl = thumbnailImage?.bestThumbnailUrl(for: geometry) {
+    private func thumbnailPlaceholder(url: URL?) -> some View {
+        if let thumbnailUrl = url {
             FAImage(thumbnailUrl)
                 .aspectRatio(contentMode: .fit)
         }
@@ -96,18 +88,21 @@ struct SubmissionMainImage: View {
     }
 
     private func configure(_ image: some KFImageProtocol, geometry: GeometryProxy) -> some KFImageProtocol {
-        image
+        let thumbnailUrl = thumbnailImage?.cachedOrBestThumbnailUrl(for: geometry)
+        return image
             .placeholder { progress in
                 ZStack {
-                    thumbnailPlaceholder(geometry: geometry)
+                    thumbnailPlaceholder(url: thumbnailUrl)
 
                     if displayProgress {
                         LinearProgress(progress: Float(progress.fractionCompleted))
                     }
                 }
             }
+            // Replaces `defaultConfiguration()`'s handler, log included.
             .onFailure { error in
-                errorMessage = error.localizedDescription
+                logger.error("\(error)")
+                failure = ImageLoadFailure(error, url: fullResolutionMediaUrl)
             }
             .waitForCache()
             .onSuccess { result in
@@ -147,6 +142,15 @@ struct SubmissionMainImage: View {
         canPresentViewer = true
     }
 
+    @ViewBuilder
+    private var viewerImage: some View {
+        if canAnimate(fullResolutionMediaUrl) {
+            FAAnimatedImage(fullResolutionMediaUrl)
+        } else {
+            FAImage(fullResolutionMediaUrl)
+        }
+    }
+
 #if FA_SKIP_MODULE
 
     /// No close button: `Zoomable` dismisses on a downward pull as iOS's sheet does, and
@@ -154,7 +158,7 @@ struct SubmissionMainImage: View {
     private var zoomableViewer: some View {
         configuredViewer(
             Zoomable {
-                FAImage(fullResolutionMediaUrl)
+                viewerImage
             }
             .contentAspectRatio(Double(widthOnHeightRatio))
         )
@@ -165,17 +169,11 @@ struct SubmissionMainImage: View {
     private var zoomableViewer: some View {
         configuredViewer(
             Zoomable {
-                Group {
-                    if canAnimate(fullResolutionMediaUrl) {
-                        FAAnimatedImage(fullResolutionMediaUrl)
-                    } else {
-                        FAImage(fullResolutionMediaUrl)
-                    }
-                }
-                .frame(
-                    width: fullResolutionImage!.size.width,
-                    height: fullResolutionImage!.size.height
-                )
+                viewerImage
+                    .frame(
+                        width: fullResolutionImage!.size.width,
+                        height: fullResolutionImage!.size.height
+                    )
             }
         )
     }

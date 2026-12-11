@@ -9,9 +9,7 @@
 //  reads that file natively and unlinks it, so nothing full-size crosses JNI and
 //  nothing is left behind.
 //
-//  Caching is Kingfisher's, above `FAOkHttpDownloader`. The image lines are the `[IMG]`
-//  ones `Scripts/Android/summarize-image-log.py` counts; it also still reads the `[Coil]`
-//  prefix these carried before, so runs recorded then stay re-analysable.
+//  Caching is Kingfisher's, above `FAOkHttpDownloader`. Image lines carry `[IMG]`.
 //
 //  Credentials (FA UA + Cloudflare cookie header) are seeded once via `configure`
 //  after login; `fetchImageData` then just fetches.
@@ -57,7 +55,7 @@ enum ImageFetchBridge {
     /// What `FAImageFetchBridge.fetchResult` reports back about one download. The bridge
     /// returns it as JSON because its own `android.util.Log` output never reaches the
     /// log file Settings exports — the logging has to happen here.
-    private struct FetchResult: Decodable {
+    struct FetchResult: Decodable {
         var path: String?
         var attempts: Int
         var bytes: Int?
@@ -74,9 +72,13 @@ enum ImageFetchBridge {
         /// is the causal variable — see Android/docs/images.md.
         var conn: Int?
         var newConn: Bool?
-        /// The last attempt was a 404.
-        var notFound: Bool?
+        var status: Int?
         var failures: [String]
+
+        var error: FAImageError {
+            if let status { return .httpStatus(status) }
+            return failures.last.map { .transport($0) } ?? .unavailable
+        }
     }
 
     /// Reports the HTTP protocol each FA host settled on, once per host per launch.
@@ -105,14 +107,12 @@ enum ImageFetchBridge {
         case bytes(Data)
         /// `attempts`/`reasons` come along so that a caller which ultimately gives up
         /// can log the same `failed after …` line an exhausted fetch does. Without it
-        /// a challenged image that is never recovered is invisible to
-        /// `summarize-image-log.py` — and "images lost" is the number every
-        /// measurement here turns on.
+        /// a challenged image that is never recovered is invisible in the log — and
+        /// "images lost" is the number every measurement here turns on.
         case challenged(epoch: UInt64, attempts: Int, reasons: String)
         /// The origin's own 404, e.g. an author with no avatar: not worth asking again.
         case notFound
-        case failed(epoch: UInt64)
-
+        case failed(epoch: UInt64, error: FAImageError)
     }
 
     /// `url`'s bytes, downloaded now. The staging file the bridge writes is read and
@@ -128,14 +128,14 @@ enum ImageFetchBridge {
     /// real fetch.
     static func fetchImageData(_ url: URL) -> ImageFetchOutcome {
         #if canImport(Android)
-        guard let bridge else { return .failed(epoch: 0) }
+        guard let bridge else { return .failed(epoch: 0, error: .unavailable) }
         logger.info("[IMG] GET request on \(url)")
         do {
             let json: String? = try bridge.fetchResult(url.absoluteString)
             guard let data = json?.data(using: .utf8),
                   let result = try? JSONDecoder().decode(FetchResult.self, from: data) else {
                 logger.error("[IMG] \(url): unreadable fetch result \(json ?? "<nil>")")
-                return .failed(epoch: 0)
+                return .failed(epoch: 0, error: .unavailable)
             }
             let epoch = result.epoch ?? 0
             logProtocolOnce(result.proto, for: url)
@@ -144,8 +144,8 @@ enum ImageFetchBridge {
                 // One outcome line per *completed* fetch, not just per retried one.
                 // This drops the "silent on the common case" convention iOS keeps, and
                 // costs ~160 log lines on a cold run instead of ~85 — the price of
-                // counting connections. It also makes the summarizer's completion span
-                // exact: without it only retried and failed fetches are dated.
+                // counting connections. It also dates every completion, not just
+                // retried and failed fetches.
                 // The retry line first, so a URL's draws appear in attempt order:
                 // the failed attempts are inside `reasons`, the winning one is next.
                 if result.attempts > 1 {
@@ -157,12 +157,11 @@ enum ImageFetchBridge {
                 defer { try? FileManager.default.removeItem(at: file) }
                 guard let bytes = try? Data(contentsOf: file) else {
                     logger.error("[IMG] \(url): staged bytes unreadable at \(path)")
-                    // The image is lost, so it has to say so in the shape
-                    // `summarize-image-log.py` counts.
+                    // The image is lost, so it has to say so in the usual shape.
                     logAbandoned(url, attempts: result.attempts,
                                  reasons: reasons.isEmpty ? "staged bytes unreadable"
                                                           : "\(reasons), staged bytes unreadable")
-                    return .failed(epoch: epoch)
+                    return .failed(epoch: epoch, error: .unavailable)
                 }
                 return .bytes(bytes)
             }
@@ -172,13 +171,13 @@ enum ImageFetchBridge {
                 return .challenged(epoch: epoch, attempts: result.attempts, reasons: reasons)
             }
             logAbandoned(url, attempts: result.attempts, reasons: reasons)
-            return result.notFound == true ? .notFound : .failed(epoch: epoch)
+            return result.status == 404 ? .notFound : .failed(epoch: epoch, error: result.error)
         } catch {
             logger.error("[IMG] \(url): fetch threw: \(error)")
-            return .failed(epoch: 0)
+            return .failed(epoch: 0, error: .unavailable)
         }
         #else
-        return .failed(epoch: 0)
+        return .failed(epoch: 0, error: .unavailable)
         #endif
     }
 
@@ -197,8 +196,8 @@ enum ImageFetchBridge {
     }
 
     /// The line a lost image logs — an exhausted fetch here, and a challenged one that
-    /// `FAImageStore` finally gives up on. One spelling, so `summarize-image-log.py`
-    /// counts both as the same thing: an image that never came back.
+    /// `FAImageStore` finally gives up on. One spelling, so the log counts both as
+    /// the same thing: an image that never came back.
     static func logAbandoned(_ url: URL, attempts: Int, reasons: String) {
         let plural = attempts == 1 ? "attempt" : "attempts"
         logger.error("[IMG] \(url): failed after \(attempts) \(plural) (\(reasons))")

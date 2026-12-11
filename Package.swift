@@ -27,7 +27,7 @@ func fork(_ name: String) -> Package.Dependency {
 let package = Package(
     name: "FurAffinityApp",
     defaultLocalization: "en",
-    platforms: [.iOS(.v18), .macOS(.v14)],
+    platforms: [.iOS("26.5"), .macOS(.v14)],
     products: [
         .library(name: "FurAffinityUI", type: .dynamic, targets: ["FurAffinityUI"]),
     ],
@@ -35,7 +35,7 @@ let package = Package(
         // Exact, not `from:`: a floating pin silently drifts past the installed
         // `skip` CLI and the build fails inside a dependency (`AndroidUserDefaults`
         // … "must use a 'required' initializer"). Keep this equal to `skip version`.
-        localForks.map { .package(path: "\($0)/skip") } ?? .package(url: "https://github.com/skiptools/skip.git", exact: "1.9.12"),
+        localForks.map { .package(path: "\($0)/skip") } ?? .package(url: "https://github.com/skiptools/skip.git", exact: "1.9.20"),
         // Forked for `listRowInsets`, `Text(AttributedString)`, `FlowRow` and a few
         // unavailable-to-passthrough fixes — see Android/docs/forks.md. skip-web is
         // forked for its dependency locations alone. One location per package
@@ -51,7 +51,7 @@ let package = Package(
         .package(path: "FALogging"),
         .package(url: "https://github.com/Ceylo/Defaults.git", branch: "android"),
         .package(url: "https://github.com/mxcl/Version.git", from: "2.0.0"),
-        // Unused here: pins skip-fuse-ui's Android-only `#Preview` macro dependency, which a
+        // Unused here: pins skip-fuse-ui's Android-only macro target's dependency, which a
         // Darwin `swift package update` would otherwise prune. Keep the range equal to the fork's.
         .package(url: "https://github.com/swiftlang/swift-syntax.git", "600.0.0"..<"700.0.0"),
     ],
@@ -101,11 +101,12 @@ let package = Package(
             dependencies: ["FurAffinityUI"],
             path: "FurAffinityTests",
             exclude: [
-                "BackgroundRefreshNotificationBuilderTests.swift",
+                "AnimatedImageDecodeTests.swift",
+                "CloudflareChallengeRetryStrategyTests.swift",
+                "ImageDownloadStatusTests.swift",
                 "LoggedInViewTabTests.swift",
                 "MockFASession.swift",
                 "ModelTests.swift",
-                "NotificationCoordinatorTests.swift",
             ],
             swiftSettings: [.define("FA_SKIP_MODULE")]
         ),

@@ -81,37 +81,36 @@ extension FAComment {
     }
 }
 
+extension FAComment {
+    static func converting(_ comments: [FAPageComment]) async throws -> [FAComment] {
+        let messages = try await AttributedString.convertingFAHTMLComments(comments.map(\.htmlMessage))
+        return zip(comments, messages).map { FAComment($0, message: $1) }
+    }
+}
+
 extension FAComment: Identifiable {
     public var id: Int { cid }
 }
 
 extension FAComment {
-    init(_ comment: FAVisiblePageComment) async throws {
-        self = try .visible(.init(
-            cid: comment.cid,
-            author: comment.author,
-            displayAuthor: comment.displayAuthor,
-            datetime: comment.datetime,
-            naturalDatetime: comment.naturalDatetime,
-            message: await AttributedString(FAHTML: comment.htmlMessage.selfContainedFAHtmlComment),
-            answers: []
-        ))
-    }
-    
-    init(_ comment: FAHiddenPageComment) async throws {
-        self = try .hidden(.init(
-            cid: comment.cid,
-            message: await AttributedString(FAHTML: comment.htmlMessage.selfContainedFAHtmlComment),
-            answers: []
-        ))
-    }
-    
-    init(_ comment: FAPageComment) async throws {
+    init(_ comment: FAPageComment, message: AttributedString) {
         switch comment {
         case let .visible(comment):
-            try await self.init(comment)
+            self = .visible(.init(
+                cid: comment.cid,
+                author: comment.author,
+                displayAuthor: comment.displayAuthor,
+                datetime: comment.datetime,
+                naturalDatetime: comment.naturalDatetime,
+                message: message,
+                answers: []
+            ))
         case let .hidden(comment):
-            try await self.init(comment)
+            self = .hidden(.init(
+                cid: comment.cid,
+                message: message,
+                answers: []
+            ))
         }
     }
     
@@ -136,25 +135,16 @@ extension FAComment {
         }
     }
     
-    static func childrenOf(comment: FAPageComment,
+    static func childrenOf(cid: Int,
                            in graph: UnweightedGraph<Int>,
-                           index: [Int: FAPageComment]) async throws -> [FAComment] {
-        let children = graph.edgesForVertex(comment.cid)!
-            .filter { $0.u == graph.indexOfVertex(comment.cid)! }
+                           index: [Int: FAComment]) -> [FAComment] {
+        graph.edgesForVertex(cid)!
+            .filter { $0.u == graph.indexOfVertex(cid)! }
             .map { graph.vertexAtIndex($0.v) }
-        
-        return try await children
-            .asyncMap { (try await FAComment(index[$0]!), index[$0]!) }
-            .asyncMap { comment, rawComment in
-                await comment.withAnswers(
-                    try childrenOf(comment: rawComment, in: graph, index: index)
-                )
-            }
+            .map { index[$0]!.withAnswers(childrenOf(cid: $0, in: graph, index: index)) }
     }
     
     static func buildCommentsTree(_ comments: [FAPageComment]) async throws -> [FAComment] {
-        let commentsIndex = Dictionary(uniqueKeysWithValues: comments
-            .map { ($0.cid, $0) })
         let graph = UnweightedGraph<Int>()
         var rootCommentIDs = [Int]()
         var lastCidAtIndentation = OrderedDictionary<Int, Int>()
@@ -178,10 +168,10 @@ extension FAComment {
             }
         }
         
-        return try await rootCommentIDs.asyncMap { cid in
-            try await FAComment(commentsIndex[cid]!)
-                .withAnswers(childrenOf(comment: commentsIndex[cid]!,
-                                        in: graph, index: commentsIndex))
+        let converted = try await FAComment.converting(comments)
+        let index = Dictionary(uniqueKeysWithValues: zip(comments.map(\.cid), converted))
+        return rootCommentIDs.map { cid in
+            index[cid]!.withAnswers(childrenOf(cid: cid, in: graph, index: index))
         }
     }
 }

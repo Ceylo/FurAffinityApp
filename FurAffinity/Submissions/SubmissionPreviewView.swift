@@ -20,7 +20,8 @@ struct SubmissionPreviewView: View {
             username: submission.author,
             displayName: submission.displayAuthor,
             title: submission.title,
-            datetime: nil
+            datetime: nil,
+            datetimePlaceholder: true
         )
         .padding(.horizontal, 10)
     }
@@ -29,13 +30,25 @@ struct SubmissionPreviewView: View {
         GeometryReader { geometry in
             SubmissionMainImage(
                 widthOnHeightRatio: submission.thumbnailWidthOnHeightRatio,
-                fullResolutionMediaUrl: submission.dynamicThumbnail.bestThumbnailUrl(for: geometry),
+                fullResolutionMediaUrl: submission.dynamicThumbnail.cachedOrBestThumbnailUrl(for: geometry),
                 displayProgress: false,
                 allowZoomableSheet: false,
                 fullResolutionMediaFileUrl: .constant(nil)
             )
         }
         .aspectRatio(CGFloat(submission.thumbnailWidthOnHeightRatio), contentMode: .fit)
+        .blockedContent(submission.blockReasons, revealable: false)
+    }
+    
+    var controlsPlaceholder: some View {
+        LoadingPlaceholder(cornerRadius: 22)
+            .frame(width: 240, height: 44)
+            .frame(maxWidth: .infinity, minHeight: submissionControlsHeight)
+    }
+    
+    var descriptionPlaceholder: some View {
+        TextLinesPlaceholder(lineCount: 4)
+            .padding(.horizontal, 8)
     }
     
     var body: some View {
@@ -43,9 +56,12 @@ struct SubmissionPreviewView: View {
             Group {
                 header
                 mainImage
+                controlsPlaceholder
+                descriptionPlaceholder
             }
             .listRowSeparator(.hidden)
             .listRowInsets(.init(top: 5, leading: 0, bottom: 5, trailing: 0))
+            .listRowBackground(Color.clear)
         }
         .listStyle(.plain)
         .navigationTitle(submission.title)

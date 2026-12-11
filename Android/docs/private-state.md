@@ -11,6 +11,10 @@ the way SwiftUI does, so their visibility no longer matters. It is the pair of u
 topic branches (`feature/private-state-bridging` in skip-fuse-ui and skipstone,
 [upstreaming.md](upstreaming.md)) cherry-picked onto our `android` forks.
 
+Upstream took a smaller design instead: a by-name lookup, skip-fuse-ui #165 (merged
+2026-12-01, in 1.20.0) plus skip #757 (open). This page describes the hybrid patch the
+build still runs; [upstreaming.md § skipstone](upstreaming.md#skipstone) has the PR states.
+
 ## How it works
 
 It is **hybrid, per view**: a view whose state and environment properties are all

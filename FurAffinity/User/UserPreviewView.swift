@@ -5,20 +5,14 @@
 //  Created by Ceylo on 30/03/2023.
 //
 
-import Foundation
+import SwiftUI
+import FAKit
 
-/// Outside the guard below: `FATarget` and `TitleAuthorHeader` are shared with the
-/// Android build and carry this, while the view itself is not ported.
 struct UserPreviewData: Hashable {
     var username: String
     var displayName: String?
     var avatarUrl: URL?
 }
-
-#if !FA_SKIP_MODULE
-
-import SwiftUI
-import FAKit
 
 struct UserPreviewView: View {
     var preview: UserPreviewData
@@ -26,8 +20,7 @@ struct UserPreviewView: View {
     private let bannerHeight = 100.0
     
     var banner: some View {
-        Rectangle()
-            .foregroundStyle(.clear)
+        LoadingPlaceholder(cornerRadius: 0)
             .frame(height: bannerHeight)
     }
     
@@ -47,6 +40,9 @@ struct UserPreviewView: View {
                     
                     UserProfileControlView(username: preview.username)
                         .padding(.vertical, 5)
+                    
+                    TextLinesPlaceholder(lineCount: 5)
+                        .padding(.horizontal, 23)
                 }
                 .padding(.top, 5)
             }
@@ -79,5 +75,3 @@ struct UserPreviewView: View {
         }
     }
 }
-
-#endif

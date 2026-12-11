@@ -152,7 +152,7 @@ struct SubmissionsFeedView: View {
     }
 
     private func itemView(for preview: FASubmissionPreview, geometry: GeometryProxy, scrollProxy: ScrollViewProxy) -> some View {
-        SubmissionPreviewRow(preview: preview)
+        SubmissionPreviewRow<TitleAuthorHeader>(preview: preview)
             .onItemFrameChanged(listGeometry: geometry) { frame in
                 followItem(preview, frame: frame, geometry: geometry)
                 trackFirstItemTop(preview, frame: frame)
@@ -240,7 +240,9 @@ struct SubmissionsFeedView: View {
         // Only Android stages a deletion (see `onDelete`).
         #if FA_SKIP_MODULE
         .overlay(alignment: .bottom) {
-            StagedDeletionUndoSnackbar()
+            model.submissionDeletion.undoSnackbar {
+                $0 > 1 ? "\($0) submissions deleted" : "Submission deleted"
+            }
         }
         #endif
         .autorefreshingOnForeground {
@@ -335,7 +337,7 @@ extension SubmissionsFeedView {
     }
 
     func refresh(pulled: Bool) {
-        Task {
+        _ = Task {
             // The delay gives time for the pull-to-refresh to go back
             // to its position and prevents interrupting animation
             if pulled {

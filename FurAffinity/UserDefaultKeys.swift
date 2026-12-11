@@ -11,12 +11,17 @@ import FAKit
 
 // Persist the whole search query (Codable) so Explore filters are remembered.
 extension FASearchQuery: Defaults.Serializable {}
+extension FAPlusStatus: Defaults.Serializable {}
 
 extension Defaults.Keys {
     // MARK: - Persistence
     static let lastViewedSubmissionID = Key<Int?>("lastViewedSubmissionID")
     /// Last Explore search criteria, seeded into the next session.
     static let lastSearchQuery = Key<FASearchQuery>("lastSearchQuery", default: .default)
+    static let lastSeenVersion = Key<String?>("lastSeenVersion")
+#if DEBUG
+    static let debugWhatsNewTag = Key<String?>("FAWhatsNewTag")
+#endif
     
     // MARK: - Display
     static let animateAvatars = Key<Bool>("animateAvatars", default: true)
@@ -31,15 +36,24 @@ extension Defaults.Keys {
     static let notifyJournalComments = Key<Bool>("notifyJournalComments", default: true)
     static let notifyShouts = Key<Bool>("notifyShouts", default: true)
     static let notifyJournals = Key<Bool>("notifyJournals", default: true)
+    static let notifyAnnouncements = Key<Bool>("notifyAnnouncements", default: true)
     static let latestSubmissionNotificationID = Key<Int>("latestSubmissionNotificationID", default: 0)
     static let latestNoteNotificationID = Key<Int>("latestNoteNotificationID", default: 0)
     static let latestSubmissionCommentNotificationID = Key<Int>("latestSubmissionCommentNotificationID", default: 0)
     static let latestJournalCommentNotificationID = Key<Int>("latestJournalCommentNotificationID", default: 0)
     static let latestShoutNotificationID = Key<Int>("latestShoutNotificationID", default: 0)
     static let latestJournalNotificationID = Key<Int>("latestJournalNotificationID", default: 0)
+    static let latestAnnouncementNotificationID = Key<Int>("latestAnnouncementNotificationID", default: 0)
     /// Notifications discovered by a background refresh but not yet posted. Persisted
     /// before the slow media+post phase so an expired run resumes the remainder.
     static let pendingNotificationQueue = Key<[PendingNotificationRecord]>("pendingNotificationQueue", default: [])
+    /// The CloudFlare-challenge notification was posted and no run has fetched since, so
+    /// later challenged runs don't alert again.
+    static let challengeNotificationPosted = Key<Bool>("challengeNotificationPosted", default: false)
+    /// Background runs challenged since the clearance last worked, in a run or in the app.
+    static let challengeFailureStreak = Key<Int>("challengeFailureStreak", default: 0)
+    static let backgroundRefreshBudget = Key<BackgroundRefreshBudget>("backgroundRefreshBudget", default: .init())
+    static let backgroundRefreshHistory = Key<[BackgroundRefreshRecord]>("backgroundRefreshHistory", default: [])
     
     static let notifications = [
         notifySubmissions,
@@ -47,7 +61,8 @@ extension Defaults.Keys {
         notifySubmissionComments,
         notifyJournalComments,
         notifyShouts,
-        notifyJournals
+        notifyJournals,
+        notifyAnnouncements
     ]
 
     // MARK: - Badges
@@ -56,13 +71,15 @@ extension Defaults.Keys {
     static let badgeJournalComments = Key<Bool>("badgeJournalComments", default: true)
     static let badgeShouts = Key<Bool>("badgeShouts", default: true)
     static let badgeJournals = Key<Bool>("badgeJournals", default: false)
+    static let badgeAnnouncements = Key<Bool>("badgeAnnouncements", default: true)
 
     static let badges = [
         badgeNotes,
         badgeSubmissionComments,
         badgeJournalComments,
         badgeShouts,
-        badgeJournals
+        badgeJournals,
+        badgeAnnouncements
     ]
 
     // MARK: - Migration
@@ -77,11 +94,20 @@ extension Defaults.Keys {
         latestSubmissionCommentNotificationID,
         latestJournalCommentNotificationID,
         latestShoutNotificationID,
-        latestJournalNotificationID
+        latestJournalNotificationID,
+        latestAnnouncementNotificationID
     ]
     
     // MARK: - Sharing
     static let addMessageToSharedItems = Key<Bool>("addMessageToSharedItems", default: true)
+
+    // MARK: - FA+ invitation
+    static let faPlusFirstLaunch = Key<Date?>("faPlusFirstLaunch")
+    static let faPlusLastCheck = Key<Date?>("faPlusLastCheck")
+    static let faPlusLastStatus = Key<FAPlusStatus?>("faPlusLastStatus")
+    static let faPlusLastStatusDate = Key<Date?>("faPlusLastStatusDate")
+    static let faPlusInvitationLastDismissal = Key<Date?>("faPlusInvitationLastDismissal")
+    static let faPlusLearnMoreTapped = Key<Date?>("faPlusLearnMoreTapped")
 
     // MARK: - Privacy
     /// Read once at launch by `CrashReporting.start`.
@@ -93,6 +119,7 @@ extension Defaults.Keys {
     // MARK: - Convenience
     static let all = [
         lastViewedSubmissionID,
+        lastSeenVersion,
         animateAvatars,
         storyReaderShowsOriginalDocument,
         settingsSchemaVersion,

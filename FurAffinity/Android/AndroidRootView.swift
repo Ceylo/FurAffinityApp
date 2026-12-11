@@ -4,9 +4,9 @@
 //
 //  Root of the Android app, mirroring iOS's `RootView`: the shared `HomeView` until
 //  a session exists, then the ported tabs — which stand in for `LoggedInView` and
-//  grow as screens are ported. The Submissions tab is a `NavigationStack` fed by the
-//  shared `NavigationStream`; pushed destinations come from `view(for:)` in
-//  AndroidNavigationDestination.swift.
+//  grow as screens are ported. The Submissions, Notes, Notifications and Profile tabs
+//  are each a `NavigationStack` fed by the shared `NavigationStream`; pushed
+//  destinations come from `view(for:)` in InAppNavigation+Android.swift.
 //
 //  HomeView owns the session on both platforms (it calls `model.setSession`), so
 //  this view only reads `model.session` — including for logout, which SettingsView
@@ -20,13 +20,36 @@ struct AndroidRootView: View {
     @State private var model = Model()
     @State private var navigationStream = NavigationStream()
     @State private var challengeCoordinator = CloudflareChallengeCoordinator.shared
-    @State private var path = [FATarget]()
+    @State private var submissionsPath = [FATarget]()
+    @State private var notesPath = [FATarget]()
+    @State private var notificationsPath = [FATarget]()
+    @State private var userpagePath = [FATarget]()
     @State private var selectedTab: Tab = .submissions
-    @State private var pendingDebugDeepLink = PendingDebugDeepLink.shared
+    @State private var notificationCoordinator = NotificationCoordinator.shared
 
     enum Tab {
         case submissions
+        case notes
+        case notifications
+        case userpage
         case settings
+    }
+
+    private func handleTarget(_ target: FATarget) {
+        switch selectedTab {
+        case .notifications:
+            notificationsPath.append(target)
+        case .submissions:
+            submissionsPath.append(target)
+        case .notes:
+            notesPath.append(target)
+        case .userpage:
+            userpagePath.append(target)
+        case .settings:
+            // As iOS's `LoggedInView.Tab.forDeepLink`.
+            selectedTab = .notifications
+            notificationsPath.append(target)
+        }
     }
 
     var body: some View {
@@ -76,8 +99,8 @@ struct AndroidRootView: View {
                     // emulator window. Gated on `android:debuggable` rather than
                     // `#if DEBUG`: skipstone skips those blocks when it generates the
                     // view bridge, so a compile-time fence here would be inert. FA
-                    // image URLs still need the WebView's clearance, so images show
-                    // placeholders in this mode.
+                    // image URLs still need the WebView's clearance, so images other
+                    // than the demo user's avatar and banner show placeholders.
                     .overlay(alignment: .top) {
                         if AndroidAppInfo.isDebuggable {
                             VStack(spacing: 4) {
@@ -95,16 +118,51 @@ struct AndroidRootView: View {
                     }
             } else {
                 TabView(selection: $selectedTab) {
-                    NavigationStack(path: $path) {
+                    NavigationStack(path: $submissionsPath) {
                         SubmissionsTabView()
                             .navigationDestination(for: FATarget.self) { target in
                                 view(for: target)
                             }
                     }
                     .tabItem {
-                        Label("Submissions", systemImage: "rectangle.grid.2x2")
+                        tabLabel("Submissions", systemImage: "rectangle.grid.2x2")
                     }
                     .tag(Tab.submissions)
+
+                    NavigationStack(path: $notesPath) {
+                        RemoteNotesView()
+                            .navigationDestination(for: FATarget.self) { target in
+                                view(for: target)
+                            }
+                    }
+                    .badge(model.displayedUnreadNoteCount)
+                    .tabItem {
+                        tabLabel("Notes", systemImage: "message")
+                    }
+                    .tag(Tab.notes)
+
+                    NavigationStack(path: $notificationsPath) {
+                        RemoteNotificationsView()
+                            .navigationDestination(for: FATarget.self) { target in
+                                view(for: target)
+                            }
+                    }
+                    .badge(model.displayedNotificationCount)
+                    .tabItem {
+                        tabLabel("Notifications", systemImage: "bell")
+                    }
+                    .tag(Tab.notifications)
+
+                    NavigationStack(path: $userpagePath) {
+                        CurrentUserView()
+                            .navigationDestination(for: FATarget.self) { target in
+                                view(for: target)
+                            }
+                    }
+                    .tabItem {
+                        tabLabel("Profile", systemImage: "person.crop.circle")
+                    }
+                    .tag(Tab.userpage)
 
                     // SettingsView brings its own NavigationStack, same as on iOS,
                     // and has no FATarget destinations.
@@ -112,15 +170,29 @@ struct AndroidRootView: View {
                         // Same "an update is available" dot as LoggedInView's.
                         .badge(model.appInfo.isUpToDate == false ? " " : nil)
                         .tabItem {
-                            Label("Settings", systemImage: "slider.horizontal.3")
+                            tabLabel("Settings", systemImage: "slider.horizontal.3")
                         }
                         .tag(Tab.settings)
                 }
+                // As on LoggedInView: asks for the permission, advances the watermarks,
+                // and schedules the background refresh.
+                .backgroundRefreshLifecycle()
             }
+        }
+        .overlay(alignment: .bottom) {
+            FAPlusInvitationOverlay(
+                overlay: model.displayedFAPlusOverlay,
+                bottomInset: 88,
+                onLearnMore: { model.learnAboutFAPlus() },
+                onDismiss: { model.dismissFAPlusOverlay() }
+            )
         }
         // Above the TabView so they also cover pushed screens.
         .overlay(alignment: .top) {
             errorBanner
+        }
+        .onChange(of: challengeCoordinator.backgroundResolutionPending) { _, started in
+            if started { FAWebSession.shared.noteSolveStarted() }
         }
         // Says why the app is waiting during stage 1, and is the only way to reach
         // stage 2 on demand — the coordinator otherwise escalates on its own timeout.
@@ -146,6 +218,7 @@ struct AndroidRootView: View {
                 onResolved: { refreshCredentialsThenRelease() }
             )
         }
+        .whatsNewSheet(model: model)
         .task {
             // FAKit's defaults can't reach either of these on Android: there is
             // no UIApplication, and the cookies live in the WebView's own jar.
@@ -161,22 +234,27 @@ struct AndroidRootView: View {
         .environment(model)
         .environment(model.errorStorage)
         .environment(\.navigationStream, navigationStream)
-        // Gap: an event raised from the Settings tab pushes onto the Submissions
-        // stack without selecting that tab, so the push isn't visible until the
-        // user switches. iOS's LoggedInView picks a stack per tab; nothing in
-        // Settings sends navigation events yet.
         .onChange(of: navigationStream.latest) { _, event in
             guard let event else { return }
-            path.append(event.target)
+            handleTarget(event.target)
         }
-        // Held until there is a session to open it in.
-        .task(id: "\(model.session != nil) \(pendingDebugDeepLink.url?.absoluteString ?? "")") {
-            guard model.session != nil, let url = pendingDebugDeepLink.url else { return }
-            pendingDebugDeepLink.url = nil
-            guard let target = FATarget(with: url) else {
-                logger.error("faOpenURL: not an in-app target: \(url.absoluteString)")
-                return
-            }
+        // The tabs outlive the session here, unlike LoggedInView on iOS.
+        .onChange(of: model.session == nil) { _, loggedOut in
+            guard loggedOut else { return }
+            submissionsPath = []
+            notesPath = []
+            notificationsPath = []
+            userpagePath = []
+            selectedTab = .submissions
+        }
+        // A conversation's launcher shortcut.
+        .onOpenURL { url in
+            notificationCoordinator.setPendingDeepLink(fromURLString: url.absoluteString)
+        }
+        // A notification tap, a shortcut or `faOpenURL`, held until there is a session to open it in.
+        .task(id: "\(model.session != nil) \(notificationCoordinator.pendingDeepLink != nil)") {
+            guard model.session != nil, let target = notificationCoordinator.pendingDeepLink else { return }
+            notificationCoordinator.pendingDeepLink = nil
             navigationStream.send(target)
         }
         .autorefreshingOnForeground {
@@ -186,6 +264,7 @@ struct AndroidRootView: View {
 
     private func signIn(offlineWith session: OfflineFASession) {
         Task {
+            await session.seedDemoImages()
             await storeLocalizedError(in: model.errorStorage, action: "Sign In", webBrowserURL: nil) {
                 try await model.setSession(session)
             }
@@ -207,8 +286,26 @@ struct AndroidRootView: View {
     /// carries the matching comment.
     private func refreshCredentialsThenRelease() {
         Task { @MainActor in
-            await FAWebSession.shared.refreshedCookieHeader()
-            CloudflareChallengeCoordinator.shared.markResolved()
+            let (clearance, rotated) = await FAWebSession.shared.refreshCredentialsAfterSolve()
+            if rotated {
+                await FAImageStore.shared.endChallengeCooldown()
+                CloudflareChallengeCoordinator.shared.markResolved()
+            } else {
+                logger.warning("[CFREPAIR] solve kept cf_clearance \(clearance.map { "\($0.prefix(8))…" } ?? "<none>"), no repair")
+                CloudflareChallengeCoordinator.shared.markResolvedWithoutNewClearance()
+            }
+            await persistCookies()
+        }
+    }
+
+    private func tabLabel(_ title: LocalizedStringKey, systemImage: String) -> some View {
+        Label {
+            Text(title)
+                .font(.caption2.weight(.medium))
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+        } icon: {
+            Image(systemName: systemImage)
         }
     }
 
@@ -228,13 +325,4 @@ struct AndroidRootView: View {
             .background(.thinMaterial)
         }
     }
-}
-
-/// A URL from `MainActivity`'s debug-only `faOpenURL` launch extra, waiting for a session.
-@MainActor
-@Observable
-final class PendingDebugDeepLink {
-    static let shared = PendingDebugDeepLink()
-
-    var url: URL?
 }

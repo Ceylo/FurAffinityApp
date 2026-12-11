@@ -61,12 +61,14 @@ class OfflineFASession: FASession {
     }
     
     func galleryLike(for url: URL) async throws -> FAUserGalleryLike {
-        .init(
+        let isFavorites = if case .favorites = FATarget(with: url) { true } else { false }
+        return .init(
             url: url,
             displayAuthor: displayUsername,
             previews: submissionPreviews,
             nextPageUrl: nil,
-            folderGroups: [
+            // As on FA, favorites have no folders.
+            folderGroups: isFavorites ? [] : [
                 .init(title: "Gallery Folders", folders: [
                     .init(title: "Gallery", url: url, isActive: true),
                     .init(title: "Scraps", url: url, isActive: false)
@@ -155,6 +157,40 @@ class OfflineFASession: FASession {
     func watchlist(for username: String, page: Int, direction: FAWatchlist.WatchDirection) async throws -> FAWatchlist {
         FAWatchlist.demo
     }
+
+    func faPlusStatus() async throws -> FAPlusStatus {
+        .active
+    }
+
+    func announcements() async throws -> FAAnnouncements {
+        .demo
+    }
+
+    func markAllAnnouncementsRead(_ current: FAAnnouncements) async throws -> FAAnnouncements {
+        current.allRead
+    }
+}
+
+extension FAAnnouncements {
+    static let demo = FAAnnouncements(
+        announcements: [
+            .init(id: 11464877, title: "Tech Update: An Apology, Thumbnails and Site Recode",
+                  author: "fender", displayAuthor: "Fender",
+                  datetime: "December 1, 2026 06:16:52 AM", naturalDatetime: "14 hours ago", unread: true,
+                  url: URL(string: "https://www.furaffinity.net/journal/11464877/")!),
+            .init(id: 11450320, title: "Furry Musician 2026 Express Yourself Contest",
+                  author: "rednef", displayAuthor: "Rednef",
+                  datetime: "November 2, 2026 01:15:11 AM", naturalDatetime: "4 weeks ago", unread: true,
+                  url: URL(string: "https://www.furaffinity.net/journal/11450320/")!),
+            .init(id: 11365688, title: "VGen Challenge 6 Day Reminder + Swag Pickup",
+                  author: "rednef", displayAuthor: "Rednef",
+                  datetime: "May 26, 2026 03:55:29 AM", naturalDatetime: "6 months ago", unread: false,
+                  url: URL(string: "https://www.furaffinity.net/journal/11365688/")!),
+        ],
+        markAllReadKey: "demo"
+    )
+
+    static let empty = FAAnnouncements(announcements: [], markAllReadKey: nil)
 }
 
 extension OfflineFASession {
@@ -241,11 +277,35 @@ extension OfflineFASession {
             .init(id: 10511753, author: "ishiru", displayAuthor: "Ishiru", title: "one day left",
                   datetime: "on Mar 29, 2023 07:42 AM", naturalDatetime: "17 days ago",
                   url: URL(string: "https://www.furaffinity.net/journal/10511753/")!)
-        ]
+        ], announcements: FAAnnouncements.demo.summary
         )
     )
     
     static let empty = OfflineFASession(sampleUsername: "Demo User", submissions: [], notes: [], notifications: .init())
+
+    /// Caches the bundled demo banner and avatar under the FA URLs the demo data uses,
+    /// so offline mode shows them without a network.
+    func seedDemoImages() async {
+        let user = await FAUser.demo
+        let images: [(resource: String, ext: String, urls: [URL])] = [
+            ("demo-banner", "jpg", [user.bannerUrl]),
+            ("demo-avatar", "png", [user.name, username].compactMap(FAURLs.avatarUrl(for:))),
+        ]
+        for image in images {
+            guard let file = Bundle.faAssets.url(forResource: image.resource, withExtension: image.ext, subdirectory: "Demo"),
+                  let data = try? Data(contentsOf: file) else {
+                logger.error("Missing demo image \(image.resource)")
+                continue
+            }
+            for url in image.urls {
+                do {
+                    try seedImageCache(data, for: url)
+                } catch {
+                    logger.error("Could not cache demo image \(image.resource): \(error)")
+                }
+            }
+        }
+    }
 }
 
 extension Model {

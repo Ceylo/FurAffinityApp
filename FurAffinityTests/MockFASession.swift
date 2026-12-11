@@ -17,8 +17,20 @@ final class MockFASession: FASession {
     var mockNotePreviews: [FANotePreview]
     var mockNotificationPreviews: FANotificationPreviews
     var shouldDeleteFail: Bool
+    var mockFAPlusStatus: FAPlusStatus?
+    var mockAnnouncements = FAAnnouncements(announcements: [], markAllReadKey: nil)
+    var shouldMarkAnnouncementsReadFail = false
+    private(set) var faPlusStatusRequests = 0
+    private(set) var announcementsRequests = 0
     /// Every `deleteSubmissionPreviews` batch received, in order.
     private(set) var deletedSubmissionPreviewBatches: [[FASubmissionPreview]] = []
+    /// Every notification deletion received, in order.
+    private(set) var deletedNotificationBatches: [DeletedNotifications] = []
+
+    struct DeletedNotifications: Equatable {
+        let kind: NotificationKind
+        let previews: [FANotificationPreview]
+    }
 
     nonisolated static func == (lhs: MockFASession, rhs: MockFASession) -> Bool {
         lhs === rhs
@@ -125,19 +137,28 @@ final class MockFASession: FASession {
     }
 
     func deleteSubmissionCommentNotifications(_ notifications: [FANotificationPreview]) async throws -> FANotificationPreviews {
-        mockNotificationPreviews
+        try deleteNotifications(notifications, of: .submissionComment)
     }
 
     func deleteJournalCommentNotifications(_ notifications: [FANotificationPreview]) async throws -> FANotificationPreviews {
-        mockNotificationPreviews
+        try deleteNotifications(notifications, of: .journalComment)
     }
 
     func deleteShoutNotifications(_ notifications: [FANotificationPreview]) async throws -> FANotificationPreviews {
-        mockNotificationPreviews
+        try deleteNotifications(notifications, of: .shout)
     }
 
     func deleteJournalNotifications(_ notifications: [FANotificationPreview]) async throws -> FANotificationPreviews {
-        mockNotificationPreviews
+        try deleteNotifications(notifications, of: .journal)
+    }
+
+    private func deleteNotifications(_ notifications: [FANotificationPreview], of kind: NotificationKind) throws -> FANotificationPreviews {
+        deletedNotificationBatches.append(.init(kind: kind, previews: notifications))
+        if shouldDeleteFail {
+            throw ModelError.disconnected
+        }
+        mockNotificationPreviews = mockNotificationPreviews.removing(notifications, of: kind)
+        return mockNotificationPreviews
     }
 
     func nukeAllSubmissionCommentNotifications() async throws -> FANotificationPreviews {
@@ -168,5 +189,22 @@ final class MockFASession: FASession {
 
     func watchlist(for username: String, page: Int, direction: FAWatchlist.WatchDirection) async throws -> FAWatchlist {
         throw ModelError.disconnected
+    }
+
+    func faPlusStatus() async throws -> FAPlusStatus {
+        faPlusStatusRequests += 1
+        guard let mockFAPlusStatus else { throw ModelError.disconnected }
+        return mockFAPlusStatus
+    }
+
+    func announcements() async throws -> FAAnnouncements {
+        announcementsRequests += 1
+        return mockAnnouncements
+    }
+
+    func markAllAnnouncementsRead(_ current: FAAnnouncements) async throws -> FAAnnouncements {
+        if shouldMarkAnnouncementsReadFail { throw ModelError.disconnected }
+        mockAnnouncements = current.allRead
+        return mockAnnouncements
     }
 }

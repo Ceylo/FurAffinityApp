@@ -12,8 +12,7 @@ import FAKit
 /// and search ("Explore"). Rather than a nav bar (which adds height and blurs
 /// the feed cards under it), the mode switch and the mode-specific context
 /// action float as a pair of round Liquid-Glass buttons over the top-trailing
-/// corner of the list. Explore isn't ported to Android, where the tab is the
-/// Followed feed and its context action alone.
+/// corner of the list.
 struct SubmissionsTabView: View {
     @Environment(Model.self) private var model
 
@@ -55,17 +54,14 @@ struct SubmissionsTabView: View {
                 // `.opacity(0)` alone leaves the feed to VoiceOver over Explore.
                 .accessibilityHidden(mode != .followed)
 
-            #if !FA_SKIP_MODULE
             if mode == .explore {
                 ExplorationView()
             }
-            #endif
         }
         // To have the floating controls in top-right from the start.
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
-    #if !FA_SKIP_MODULE
     /// Icon-only mode switch: a glass circle whose icon reflects the current
     /// mode, tapping it opens a picker to switch modes.
     private var modeSwitch: some View {
@@ -80,7 +76,6 @@ struct SubmissionsTabView: View {
                 .opaque()
         }
     }
-    #endif
 
     @ViewBuilder
     private var contextAction: some View {
@@ -88,42 +83,26 @@ struct SubmissionsTabView: View {
         case .followed:
             SubmissionsFeedActionView()
         case .explore:
-            #if !FA_SKIP_MODULE
             Button {
                 showingFilters = true
             } label: {
                 ActionControl(systemImage: "line.3.horizontal.decrease.circle")
                     .opaque()
             }
-            #else
-            EmptyView()
-            #endif
         }
     }
 
-    @ViewBuilder
     private var floatingControls: some View {
-        if #available(iOS 26, *) {
-            GlassEffectContainer {
-                HStack(spacing: 10) {
-                    #if !FA_SKIP_MODULE
-                    modeSwitch
-                        .floatingGlass()
-                    #endif
-                    contextAction
-                        .floatingGlass()
-                }
-                #if !FA_SKIP_MODULE
-                .glassEffectUnion(id: "floatingControls", namespace: namespace)
-                #endif
-            }
-        } else {
-            HStack(spacing: 8) {
-                #if !FA_SKIP_MODULE
+        GlassEffectContainer {
+            HStack(spacing: 10) {
                 modeSwitch
-                #endif
+                    .floatingGlass()
                 contextAction
+                    .floatingGlass()
             }
+            #if !FA_SKIP_MODULE
+            .glassEffectUnion(id: "floatingControls", namespace: namespace)
+            #endif
         }
     }
 
@@ -136,11 +115,9 @@ struct SubmissionsTabView: View {
                 floatingControls
                     .padding(.trailing, 16)
             }
-            #if !FA_SKIP_MODULE
             .sheet(isPresented: $showingFilters) {
                 SearchFiltersView(query: model.searchQuery)
             }
-            #endif
     }
 }
 

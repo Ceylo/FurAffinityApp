@@ -7,17 +7,7 @@
 
 import SwiftUI
 
-private let buttonsSize: CGFloat = 55
-
-extension Color {
-    static let buttonTint: Color = {
-        if #available(iOS 26, *) {
-            Color.primary
-        } else {
-            Color.accentColor
-        }
-    }()
-}
+let submissionControlsHeight: CGFloat = 55
 
 struct ReplyButton: View {
     var repliesCount: Int
@@ -32,9 +22,9 @@ struct ReplyButton: View {
                 // Material's bubble sits its body above the box's centre to make room for
                 // the tail; this puts the body level with the count's digits.
                 AlignedLabel(value: repliesCount, systemImage: "bubble", imageYOffset: -1, materialImageYOffset: 2.67)
-                    .tint(Color.buttonTint)
+                    .tint(.primary)
             }
-            .frame(height: buttonsSize-4)
+            .frame(height: submissionControlsHeight-4)
         } else {
             Menu {
                 Text("Comment posting has been disabled")
@@ -43,7 +33,7 @@ struct ReplyButton: View {
                 AlignedLabel(value: repliesCount, systemImage: "exclamationmark.bubble", imageYOffset: -1, materialImageYOffset: 2.67)
                     .tint(.orange)
             }
-            .frame(height: buttonsSize-3)
+            .frame(height: submissionControlsHeight-3)
         }
     }
 }
@@ -93,9 +83,9 @@ struct SubmissionControlsView: View {
                         // Top of the heart level with the digits' top, as on iOS.
                         materialImageYOffset: 1.9
                     )
-                    .tint(Color.buttonTint)
+                    .tint(.primary)
                 }
-                .frame(height: buttonsSize-4)
+                .frame(height: submissionControlsHeight-4)
                 .sensoryFeedback(.impact, trigger: isFavorite, condition: {
                     $1 == true
                 })
@@ -109,7 +99,7 @@ struct SubmissionControlsView: View {
                         }
                     }
                 }
-                .frame(height: buttonsSize)
+                .frame(height: submissionControlsHeight)
                 .disabled(mediaFileUrl == nil)
                 .sensoryFeedback(.impact, trigger: saveHandler.state, condition: {
                     $1 == .succeeded
@@ -122,7 +112,7 @@ struct SubmissionControlsView: View {
                 )
             }
             .applying {
-                if #available(iOS 26, *) {
+                if !isAndroidBuild {
                     $0.offset(y: -3)
                         .padding(-5)
                         .floatingGlass(.regular.interactive())
@@ -135,11 +125,11 @@ struct SubmissionControlsView: View {
                     .aspectRatio(contentMode: .fit)
                     .padding()
                     .symbolOpticalOffset(y: 2)
-                    .foregroundStyle(Color.buttonTint)
+                    .foregroundStyle(Color.primary)
             }
-            .frame(height: buttonsSize)
+            .frame(height: submissionControlsHeight)
             .applying {
-                if #available(iOS 26, *) {
+                if !isAndroidBuild {
                     $0.offset(y: -3)
                         .padding(-5)
                         .floatingGlass(.regular.interactive())
@@ -196,13 +186,6 @@ struct SubmissionControlsView: View {
         Rectangle()
             .fill(.clear)
             .border(.secondary)
-            .applying {
-                if #available(iOS 26, *) {
-                    $0
-                } else {
-                    $0.offset(y: 3)
-                }
-            }
             .frame(height: 18)
     }
 }

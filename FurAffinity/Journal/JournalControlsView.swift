@@ -5,8 +5,6 @@
 //  Created by Ceylo on 27/11/2021.
 //
 
-#if !FA_SKIP_MODULE
-
 import SwiftUI
 import FAKit
 
@@ -28,7 +26,7 @@ struct JournalControlsView: View {
                 replyAction: replyAction
             )
             .applying {
-                if #available(iOS 26, *) {
+                if !isAndroidBuild {
                     $0.offset(y: -3)
                         .padding(-5)
                         .floatingGlass(.regular.interactive())
@@ -68,16 +66,7 @@ struct JournalControlsView: View {
             Rectangle()
                 .fill(.clear)
                 .border(.secondary)
-                .applying {
-                    if #available(iOS 26, *) {
-                        $0
-                    } else {
-                        $0.offset(y: 3)
-                    }
-                }
                 .frame(height: 18)
         }
     }
 }
-
-#endif

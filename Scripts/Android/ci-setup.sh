@@ -11,9 +11,9 @@
 #
 #   - swiftly, from swift.org's package — `skip android sdk install` uses it for
 #     the host toolchain the Swift Android SDK must match;
-#   - the skip CLI at the manifests' pin (check-skip-version.sh --install);
-#   - the Swift Android SDK, SWIFT_ANDROID_SDK_VERSION (default 6.4.0,
-#     the Swift of Xcode 27; see Android/docs/build-and-run.md § Toolchain vs. Xcode).
+#   - the skip CLI at the manifests' pin (Scripts/Android/skip-cli.sh);
+#   - the Swift Android SDK, SWIFT_ANDROID_SDK_VERSION (default 6.4.2,
+#     the Swift of Xcode 27.2; see Android/docs/build-and-run.md § Toolchain vs. Xcode).
 #
 # The JDK comes from actions/setup-java, Gradle from the project's wrapper and the
 # Android SDK from the runner image. Exports what later steps need through
@@ -27,7 +27,7 @@ step() { echo; echo "==> $*"; }
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 [[ -n "$GITHUB_ENV" && -n "$GITHUB_PATH" ]] || die "this sets up a GitHub Actions runner"
 TMP="${RUNNER_TEMP:?}"
-SDK_VERSION="${SWIFT_ANDROID_SDK_VERSION:-6.4.0}"
+SDK_VERSION="${SWIFT_ANDROID_SDK_VERSION:-6.4.2}"
 
 step "swiftly"
 if ! command -v swiftly >/dev/null; then
@@ -46,10 +46,10 @@ fi
 swiftly --version
 
 step "skip"
-"$ROOT/Scripts/Android/check-skip-version.sh" --install
-# That exported the download to later steps; this script needs it too.
-SKIP_BIN="$(tail -1 "$GITHUB_PATH")"
-if [[ -x "$SKIP_BIN/skip" ]]; then export PATH="$SKIP_BIN:$PATH"; fi
+SKIP="$("$ROOT/Scripts/Android/skip-cli.sh")"
+export PATH="$(dirname "$SKIP"):$PATH"
+dirname "$SKIP" >> "$GITHUB_PATH"
+echo "SKIP_COMMAND_OVERRIDE=$SKIP" >> "$GITHUB_ENV"
 skip version
 
 step "Swift Android SDK $SDK_VERSION"

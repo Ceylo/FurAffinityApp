@@ -31,14 +31,7 @@ class Model: NotificationsNuker, NotificationsDeleter {
     /// `nil` until a fetch actually happened.
     /// After a fetch it contains all found submissions, or an empty array if none was found.
     private(set) var submissionPreviews: OrderedSet<FASubmissionPreview>?
-    private var submissionPreviewsPendingDeletion = Set<FASubmissionPreview>()
-    /// Rows removed locally whose deletion isn't sent to FA yet, so it can be undone.
-    /// Unlike `submissionPreviewsPendingDeletion`, fetches don't clear it.
-    private(set) var stagedSubmissionPreviewsDeletion = [FASubmissionPreview]()
-    /// How long a staged deletion can be undone before it is committed.
-    @ObservationIgnored var stagedDeletionUndoDelay: Duration = .seconds(5)
-    /// Finishes once the deletion it commits has been sent. Not private so tests can await it.
-    @ObservationIgnored var stagedDeletionCommitTimer: Task<Void, Never>?
+    @ObservationIgnored private(set) var submissionDeletion: StagedDeletion<FASubmissionPreview>!
     private(set) var lastSubmissionPreviewsFetchDate: Date?
     /// Set once after a cold-launch restore from a persisted scroll position, to
     /// ask SubmissionsFeedView to run a scroll-preserving newer-submissions check.
@@ -79,8 +72,27 @@ class Model: NotificationsNuker, NotificationsDeleter {
     private(set) var notificationPreviews: FANotificationPreviews?
     private(set) var lastNotificationPreviewsFetchDate: Date?
     private(set) var displayedNotificationCount = 0
+    @ObservationIgnored private(set) var notificationDeletion: StagedDeletion<StagedNotification>!
+
+    private(set) var announcements: FAAnnouncements? {
+        didSet { announcementsSummary = announcements?.summary }
+    }
+    private(set) var announcementsSummary: FAAnnouncementsSummary?
     
+    private(set) var faPlusOverlay: FAPlusOverlay?
+    private(set) var faPlusLastStatus: FAPlusStatus? = Defaults[.faPlusLastStatus] {
+        didSet {
+            Defaults[.faPlusLastStatus] = faPlusLastStatus
+            Defaults[.faPlusLastStatusDate] = faPlusLastStatus == nil ? nil : .now
+        }
+    }
+    private(set) var faPlusStatusFetch = FAPlusStatusFetch.idle
+    @ObservationIgnored private var lastFAPlusAttempt: Date?
+
     private(set) var appInfo = AppInformation()
+    private(set) var whatsNew: WhatsNew.Announcement?
+    @ObservationIgnored private var whatsNewPending = false
+    @ObservationIgnored private var checkedWhatsNew = false
     private var lastAppInfoUpdate: Date?
     
     /// This store any error encountered in the app, be it from model or views logic.
@@ -91,6 +103,24 @@ class Model: NotificationsNuker, NotificationsDeleter {
     /// Last logged UserDefaults snapshot, so state-update logs show only the diff.
     @ObservationIgnored private var lastLoggedDefaults: [String: Any] = [:]
     init() {
+        submissionDeletion = StagedDeletion(
+            label: "submission previews",
+            send: { [weak self] previews in
+                try await self?.getSession().deleteSubmissionPreviews(previews)
+            },
+            restore: { [weak self] previews in
+                self?.reinsertSubmissionPreviews(previews)
+            }
+        )
+        notificationDeletion = StagedDeletion(
+            label: "notifications",
+            send: { [weak self] items in
+                try await self?.sendNotificationsDeletion(items)
+            },
+            restore: { [weak self] items in
+                self?.restoreNotifications(items)
+            }
+        )
         lastLoggedDefaults = DefaultsChangeLog.snapshot()
         // Defaults yields from whichever thread mutates a key (KVO is synchronous, e.g.
         // background refresh writing latestNotificationIDs off the main actor), but these
@@ -144,17 +174,50 @@ class Model: NotificationsNuker, NotificationsDeleter {
         }
     }
     
+    func checkWhatsNew() {
+        guard !checkedWhatsNew else { return }
+        checkedWhatsNew = true
+        var tag = WhatsNew.versionToAnnounce(
+            lastSeen: Defaults[.lastSeenVersion],
+            current: FAAppVersion.string,
+            usedBefore: Defaults[.lastViewedSubmissionID] != nil
+        )
+#if DEBUG
+        tag = tag.map { Defaults[.debugWhatsNewTag] ?? $0 }
+#endif
+        guard let tag else { return }
+        whatsNewPending = true
+        Task {
+            do {
+                whatsNew = try await appInfo.release(tagged: tag).flatMap(WhatsNew.Announcement.init)
+                logger.info("What's New: \(tag) \(whatsNew != nil ? "fetched" : "has nothing to show")")
+                if whatsNew == nil {
+                    dismissWhatsNew()
+                }
+            } catch {
+                logger.error("What's New: fetching \(tag) failed, retrying next launch: \(error)")
+            }
+        }
+    }
+
+    func dismissWhatsNew() {
+        whatsNew = nil
+        whatsNewPending = false
+        Defaults[.lastSeenVersion] = FAAppVersion.string
+    }
+
     private func processNewSession() async throws {
         guard session != nil else {
             lastSubmissionPreviewsFetchDate = nil
             submissionPreviews = nil
-            submissionPreviewsPendingDeletion = []
-            stagedSubmissionPreviewsDeletion = []
+            submissionDeletion.reset()
             lastInboxNotePreviewsFetchDate = nil
             notePreviews = [:]
             displayedUnreadNoteCount = 0
             notificationPreviews = nil
+            notificationDeletion.reset()
             lastNotificationPreviewsFetchDate = nil
+            announcements = nil
             displayedNotificationCount = 0
             shouldCheckForNewerSubmissionsAfterRestore = false
             searchResults = nil
@@ -162,13 +225,22 @@ class Model: NotificationsNuker, NotificationsDeleter {
             isLoadingSearch = false
             searchLoadFailed = false
             Defaults[.lastViewedSubmissionID] = nil
+            faPlusOverlay = nil
+            faPlusLastStatus = nil
+            faPlusStatusFetch = .idle
+            lastFAPlusAttempt = nil
+            Defaults.reset(.faPlusLastCheck, .faPlusLearnMoreTapped)
             return
         }
         
+        if !whatsNewPending {
+            Defaults[.lastSeenVersion] = FAAppVersion.string
+        }
         _ = try await fetchSubmissionPreviews()
         _ = try await fetchNotePreviews(from: .inbox)
         try await fetchNotificationPreviews()
         await updateAppInfo()
+        await checkFAPlus()
     }
     
     static func shouldAutoRefresh(with lastRefreshDate: Date?) -> Bool {
@@ -208,15 +280,99 @@ class Model: NotificationsNuker, NotificationsDeleter {
         if Self.shouldAutoRefresh(with: lastAppInfoUpdate) {
             await updateAppInfo()
         }
+
+        await checkFAPlus()
+    }
+
+    // MARK: - FA+ invitation
+    func checkFAPlus(now: Date = .now) async {
+        guard let session, faPlusOverlay == nil,
+              Self.shouldAutoRefresh(with: lastFAPlusAttempt) else { return }
+        guard let firstLaunch = Defaults[.faPlusFirstLaunch] else {
+            Defaults[.faPlusFirstLaunch] = now
+            return
+        }
+        let schedule = FAPlusInvitationSchedule(
+            firstLaunch: firstLaunch,
+            lastCheck: Defaults[.faPlusLastCheck],
+            lastDismissal: Defaults[.faPlusInvitationLastDismissal],
+            learnMoreTapped: Defaults[.faPlusLearnMoreTapped]
+        )
+        guard schedule.shouldCheck(now: now) else { return }
+
+        lastFAPlusAttempt = .now
+        do {
+            let status = try await session.faPlusStatus()
+            guard self.session === session else { return }
+            let overlay = FAPlusInvitationSchedule.overlay(
+                previous: faPlusLastStatus,
+                new: status,
+                learnMoreRecent: schedule.learnMoreIsRecent(now: now)
+            )
+            logger.info("FA+ status: \(status.rawValue), overlay: \(String(describing: overlay))")
+            Defaults[.faPlusLastCheck] = now
+            faPlusLastStatus = status
+            if overlay == .thanks {
+                Defaults[.faPlusLearnMoreTapped] = nil
+            }
+            faPlusOverlay = overlay
+        } catch {
+            logger.error("FA+ status check failed: \(error)")
+        }
+    }
+
+    var displayedFAPlusOverlay: FAPlusOverlay? {
+        submissionDeletion.staged.isEmpty && notificationDeletion.staged.isEmpty ? faPlusOverlay : nil
+    }
+
+    func refreshFAPlusStatus(force: Bool = false) async {
+        guard let session, faPlusStatusFetch != .fetching else { return }
+        if !force, let date = Defaults[.faPlusLastStatusDate],
+           -date.timeIntervalSinceNow < 24 * 3600 {
+            faPlusStatusFetch = .idle
+            return
+        }
+        faPlusStatusFetch = .fetching
+        do {
+            let status = try await session.faPlusStatus()
+            guard self.session === session else { return }
+            faPlusLastStatus = status
+            faPlusStatusFetch = .idle
+        } catch {
+            guard self.session === session else { return }
+            logger.error("FA+ status refresh failed: \(error)")
+            faPlusStatusFetch = .failed
+        }
+    }
+
+    func showFAPlusOverlay(_ overlay: FAPlusOverlay) {
+        faPlusOverlay = overlay
+    }
+
+    func dismissFAPlusOverlay(now: Date = .now) {
+        if faPlusOverlay == .invitation {
+            Defaults[.faPlusInvitationLastDismissal] = now
+        }
+        faPlusOverlay = nil
+    }
+
+    func learnAboutFAPlus(now: Date = .now) {
+        Defaults[.faPlusLearnMoreTapped] = now
+        lastFAPlusAttempt = nil
+        dismissFAPlusOverlay(now: now)
     }
     
     // MARK: - Submissions feed
+    /// Where the feed's first fetch starts. Autologin establishes the session from
+    /// that same page, so the fetch costs no request.
+    var firstFeedPosition: Int? { Defaults[.lastViewedSubmissionID] }
+
     func fetchSubmissionPreviews() async throws -> Int {
         let session = try getSession()
         
         var firstWantedSubmissionID: Int?
         if submissionPreviews == nil {
-            firstWantedSubmissionID = Defaults[.lastViewedSubmissionID]
+            firstWantedSubmissionID = firstFeedPosition
         }
         
         var latestSubmissions = try await session.submissionPreviews(from: firstWantedSubmissionID)
@@ -237,72 +393,29 @@ class Model: NotificationsNuker, NotificationsDeleter {
         let newSubmissions = OrderedSet(latestSubmissions)
             .filter { $0.sid > lastKnownSid }
         // We also take into account any preview deletion that may have happened since the fetch started
-            .filter { !submissionPreviewsPendingDeletion.contains($0) }
-            .filter { !stagedSubmissionPreviewsDeletion.contains($0) }
-        submissionPreviewsPendingDeletion.removeAll()
-        
-        if !newSubmissions.isEmpty {
-            submissionPreviews = OrderedSet(newSubmissions).appending(contentsOf: submissionPreviews ?? [])
-        } else if submissionPreviews == nil {
-            submissionPreviews = []
+            .filter { preview in !submissionDeletion.hides { $0.sid == preview.sid } }
+        submissionDeletion.fetchApplied()
+
+        let refetched = Dictionary(latestSubmissions.map { ($0.sid, $0) }, uniquingKeysWith: { first, _ in first })
+        let existing = (submissionPreviews ?? []).map { refetched[$0.sid] ?? $0 }
+        let updated = newSubmissions.appending(contentsOf: existing)
+        if submissionPreviews != updated {
+            submissionPreviews = updated
         }
         return newSubmissions.count
     }
     
     func deleteSubmissionPreviews(_ previews: [FASubmissionPreview]) {
         stageSubmissionPreviewsDeletion(previews)
-        commitStagedSubmissionPreviewsDeletion()
+        submissionDeletion.commit()
     }
 
-    /// Removes the rows locally only; `commit…` sends the deletion, which happens by
-    /// itself after `stagedDeletionUndoDelay`, and `undo…` restores them. Staging a new
-    /// batch commits the previous one first.
     func stageSubmissionPreviewsDeletion(_ previews: [FASubmissionPreview]) {
         precondition(submissionPreviews != nil)
-        commitStagedSubmissionPreviewsDeletion()
-        stagedSubmissionPreviewsDeletion = previews
         for preview in previews {
             submissionPreviews!.remove(preview)
         }
-        #if FA_SKIP_MODULE
-        // Android's snackbar honours the "Time to take action" setting, as Material's does.
-        let delay = AndroidAccessibility.recommendedTimeout(stagedDeletionUndoDelay)
-        #else
-        let delay = stagedDeletionUndoDelay
-        #endif
-        stagedDeletionCommitTimer = Task {
-            try? await Task.sleep(for: delay)
-            guard !Task.isCancelled else { return }
-            await commitStagedSubmissionPreviewsDeletion()?.value
-        }
-        logger.info("Staged deletion of \(previews.count) submission previews")
-    }
-
-    /// - Returns: the deletion request, rolled back if it fails; `nil` if nothing was staged.
-    @discardableResult
-    func commitStagedSubmissionPreviewsDeletion() -> Task<Void, Never>? {
-        stagedDeletionCommitTimer?.cancel()
-        guard !stagedSubmissionPreviewsDeletion.isEmpty else { return nil }
-        let previews = stagedSubmissionPreviewsDeletion
-        stagedSubmissionPreviewsDeletion = []
-        submissionPreviewsPendingDeletion.formUnion(previews)
-        logger.info("Committing deletion of \(previews.count) submission previews")
-
-        return Task {
-            do {
-                try await getSession().deleteSubmissionPreviews(previews)
-            } catch {
-                logger.error("Submission previews deletion failed with error \"\(error)\", rolling back")
-                reinsertSubmissionPreviews(previews)
-            }
-        }
-    }
-
-    func undoStagedSubmissionPreviewsDeletion() {
-        stagedDeletionCommitTimer?.cancel()
-        let previews = stagedSubmissionPreviewsDeletion
-        stagedSubmissionPreviewsDeletion = []
-        reinsertSubmissionPreviews(previews)
+        submissionDeletion.stage(previews)
     }
 
     private func reinsertSubmissionPreviews(_ previews: [FASubmissionPreview]) {
@@ -317,7 +430,7 @@ class Model: NotificationsNuker, NotificationsDeleter {
             try await getSession().nukeSubmissions()
             lastSubmissionPreviewsFetchDate = Date()
             submissionPreviews = []
-            stagedSubmissionPreviewsDeletion = []
+            submissionDeletion.reset()
         } catch {
             logger.error("Failed nuking submissions: \(error)")
         }
@@ -445,126 +558,125 @@ class Model: NotificationsNuker, NotificationsDeleter {
             try await session.notificationPreviews()
         }
     }
+
+    // MARK: - Announcements
+    func fetchAnnouncements() async throws {
+        announcements = try await getSession().announcements()
+        updateDisplayedNotificationCount()
+    }
+
+    func markAllAnnouncementsRead() async {
+        guard let current = announcements, current.unreadCount > 0 else { return }
+        announcements = current.allRead
+        updateDisplayedNotificationCount()
+        do {
+            announcements = try await getSession().markAllAnnouncementsRead(current)
+        } catch {
+            if announcements == current.allRead {
+                announcements = current
+            }
+            storeError(error, in: errorStorage, action: "Mark Announcements Read", webBrowserURL: FAURLs.announcementsUrl)
+        }
+        updateDisplayedNotificationCount()
+    }
     
     var notificationPreviewsSourceUrl: URL {
         FAURLs.notificationsUrl
     }
     
-    func deleteSubmissionCommentNotifications(_ notifications: [FANotificationPreview]) {
-        let oldNotificationPreviews = notificationPreviews
-        notificationPreviews = notificationPreviews.map { oldNotifications in
-            FANotificationPreviews(
-                submissionComments: oldNotifications.submissionComments.filter { !notifications.contains($0) },
-                journalComments: oldNotifications.journalComments,
-                shouts: oldNotifications.shouts,
-                journals: oldNotifications.journals
-            )
+    func deleteNotifications(_ notifications: [FANotificationPreview], of kind: NotificationKind) {
+        stageNotificationsDeletion(notifications, of: kind)
+        notificationDeletion.commit()
+    }
+
+    func stageNotificationsDeletion(_ notifications: [FANotificationPreview], of kind: NotificationKind) {
+        guard let notificationPreviews else { return }
+        let section = notificationPreviews[kind]
+        let staged = notifications.compactMap { preview in
+            section.firstIndex(where: { $0.id == preview.id }).map {
+                StagedNotification(kind: kind, preview: section[$0], index: $0)
+            }
         }
-        
-        Task {
-            await storeLocalizedError(in: errorStorage, action: "Delete Submission Comment Notification(s)", webBrowserURL: nil) {
-                try await fetchNotificationPreviews { session in
+        self.notificationPreviews = notificationPreviews.removing(staged.map(\.preview), of: kind)
+        updateDisplayedNotificationCount()
+        notificationDeletion.stage(staged)
+    }
+
+    private func sendNotificationsDeletion(_ items: [StagedNotification]) async throws {
+        guard let kind = items.first?.kind else { return }
+        assert(items.allSatisfy { $0.kind == kind })
+        let notifications = items.map(\.preview)
+        do {
+            try await fetchNotificationPreviews { session in
+                switch kind {
+                case .submissionComment:
                     try await session.deleteSubmissionCommentNotifications(notifications)
-                }
-            } onFailure: {
-                notificationPreviews = oldNotificationPreviews
-            }
-        }
-    }
-    
-    func deleteJournalCommentNotifications(_ notifications: [FANotificationPreview]) {
-        let oldNotificationPreviews = notificationPreviews
-        notificationPreviews = notificationPreviews.map { oldNotifications in
-            FANotificationPreviews(
-                submissionComments: oldNotifications.submissionComments,
-                journalComments: oldNotifications.journalComments.filter { !notifications.contains($0) },
-                shouts: oldNotifications.shouts,
-                journals: oldNotifications.journals
-            )
-        }
-        
-        Task {
-            await storeLocalizedError(in: errorStorage, action: "Delete Journal Comment Notification(s)", webBrowserURL: nil) {
-                try await fetchNotificationPreviews { session in
+                case .journalComment:
                     try await session.deleteJournalCommentNotifications(notifications)
-                }
-            } onFailure: {
-                notificationPreviews = oldNotificationPreviews
-            }
-        }
-    }
-    
-    func deleteShoutNotifications(_ notifications: [FANotificationPreview]) {
-        let oldNotificationPreviews = notificationPreviews
-        notificationPreviews = notificationPreviews.map { oldNotifications in
-            FANotificationPreviews(
-                submissionComments: oldNotifications.submissionComments,
-                journalComments: oldNotifications.journalComments,
-                shouts: oldNotifications.shouts.filter { !notifications.contains($0) },
-                journals: oldNotifications.journals
-            )
-        }
-        
-        Task {
-            await storeLocalizedError(in: errorStorage, action: "Delete Shout Notification(s)", webBrowserURL: nil) {
-                try await fetchNotificationPreviews { session in
+                case .shout:
                     try await session.deleteShoutNotifications(notifications)
-                }
-            } onFailure: {
-                notificationPreviews = oldNotificationPreviews
-            }
-        }
-    }
-    
-    func deleteJournalNotifications(_ notifications: [FANotificationPreview]) {
-        let oldNotificationPreviews = notificationPreviews
-        notificationPreviews = notificationPreviews.map { oldNotifications in
-            FANotificationPreviews(
-                submissionComments: oldNotifications.submissionComments,
-                journalComments: oldNotifications.journalComments,
-                shouts: oldNotifications.shouts,
-                journals: oldNotifications.journals.filter { !notifications.contains($0) }
-            )
-        }
-        
-        Task {
-            await storeLocalizedError(in: errorStorage, action: "Delete Journal Notification(s)", webBrowserURL: nil) {
-                try await fetchNotificationPreviews { session in
+                case .journal:
                     try await session.deleteJournalNotifications(notifications)
                 }
-            } onFailure: {
-                notificationPreviews = oldNotificationPreviews
+            }
+        } catch {
+            let action = switch kind {
+            case .submissionComment: "Delete Submission Comment Notification(s)"
+            case .journalComment: "Delete Journal Comment Notification(s)"
+            case .shout: "Delete Shout Notification(s)"
+            case .journal: "Delete Journal Notification(s)"
+            }
+            storeError(error, in: errorStorage, action: action, webBrowserURL: nil)
+            throw error
+        }
+    }
+
+    private func restoreNotifications(_ items: [StagedNotification]) {
+        guard let notificationPreviews else { return }
+        self.notificationPreviews = notificationPreviews.mapSections { kind, section in
+            var section = section
+            for item in items.filter({ $0.kind == kind }).sorted(by: { $0.index < $1.index })
+            where !section.contains(where: { $0.id == item.preview.id }) {
+                section.insert(item.preview, at: min(item.index, section.count))
+            }
+            return section
+        }
+        updateDisplayedNotificationCount()
+    }
+
+    func nukeAllSubmissionCommentNotifications() async throws {
+        try await nukeNotifications { try await $0.nukeAllSubmissionCommentNotifications() }
+    }
+
+    func nukeAllJournalCommentNotifications() async throws {
+        try await nukeNotifications { try await $0.nukeAllJournalCommentNotifications() }
+    }
+
+    func nukeAllShoutNotifications() async throws {
+        try await nukeNotifications { try await $0.nukeAllShoutNotifications() }
+    }
+
+    func nukeAllJournalNotifications() async throws {
+        try await nukeNotifications { try await $0.nukeAllJournalNotifications() }
+    }
+
+    private func nukeNotifications(_ nuke: @MainActor (_ session: any FASession) async throws -> FANotificationPreviews) async throws {
+        await notificationDeletion.commit()?.value
+        try await fetchNotificationPreviews(fetcher: nuke)
+    }
+
+    private func fetchNotificationPreviews(fetcher: @MainActor (_ session: any FASession) async throws -> FANotificationPreviews) async throws {
+        let previews = try await fetcher(getSession())
+        notificationPreviews = previews.mapSections { kind, section in
+            section.filter { preview in
+                !notificationDeletion.hides { $0.kind == kind && $0.preview.id == preview.id }
             }
         }
-    }
-    
-    func nukeAllSubmissionCommentNotifications() async throws {
-        try await fetchNotificationPreviews { session in
-            try await session.nukeAllSubmissionCommentNotifications()
-        }
-    }
-    
-    func nukeAllJournalCommentNotifications() async throws {
-        try await fetchNotificationPreviews { session in
-            try await session.nukeAllJournalCommentNotifications()
-        }
-    }
-    
-    func nukeAllShoutNotifications() async throws {
-        try await fetchNotificationPreviews { session in
-            try await session.nukeAllShoutNotifications()
-        }
-    }
-    
-    func nukeAllJournalNotifications() async throws {
-        try await fetchNotificationPreviews { session in
-            try await session.nukeAllJournalNotifications()
-        }
-    }
-    
-    
-    private func fetchNotificationPreviews(fetcher: @MainActor (_ session: any FASession) async throws -> FANotificationPreviews) async throws {
-        notificationPreviews = try await fetcher(getSession())
+        announcementsSummary = FAAnnouncementsSummary(
+            unreadCount: previews.announcements.unreadCount,
+            latest: previews.announcements.latest ?? announcementsSummary?.latest
+        )
+        notificationDeletion.fetchApplied()
         lastNotificationPreviewsFetchDate = Date()
         updateDisplayedNotificationCount()
     }
@@ -594,6 +706,10 @@ class Model: NotificationsNuker, NotificationsDeleter {
 
                 return count
             } ?? 0
+
+        if Defaults[.badgeAnnouncements] {
+            displayedNotificationCount += announcementsSummary?.unreadCount ?? 0
+        }
     }
     
     // MARK: - Submission

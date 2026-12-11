@@ -2,6 +2,7 @@ import org.gradle.api.GradleException
 import org.gradle.api.Plugin
 import org.gradle.api.initialization.Settings
 import org.gradle.api.logging.Logging
+import org.gradle.api.tasks.Exec
 import org.gradle.build.event.BuildEventsListenerRegistry
 import org.gradle.kotlin.dsl.apply
 import java.io.File
@@ -52,14 +53,30 @@ abstract class BuildSlotsPlugin @Inject constructor(
                     "(it leaves the worktree, or is git-ignored, missing or its own repository)."
             )
         }
-        if (enabled && unsynced == null) {
-            val pool = slotPool(settings)
-            val slot = leaseSlot(settings, pool, worktree, buildEvents)
-            includeSkip(settings, worktree, base = slot, builtProducts)
-            pool.markPrebuilt(slot, worktree)
-        } else {
-            worktree.resolve(".build/.fa-slot").delete()
-            includeSkip(settings, worktree, base = worktree, builtProducts)
+        val pool = if (enabled && unsynced == null) slotPool(settings) else null
+        val base = pool?.let { leaseSlot(settings, it, worktree, buildEvents) }
+            ?: worktree.also { it.resolve(".build/.fa-slot").delete() }
+        includeSkip(settings, worktree, base, builtProducts)
+        pool?.markPrebuilt(base, worktree)
+        registerTestTask(settings, worktree, base)
+    }
+}
+
+/**
+ * `faAndroidTest`: Scripts/Android/test.sh from [base], so the tests build in the leased
+ * slot, which stays this build's until the task ends. test.sh takes the emulator lock
+ * unless its caller (test.sh itself, through the environment) holds it.
+ */
+private fun registerTestTask(settings: Settings, worktree: File, base: File) {
+    val logDir = settings.providers.gradleProperty("faTestLogDir").orNull
+    settings.gradle.rootProject {
+        tasks.register("faAndroidTest", Exec::class.java) {
+            group = "verification"
+            description = "Runs the Android test suites (Scripts/Android/test.sh) from this build's slot or worktree."
+            commandLine(
+                listOf("$worktree/Scripts/Android/test.sh", "--base", base.path) +
+                    listOfNotNull(logDir).flatMap { listOf("--log-dir", it) }
+            )
         }
     }
 }
@@ -123,14 +140,36 @@ private fun leaseSlot(settings: Settings, pool: SlotPool, worktree: File, buildE
 /** Prebuilds the Swift package at [base] and includes its transpiled Gradle builds. */
 private fun includeSkip(settings: Settings, worktree: File, base: File, builtProducts: String?) = with(settings) {
     checkSkipEnv(worktree, base)
+    val skip = runCommand("$worktree/Scripts/Android/skip-cli.sh").lines().first()
+    val override = System.getenv("SKIP_COMMAND_OVERRIDE")
+    if (override != skip) {
+        // As the transpiled build.gradle.kts picks the skip for `skip android build`.
+        val products = System.getenv("__XCODE_BUILT_PRODUCTS_DIR_PATHS") ?: System.getenv("BUILT_PRODUCTS_DIR")
+        val xcodeSkip = "$products/../${System.getenv("CONFIGURATION") ?: "Debug"}/skip"
+        val used = listOfNotNull(override, xcodeSkip).firstOrNull { File(it).exists() } ?: "skip"
+        val usedVersion = skipVersion(used)
+        if (usedVersion != skipVersion(skip)) {
+            throw GradleException(
+                "The native Swift build would run `$used` (${usedVersion ?: "not found"}), not the skip the manifests " +
+                    "pin ($skip). Build through Scripts/Android/run.sh, or export " +
+                    "SKIP_COMMAND_OVERRIDE=\$(Scripts/Android/skip-cli.sh) first."
+            )
+        }
+    }
     // SwiftPM keys its manifest cache on the environment, PWD included: run from the
     // base, not the caller's directory, or every worktree switch recompiles ~30 manifests (~11 s).
     val pluginRef = File.createTempFile("skip-plugin-path", ".tmp")
     val skipGradle = try {
-        runCommand(
-            "/usr/bin/env", "skip", "plugin", "--prebuild", "--package-path", base.path,
+        val output = runCommand(
+            skip, "plugin", "--prebuild", "--package-path", base.path,
             "--plugin-ref", pluginRef.path, workingDir = base,
         )
+        // The prebuild's host `swift build` (the Darwin bridge pass) can fail while skip
+        // still exits 0, and the APK then builds without it.
+        val errors = swiftCompileErrors(output)
+        if (errors.isNotEmpty()) {
+            throw GradleException("The host Swift build failed:\n" + errors.joinToString("\n"))
+        }
         File(pluginRef.readText().trim())
     } finally {
         pluginRef.delete()
@@ -198,8 +237,8 @@ internal fun skipEnvHash(worktree: File) =
 internal fun hexDigest(algorithm: String, bytes: ByteArray) =
     MessageDigest.getInstance(algorithm).digest(bytes).joinToString("") { "%02x".format(it) }
 
-/** SHA-256 of the `class SkipSettingsPlugin` block this plugin was last reviewed against (Skip 1.9.12). */
-private const val SKIP_SETTINGS_PLUGIN_SHA256 = "60f3bb29932700466582e0b5d167d2374264e42458061b1a4681164a69cafc75"
+/** SHA-256 of the `class SkipSettingsPlugin` block this plugin was last reviewed against (Skip 1.9.20). */
+private const val SKIP_SETTINGS_PLUGIN_SHA256 = "594d47eec7c99956fae50d72bf364063c2ab522a900bcec86358422654c43e3d"
 
 /** This plugin stands in for SkipSettingsPlugin, so a Skip release that changes it needs a look. */
 private fun warnOnSkipSettingsDrift(skipGradle: File) {
@@ -226,10 +265,20 @@ private fun findSkipstone(base: File, module: String, builtProducts: String?): F
     } else {
         base.resolve(".build/plugins/outputs")
     }
-    val candidates = outputs.listFiles().orEmpty().flatMap {
-        listOf(it.resolve("$module/skipstone"), it.resolve("$module/destination/skipstone"))
+    var skipstone = outputs.listFiles().orEmpty()
+        .flatMap { listOf(it.resolve("$module/skipstone"), it.resolve("$module/destination/skipstone")) }
+        .firstOrNull { it.isDirectory }
+    if (skipstone != null && builtProducts != null) {
+        val variant = System.getenv("CONFIGURATION")?.let { it + System.getenv("EFFECTIVE_PLATFORM_NAME").orEmpty() }
+            ?: File(builtProducts).name
+        val scoped = skipstone.resolve("xcode-$variant")
+        if (scoped.isDirectory) {
+            skipstone = scoped
+        } else if (skipstone.listFiles().orEmpty().any { it.isDirectory && it.name.startsWith("xcode-") }) {
+            throw GradleException("No Skip output for Xcode build variant $variant in $skipstone. Build this destination first.")
+        }
     }
-    return candidates.firstOrNull { it.resolve("settings.gradle.kts").isFile }
+    return skipstone?.takeIf { it.resolve("settings.gradle.kts").isFile }
         ?: throw GradleException(
             "No transpiled $module found under $outputs (looked for */$module/[destination/]skipstone/settings.gradle.kts). " +
                 "The skipstone plugin output layout may have changed, or the transpile failed; see the log above."
@@ -239,7 +288,16 @@ private fun findSkipstone(base: File, module: String, builtProducts: String?): F
 private fun Settings.env(name: String) =
     providers.environmentVariable(name).orNull?.takeIf { it.isNotEmpty() }
 
-private fun Settings.runCommand(vararg command: String, workingDir: File? = null) {
+private val ansiEscape = Regex("\u001B\\[[0-9;]*m")
+// A located diagnostic (`File.swift:1:2: error:`, `<unknown>:0: error:`), or a driver,
+// linker or build-system one (`error: …`, `ld: …`).
+private val swiftCompileError = Regex("""^(\S.*:\d+(:\d+)?: error: |error: |ld: (?!warning)).*$""", RegexOption.MULTILINE)
+
+internal fun swiftCompileErrors(output: String): List<String> =
+    swiftCompileError.findAll(output.replace(ansiEscape, "")).map { it.value }.distinct().toList()
+
+/** Runs [command], echoing its output, and returns that output. */
+private fun Settings.runCommand(vararg command: String, workingDir: File? = null): String {
     val result = providers.exec {
         commandLine(*command)
         environment("PATH", "${System.getenv("PATH")}:/opt/homebrew/bin")
@@ -250,10 +308,21 @@ private fun Settings.runCommand(vararg command: String, workingDir: File? = null
         }
         isIgnoreExitValue = true
     }
-    print(result.standardOutput.asText.get())
-    print(result.standardError.asText.get())
+    val stdout = result.standardOutput.asText.get()
+    val stderr = result.standardError.asText.get()
+    print(stdout)
+    print(stderr)
     val status = result.result.get().exitValue
     if (status != 0) throw GradleException("`${command.joinToString(" ")}` exited with $status.")
+    return stdout + stderr
+}
+
+private fun Settings.skipVersion(command: String): String? {
+    val result = providers.exec {
+        commandLine("sh", "-c", "\"\$0\" version", command)
+        isIgnoreExitValue = true
+    }
+    return Regex("""Skip version (\S+)""").find(result.standardOutput.asText.get())?.groupValues?.get(1)
 }
 
 // Skip.env is xcconfig syntax; Properties reads its `//` comment lines as a "//" key.

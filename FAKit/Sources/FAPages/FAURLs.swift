@@ -22,6 +22,7 @@ public enum FAURLs {
 
     public static let homeUrl = URL(string: "https://www.furaffinity.net")!
     public static let signupUrl = URL(string: "https://www.furaffinity.net/register")!
+    public static let plusUrl = URL(string: "https://www.furaffinity.net/plus/")!
     
     public static let submissionsUrl = URL(
         string: "https://www.furaffinity.net/msg/submissions/"
@@ -50,6 +51,10 @@ public enum FAURLs {
     
     public static let notificationsUrl = URL(
         string: "https://www.furaffinity.net/msg/others/"
+    )!
+
+    public static let announcementsUrl = URL(
+        string: "https://www.furaffinity.net/announcements/"
     )!
     
     public static func userpageUrl(for username: String) throws -> URL {

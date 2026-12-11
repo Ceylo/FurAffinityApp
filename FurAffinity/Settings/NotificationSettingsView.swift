@@ -15,27 +15,18 @@ struct NotificationSettingsView: View {
     @Default(.notifyJournalComments) private var notifyJournalComments: Bool
     @Default(.notifyShouts) private var notifyShouts: Bool
     @Default(.notifyJournals) private var notifyJournals: Bool
+    @Default(.notifyAnnouncements) private var notifyAnnouncements: Bool
 
     @Default(.badgeNotes) private var badgeNotes: Bool
     @Default(.badgeSubmissionComments) private var badgeSubmissionComments: Bool
     @Default(.badgeJournalComments) private var badgeJournalComments: Bool
     @Default(.badgeShouts) private var badgeShouts: Bool
     @Default(.badgeJournals) private var badgeJournals: Bool
+    @Default(.badgeAnnouncements) private var badgeAnnouncements: Bool
 
     var body: some View {
         Form {
-            Section {
-                Toggle("Submissions", isOn: $notifySubmissions)
-                Toggle("Notes", isOn: $notifyNotes)
-                Toggle("Submission comments", isOn: $notifySubmissionComments)
-                Toggle("Journal comments", isOn: $notifyJournalComments)
-                Toggle("Shouts", isOn: $notifyShouts)
-                Toggle("Journals", isOn: $notifyJournals)
-            } header: {
-                Text("Notifications")
-            } footer: {
-                Text("These notifications are not delivered in real-time and may be unavailable on CloudFlare challenge failure.")
-            }
+            deliverySection
 
             Section {
                 Toggle("Notes", isOn: $badgeNotes)
@@ -43,6 +34,7 @@ struct NotificationSettingsView: View {
                 Toggle("Journal comments", isOn: $badgeJournalComments)
                 Toggle("Shouts", isOn: $badgeShouts)
                 Toggle("Journals", isOn: $badgeJournals)
+                Toggle("Announcements", isOn: $badgeAnnouncements)
             } header: {
                 Text("Tab Badges")
             } footer: {
@@ -50,6 +42,22 @@ struct NotificationSettingsView: View {
             }
         }
         .navigationTitle("Notifications & Badges")
+    }
+
+    private var deliverySection: some View {
+        Section {
+            Toggle("Submissions", isOn: $notifySubmissions)
+            Toggle("Notes", isOn: $notifyNotes)
+            Toggle("Submission comments", isOn: $notifySubmissionComments)
+            Toggle("Journal comments", isOn: $notifyJournalComments)
+            Toggle("Shouts", isOn: $notifyShouts)
+            Toggle("Journals", isOn: $notifyJournals)
+            Toggle("Announcements", isOn: $notifyAnnouncements)
+        } header: {
+            Text("Notifications")
+        } footer: {
+            Text("These notifications are not delivered in real-time and may be unavailable on CloudFlare challenge failure.")
+        }
     }
 }
 

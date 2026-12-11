@@ -108,33 +108,41 @@ final class FAOkHttpDownloader: ImageDownloader, @unchecked Sendable {
         // launch). The processor is in the key because what is shared is the
         // *processed* image.
         let key = "\(url.absoluteString)|\(options.processor.identifier)"
+        if priority == .high {
+            await FAImageStore.shared.promote(url)
+        }
         let loaded = await loads.run(key, priority: priority.taskPriority) {
             if let recent = recentLoads.value(for: key) {
                 if let image = recent.image
                     ?? ImageCache.default.retrieveImageInMemoryCache(forKey: url.cacheKey, options: options) {
                     return .image(image, recent.data, nil)
                 }
-                let image = await FAImageStore.shared.decoding(priority) {
+                let image = await FAImageStore.shared.decoding(priority, for: url) {
                     options.processor.process(item: .data(recent.data), options: options)
                 }
                 return image.map { .image($0, recent.data, nil) } ?? .undecodable(recent.data)
             }
-            guard let data = await FAImageStore.shared.bytes(for: url, priority: priority) else {
-                return Loaded.noBytes
+            let data: Data
+            switch await FAImageStore.shared.bytes(for: url, priority: priority) {
+            case let .success(bytes): data = bytes
+            case let .failure(error): return Loaded.noBytes(error)
             }
             // Through the gate, not straight here: the processor decodes, and a
             // decode is another blocking JNI call on a thread Swift concurrency owns.
-            let image = await FAImageStore.shared.decoding(priority) {
+            let image = await FAImageStore.shared.decoding(priority, for: url) {
                 options.processor.process(item: .data(data), options: options)
             }
             guard let image else { return .undecodable(data) }
             // Recorded before the coalescer entry clears, so there is no gap between the two.
             return recentLoads.hold(image, data, for: key)
         }
+        if priority == .high {
+            await FAImageStore.shared.forgetPromotion(url)
+        }
 
         switch loaded {
-        case .noBytes:
-            return (.failure(.responseError(reason: .URLSessionError(error: FAImageError.loadFailed(url)))), nil)
+        case let .noBytes(error):
+            return (.failure(.responseError(reason: .URLSessionError(error: error))), nil)
         case let .undecodable(data):
             return (.failure(.processorError(
                 reason: .processingFailed(processor: options.processor, item: .data(data))
@@ -146,7 +154,7 @@ final class FAOkHttpDownloader: ImageDownloader, @unchecked Sendable {
 }
 
 private enum Loaded: Sendable {
-    case noBytes
+    case noBytes(FAImageError)
     case undecodable(Data)
     /// The hold is nil when the image was served from `recentLoads` rather than loaded.
     case image(KFCrossPlatformImage, Data, RecentLoads.Hold?)
@@ -225,16 +233,6 @@ private final class RecentLoads: @unchecked Sendable {
             } else {
                 index += 1
             }
-        }
-    }
-}
-
-enum FAImageError: LocalizedError {
-    case loadFailed(URL)
-
-    var errorDescription: String? {
-        switch self {
-        case let .loadFailed(url): "Image load failed for \(url)"
         }
     }
 }

@@ -5,8 +5,6 @@
 //  Created by Ceylo on 11/04/2022.
 //
 
-#if !FA_SKIP_MODULE
-
 import SwiftUI
 import FAKit
 
@@ -79,7 +77,8 @@ struct NoteView: View {
                         defaultContents: .init(
                             destinationUser: note.author,
                             subject: note.title,
-                            text: note.answerPlaceholderMessage
+                            text: note.answerPlaceholderMessage,
+                            destinationUserIsLocked: true
                         )
                     )
                 } label: {
@@ -103,5 +102,3 @@ struct NoteView: View {
     }
 //        .preferredColorScheme(.dark)
 }
-
-#endif

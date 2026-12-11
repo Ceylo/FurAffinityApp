@@ -5,8 +5,6 @@
 //  Created by Ceylo on 19/03/2023.
 //
 
-#if !FA_SKIP_MODULE
-
 import SwiftUI
 import FAKit
 
@@ -41,5 +39,3 @@ struct CurrentUserView: View {
             .environment($0.errorStorage)
     }
 }
-
-#endif

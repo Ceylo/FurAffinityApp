@@ -42,6 +42,11 @@ public final class FAWebSession {
     /// `FAHTTPDataSource` keeps its URLSession path.
     nonisolated(unsafe) public static var nativeTransport: FANativeTransport?
 
+    /// The `Cookie:` header the process-wide cookie jar holds for a URL, installed at
+    /// launch like `imageCredentialsSink`. Unlike the navigator's, it needs no mounted
+    /// WebView, which a background worker's process doesn't have.
+    nonisolated(unsafe) public static var cookieJarHeaderProvider: (@Sendable (URL) async -> String?)?
+
     /// Drives the hidden root WebView. Handed to `FAHTTPDataSource` as its
     /// challenge fallback, so it must outlive every screen.
     let navigator = WebViewNavigator()
@@ -57,6 +62,9 @@ public final class FAWebSession {
     /// tells a rotation from a no-op.
     private var pushedUserAgent: String?
     private var pushedCookieHeader: String?
+    /// Taken when the solve starts, not at release: page fetches push a rotated
+    /// clearance mid-solve, which would make a real rotation look unchanged.
+    private var clearancesAtSolveStart: [String]?
 
     private var isReady = false
     private var nextWaiterID = 0
@@ -160,6 +168,10 @@ public final class FAWebSession {
     /// comes from the request `Cookie:` header, so it carries no domain, path or
     /// expiry, and re-seeding what we wiped would downgrade the user's persistent
     /// login to session cookies. Expire the Cloudflare names in place instead.
+    ///
+    /// Measured to remove nothing: `cf_clearance` is HttpOnly, which
+    /// `CookieManager.setCookie` may not overwrite, and skip-web emits a `Domain=` for
+    /// the host-only `cf_chl_rc_ni`, so the expiry names a different cookie.
     func clearCloudflareCookies() async {
         for name in Self.cloudflareCookieNames {
             for domain in Self.cloudflareCookieDomains {
@@ -208,6 +220,17 @@ public final class FAWebSession {
         return header
     }
 
+    public func noteSolveStarted() {
+        clearancesAtSolveStart = pushedCookieHeader?.cookieValues(named: "cf_clearance")
+    }
+
+    public func refreshCredentialsAfterSolve() async -> (clearance: String?, rotated: Bool) {
+        let before = clearancesAtSolveStart
+        clearancesAtSolveStart = nil
+        let after = await refreshedCookieHeader()?.cookieValues(named: "cf_clearance") ?? []
+        return (after.first, before.map { Set($0) != Set(after) } ?? true)
+    }
+
     private var navigatorQueue: Task<Void, Never> = Task {}
 
     /// The only way in to the shared navigator's WebView fallback.
@@ -253,7 +276,7 @@ public final class FAWebSession {
     /// Returns nil when there is nothing to build one from — no FA auth cookie
     /// (logged out, or the WebView is still sitting on a challenge) or FA rejecting
     /// the cookies it does have.
-    func establishSession() async throws -> OnlineFASession? {
+    func establishSession(source: FASessionSource = .homePage) async throws -> OnlineFASession? {
         let webCookies = await navigator.cookies(for: FAURLs.homeUrl)
         // The "a" auth cookie is only present once logged in.
         guard webCookies.contains(where: { $0.name == "a" }) else {
@@ -275,7 +298,7 @@ public final class FAWebSession {
         pushedCookieHeader = cookieHeader
 
         let httpCookies = webCookies.map { $0.asHTTPCookie }.compactMap { $0 }
-        let authCookies = httpCookies.filter { $0.name != "cf_clearance" && $0.name != "__cf_bm" }
+        let authCookies = Self.authCookies(httpCookies)
         lastKnownAuthCookies = authCookies
 
         // Captures the *shared* navigator, not a screen's: the UA read has to keep
@@ -299,7 +322,46 @@ public final class FAWebSession {
             nativeTransport: Self.nativeTransport
         )
 
-        return try await OnlineFASession(cookies: authCookies, dataSource: dataSource)
+        return try await OnlineFASession(cookies: authCookies, dataSource: dataSource, source: source)
+    }
+
+    /// A session for a process with no WebView, built from the cookie jar alone: the
+    /// background refresh's. It has no WebView to fall back on, so a challenge throws
+    /// `CloudflareChallengeRequired` rather than waiting for one to be solved.
+    ///
+    /// Returns nil when the jar holds no FA auth cookie.
+    public static func makeBackgroundSession(source: FASessionSource) async throws -> OnlineFASession? {
+        let cookieHeader = await cookieJarHeaderProvider?(FAURLs.homeUrl) ?? ""
+        let cookies = cookieHeader.split(separator: ";").compactMap { pair -> HTTPCookie? in
+            let parts = pair.split(separator: "=", maxSplits: 1)
+            guard parts.count == 2 else { return nil }
+            return HTTPCookie.plain(
+                name: parts[0].trimmingCharacters(in: .whitespaces), value: String(parts[1]),
+                domain: ".furaffinity.net", path: "/", expires: nil, isSecure: true
+            )
+        }
+        guard cookies.contains(where: { $0.name == "a" }) else {
+            logger.info("FAWebSession: no FA auth cookie in the jar")
+            return nil
+        }
+        // What the WebView is configured with, so the clearance it earned still holds.
+        let userAgent = FAWebViewUserAgent.string ?? FAUserAgent.applicationName
+        imageCredentialsSink?(userAgent, cookieHeader)
+        // In a process that also runs the app, the next refresh must repush the live pair.
+        shared.forgetPushedCredentials()
+
+        let dataSource = FAHTTPDataSource(
+            userAgent: userAgent,
+            cookieHeader: cookieHeader,
+            nativeTransport: nativeTransport,
+            awaitChallengeResolution: { throw CloudflareChallengeRequired() }
+        )
+        return try await OnlineFASession(cookies: authCookies(cookies), dataSource: dataSource, source: source)
+    }
+
+    /// The FA session cookies, without Cloudflare's: those ride the `Cookie:` header.
+    private static func authCookies(_ cookies: [HTTPCookie]) -> [HTTPCookie] {
+        cookies.filter { $0.name != "cf_clearance" && $0.name != "__cf_bm" }
     }
 }
 

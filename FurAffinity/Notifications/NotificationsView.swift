@@ -5,8 +5,6 @@
 //  Created by Ceylo on 15/04/2023.
 //
 
-#if !FA_SKIP_MODULE
-
 import SwiftUI
 import FAKit
 
@@ -58,8 +56,33 @@ extension ListedSection {
 
 extension FANotificationPreview: FANavigable {}
 
+struct AnnouncementsSection: View {
+    var summary: FAAnnouncementsSummary?
+
+    var body: some View {
+        Section {
+            NavigationLink(value: FATarget.announcements) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(summary?.latest?.title ?? "Site announcements")
+                        .font(.headline)
+                        .lineLimit(1)
+                    if let summary {
+                        Text(summary.unreadCount > 0 ? "\(summary.unreadCount) unread" : "All read")
+                            .font(.subheadline)
+                            .foregroundColor(summary.unreadCount > 0 ? .accentColor : .secondary)
+                    }
+                }
+            }
+        } header: {
+            Text("Announcements")
+                .font(.title2)
+        }
+    }
+}
+
 struct NotificationsView: View {
     var notifications: FANotificationPreviews
+    var announcementsSummary: FAAnnouncementsSummary?
     var actions: NotificationsDeleter & NotificationsNuker
     
     var noNotification: Bool {
@@ -84,10 +107,24 @@ struct NotificationsView: View {
         )
     }
     
+    private func delete(_ kind: NotificationKind) -> ([FANotificationPreview]) -> Void {
+        { items in
+            // Android: a full swipe commits at the end of the gesture, so the Undo
+            // snackbar holds the deletion back instead.
+            #if FA_SKIP_MODULE
+            actions.stageNotificationsDeletion(items, of: kind)
+            #else
+            actions.deleteNotifications(items, of: kind)
+            #endif
+        }
+    }
+
     var body: some View {
         List {
+            AnnouncementsSection(summary: announcementsSummary)
+
             ListedSection("Submission Comments", notifications.submissionComments,
-                          onDelete: actions.deleteSubmissionCommentNotifications) { item in
+                          onDelete: delete(.submissionComment)) { item in
                 CommentNotificationItemView(
                     notification: item,
                     target: userFATarget(for: item)
@@ -95,7 +132,7 @@ struct NotificationsView: View {
             }
             
             ListedSection("Journal Comments", notifications.journalComments,
-                          onDelete: actions.deleteJournalCommentNotifications) { item in
+                          onDelete: delete(.journalComment)) { item in
                 CommentNotificationItemView(
                     notification: item,
                     target: userFATarget(for: item)
@@ -103,7 +140,7 @@ struct NotificationsView: View {
             }
             
             ListedSection("Shouts", notifications.shouts,
-                          onDelete: actions.deleteShoutNotifications) { item in
+                          onDelete: delete(.shout)) { item in
                 ShoutNotificationItemView(
                     shout: item,
                     target: userFATarget(for: item)
@@ -111,11 +148,26 @@ struct NotificationsView: View {
             }
             
             ListedSection("Journals", notifications.journals,
-                          onDelete: actions.deleteJournalNotifications) { item in
+                          onDelete: delete(.journal)) { item in
                 JournalNotificationItemView(
                     journal: item,
                     target: userFATarget(for: item)
                 )
+            }
+
+            if noNotification {
+                VStack(spacing: 10) {
+                    Text("It's a bit empty in here.")
+                        .font(.headline)
+                    Text(markdown: "Notifications from [\(FAURLs.notificationsUrl.schemelessDisplayString)](\(FAURLs.notificationsUrl)) will be displayed here.")
+                        .multilineTextAlignment(.center)
+                        .foregroundColor(.secondary)
+                    Text("You may pull to refresh.")
+                        .foregroundColor(.secondary)
+                }
+                .frame(maxWidth: .infinity)
+                .padding()
+                .listRowSeparator(.hidden)
             }
         }
         .listStyle(.plain)
@@ -132,20 +184,6 @@ struct NotificationsView: View {
             )
             .padding(.trailing, 16)
         }
-        .swap(when: noNotification) {
-            ScrollView {
-                VStack(spacing: 10) {
-                    Text("It's a bit empty in here.")
-                        .font(.headline)
-                    Text(markdown: "Notifications from [\(FAURLs.notificationsUrl.schemelessDisplayString)](\(FAURLs.notificationsUrl)) will be displayed here.")
-                        .multilineTextAlignment(.center)
-                        .foregroundColor(.secondary)
-                    Text("You may pull to refresh.")
-                        .foregroundColor(.secondary)
-                }
-                .padding()
-            }
-        }
     }
 }
 
@@ -154,10 +192,8 @@ private struct DummyActions: NotificationsNuker, NotificationsDeleter {
     func nukeAllJournalCommentNotifications() async {}
     func nukeAllShoutNotifications() async {}
     func nukeAllJournalNotifications() async {}
-    func deleteSubmissionCommentNotifications(_ items: [FAKit.FANotificationPreview]) {}
-    func deleteJournalCommentNotifications(_ items: [FAKit.FANotificationPreview]) {}
-    func deleteShoutNotifications(_ items: [FAKit.FANotificationPreview]) {}
-    func deleteJournalNotifications(_ items: [FAKit.FANotificationPreview]) {}
+    func deleteNotifications(_ items: [FANotificationPreview], of kind: NotificationKind) {}
+    func stageNotificationsDeletion(_ items: [FANotificationPreview], of kind: NotificationKind) {}
 }
 
 #Preview {
@@ -165,6 +201,7 @@ private struct DummyActions: NotificationsNuker, NotificationsDeleter {
         NavigationStack {
             NotificationsView(
                 notifications: OfflineFASession.default.notificationPreviews,
+                announcementsSummary: FAAnnouncements.demo.summary,
                 actions: DummyActions()
             )
         }
@@ -185,5 +222,3 @@ private struct DummyActions: NotificationsNuker, NotificationsDeleter {
         .environment($0.errorStorage)
     }
 }
-
-#endif

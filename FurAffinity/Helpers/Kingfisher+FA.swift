@@ -76,10 +76,9 @@ extension KingfisherOptionsInfo {
         ]
 
         #if FA_SKIP_MODULE
-        // Skip's Android UIImage has no animated-image metadata, so
-        // DefaultCacheSerializer cannot re-encode a downloaded GIF: its GIF
-        // representation is always nil. Preserve the original bytes instead so
-        // avatar GIFs use the same Kingfisher disk cache as JPEG/PNG images.
+        // Store the downloaded bytes: DefaultCacheSerializer would otherwise
+        // re-encode the decoded Android Bitmap, a compress pass per image that
+        // also recompresses every JPEG.
         var serializer = DefaultCacheSerializer()
         serializer.preferCacheOriginalData = true
         options.append(.cacheSerializer(serializer))
@@ -98,6 +97,9 @@ extension KFImageProtocol {
             .requestModifier(FAUserAgentRequestModifier())
             .diskCacheExpiration(.days((7...14).randomElement()!))
             .diskCacheAccessExtending(.none)
+            #if !FA_SKIP_MODULE
+            .retry(CloudflareChallengeRetryStrategy())
+            #endif
             #if FA_SKIP_MODULE
             .serialize(by: {
                 var serializer = DefaultCacheSerializer()
@@ -110,6 +112,35 @@ extension KFImageProtocol {
             }
     }
 }
+
+#if !FA_SKIP_MODULE
+/// For `KFImage` only: an HTML inline or a background notification attachment should
+/// fail fast rather than wait on the sheet. Android parks in `FAImageStore` instead.
+struct CloudflareChallengeRetryStrategy: RetryStrategy {
+    var awaitResolution: @Sendable @MainActor () async throws -> Void = {
+        try await CloudflareChallengeCoordinator.shared.awaitResolution()
+    }
+
+    func retry(context: RetryContext, retryHandler: @escaping @Sendable (RetryDecision) -> Void) {
+        guard case .responseError(reason: .invalidHTTPStatusCode(let response)) = context.error
+        else { return retryHandler(.stop) }
+        let retriedCount = context.retriedCount
+        Task {
+            let retry = await shouldRetry(retriedCount: retriedCount, response: response)
+            retryHandler(retry ? .retry(userInfo: nil) : .stop)
+        }
+    }
+
+    @MainActor
+    func shouldRetry(retriedCount: Int, response: HTTPURLResponse) async -> Bool {
+        guard retriedCount == 0,
+              response.isCloudflareChallenge
+        else { return false }
+        logger.info("[IMG] Cloudflare challenge on \(response.url?.absoluteString ?? "?"); retrying once resolved")
+        return (try? await awaitResolution()) != nil
+    }
+}
+#endif
 
 struct FAUserAgentRequestModifier: AsyncImageDownloadRequestModifier {
     var onDownloadTaskStarted: (@Sendable (DownloadTask?) -> Void)? { nil }
@@ -318,13 +349,19 @@ func clearMediaCopies() {
 }
 #endif
 
-#if DEBUG
-    /// Test seam: seeds the disk cache so `cachedImageFileURL` can be tested without a
-    /// fetch. Here (not in the test) so the test target needn't link Kingfisher.
-    func seedDiskCacheForTesting(_ data: Data, for url: URL) throws {
-        try ImageCache.default.diskStorage.store(value: data, forKey: url.cacheKey)
-    }
-#endif
+/// Stores `data` in the disk cache as if downloaded from `url`, for tests and offline
+/// demo data. Here so the test target needn't link Kingfisher.
+func seedImageCache(_ data: Data, for url: URL) throws {
+    try ImageCache.default.diskStorage.store(value: data, forKey: url.cacheKey)
+}
+
+/// The GIF bytes Kingfisher's decode of `data` keeps, which is what `KFAnimatedImage`
+/// plays. For tests, like `seedImageCache`.
+func animatedImageData(decoding data: Data) -> Data? {
+    KingfisherWrapper<KFCrossPlatformImage>
+        .image(data: data, options: ImageCreatingOptions())?
+        .kf.gifRepresentation()
+}
 
 @MainActor
 func FAImage(_ url: URL?) -> KFImage {
@@ -335,24 +372,38 @@ func FAImage(_ url: URL?) -> KFImage {
         .defaultConfiguration()
 }
 
-#if FA_SKIP_MODULE
-/// The same static view. `KFAnimatedImage` renders through `AnimatedImageView`, which
-/// is UIKit-backed and not built for the Skip module — and Android's decode seam has no
-/// animated path either, so a GIF shows its first frame.
-@MainActor
-func FAAnimatedImage(_ url: URL?) -> KFImage {
-    FAImage(url)
+// KFAnimatedImage may display with an incorrect aspect ratio
+// on the initial display, so we don't use it unless needed.
+func canAnimate(_ url: URL?) -> Bool {
+    url?.pathExtension.lowercased() == "gif"
 }
-#else
+
 @MainActor
 func FAAnimatedImage(_ url: URL?) -> KFAnimatedImage {
     KFAnimatedImage(url)
         .defaultConfiguration()
+        // Android has no `AnimatedImageView` to configure; its frames are decoded on the
+        // RenderThread as they are drawn.
+        #if !FA_SKIP_MODULE
         .configure { view in
             view.framePreloadCount = .max
         }
+        #endif
 }
-#endif
+
+extension DynamicThumbnail {
+    /// `bestThumbnailUrl(for:)`, unless only another size is cached (the @400 a
+    /// notification fetched).
+    func cachedOrBestThumbnailUrl(for size: Foundation.CGSize) -> URL {
+        let best = bestThumbnailUrl(for: size)
+        let isCached = { (url: URL) in ImageCache.default.isCached(forKey: url.cacheKey) }
+        return isCached(best) ? best : allThumbnailUrls.first(where: isCached) ?? best
+    }
+
+    func cachedOrBestThumbnailUrl(for geometry: GeometryProxy) -> URL {
+        cachedOrBestThumbnailUrl(for: geometry.faSize)
+    }
+}
 
 // MARK: - Prefetching
 
@@ -395,10 +446,11 @@ func prefetchAvatars(for previews: some Collection<FASubmissionPreview>) {
 /// conversion keeps the iOS call sites unchanged.
 @MainActor
 func prefetchThumbnails(for previews: some Collection<FASubmissionPreview>, availableWidth: Double) {
-    // Load-bearing on Android: `Scripts/Android/cold-image-run.sh` reads this line to
-    // tell "the feed page never loaded" (a discard) from "the image layer collapsed"
-    // (the worst outcome there is, and one that issues few image GETs too).
+    // On Android this line tells "the feed page never loaded" from "the image layer
+    // collapsed" (the worst outcome there is, and one that issues few image GETs too).
     logger.debug("prefetchThumbnails count=\(previews.count) availableWidth=\(availableWidth)")
+    // Before the first layout every thumbnail would be sized for nothing.
+    guard availableWidth > 0 else { return }
     let thumbnails = previews.map { preview in
         let size = Foundation.CGSize(
             width: availableWidth,
@@ -427,6 +479,11 @@ extension View {
             guard let newValue else { return }
             prefetchThumbnails(for: newValue, availableWidth: availableWidth)
             prefetchAvatars(for: newValue)
+        }
+        // Previews can arrive before the first layout, which skips the thumbnails.
+        .onChange(of: availableWidth > 0) { _, hasWidth in
+            guard hasWidth, let previews else { return }
+            prefetchThumbnails(for: previews, availableWidth: availableWidth)
         }
     }
 }
@@ -497,6 +554,20 @@ actor DownloadDelegate: ImageDownloaderDelegate {
             downloaderCookieStorage.setCookie(cf_clearance)
         }
     }
+
+    // FA serves a missing story thumbnail as a 404 whose body is its placeholder image,
+    // which browsers show.
+    nonisolated func isValidStatusCode(_ code: Int, for downloader: ImageDownloader) -> Bool {
+        (200..<400).contains(code) || code == 404
+    }
+
+    nonisolated func imageDownloader(
+        _ downloader: ImageDownloader,
+        didReceive response: URLResponse
+    ) async -> URLSession.ResponseDisposition {
+        guard (response as? HTTPURLResponse)?.statusCode == 404 else { return .allow }
+        return response.mimeType?.hasPrefix("image/") == true ? .allow : .cancel
+    }
 #endif
 
     nonisolated func imageDownloader(
@@ -520,7 +591,7 @@ actor DownloadDelegate: ImageDownloaderDelegate {
         }
 #endif
         // Android emits its own `[IMG] … request on …` from inside the permit instead,
-        // which is the line `summarize-image-log.py` counts.
+        // so it dates the request actually going out.
     }
 
     nonisolated func imageDownloader(

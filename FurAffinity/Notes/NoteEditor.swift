@@ -36,13 +36,7 @@ struct NoteEditor: View {
                     actionInProgress = nil
                 }
             }
-            .applying {
-                if #available(iOS 26, *) {
-                    $0.buttonStyle(.glass)
-                } else {
-                    $0.buttonStyle(.bordered)
-                }
-            }
+            .buttonStyle(.glass)
             .disabled(!canCancel)
             
             if actionInProgress == .cancel {
@@ -57,13 +51,7 @@ struct NoteEditor: View {
                     actionInProgress = nil
                 }
             }
-            .applying {
-                if #available(iOS 26, *) {
-                    $0.buttonStyle(.glassProminent)
-                } else {
-                    $0.buttonStyle(.borderedProminent)
-                }
-            }
+            .buttonStyle(.glassProminent)
             .disabled(!canSubmit)
             
             if actionInProgress == .submit {
@@ -77,6 +65,7 @@ struct NoteEditor: View {
     var toField: some View {
         LabeledContent("To:") {
             UsernameField(username: $reply.destinationUser)
+                .disabled(defaultContents.destinationUserIsLocked)
         }
         .focused($destinationUserHasFocus)
         .foregroundStyle(.secondary)
@@ -99,7 +88,8 @@ struct NoteEditor: View {
     }
     
     func setDefaultFieldContents() {
-        if reply.destinationUser.isEmpty && !defaultContents.destinationUser.isEmpty {
+        if defaultContents.destinationUserIsLocked
+            || (reply.destinationUser.isEmpty && !defaultContents.destinationUser.isEmpty) {
             reply.destinationUser = defaultContents.destinationUser
         }
         
