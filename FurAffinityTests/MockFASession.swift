@@ -57,7 +57,11 @@ final class MockFASession: FASession {
         submissionPreviewsRequests.append((sid, order))
         switch order {
         case .newestFirst:
-            return mockSubmissionPreviews.sorted(by: >)
+            return Array(
+                mockSubmissionPreviews.sorted(by: >)
+                    .filter { sid == nil || $0.sid <= sid! }
+                    .prefix(72)
+            )
         case .oldestFirst:
             return Array(
                 mockSubmissionPreviews.sorted()

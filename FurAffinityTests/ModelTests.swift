@@ -464,6 +464,36 @@ struct ModelOldestFirstFeedTests {
         #expect(model.submissionPreviews?.map(\.sid) == [5, 4, 3, 2, 1])
     }
 
+    @Test func oldestFirst_refreshPrependsTheOlderRows() async throws {
+        defer { Defaults[.lastViewedSubmissionID] = nil }
+        let mock = MockFASession(mockSubmissionPreviews: (1...9).map(makeSubmission))
+        mock.oldestFirstPageSize = 3
+        let model = Model(feedOrder: .oldestFirst)
+        Defaults[.lastViewedSubmissionID] = 5
+        try await model.setSession(mock)
+        #expect(model.submissionPreviews?.map(\.sid) == [5, 6, 7])
+        #expect(mock.submissionPreviewsRequests.count == 1)
+
+        _ = try await model.fetchSubmissionPreviews()
+
+        #expect(model.submissionPreviews?.map(\.sid) == [1, 2, 3, 4, 5, 6, 7])
+        #expect(mock.submissionPreviewsRequests.dropFirst().contains { $0.sid == 5 && $0.order == .newestFirst })
+    }
+
+    @Test func oldestFirst_refreshOnTheOldestPagePrependsNothing() async throws {
+        let (model, _) = try await makeOldestFirstModel([1, 2, 3, 4, 5])
+        _ = try await model.fetchSubmissionPreviews()
+        #expect(model.submissionPreviews?.map(\.sid) == [1, 2, 3])
+    }
+
+    @Test func oldestFirst_reachedEndIsSetAtTheEndAndClearedByARefresh() async throws {
+        let (model, _) = try await makeOldestFirstModel([1, 2, 3])
+        #expect(model.feedReachedEndDate == nil)
+        try await model.loadMoreSubmissionPreviews()
+        #expect(model.feedReachedEndDate != nil)
+        _ = try await model.fetchSubmissionPreviews()
+        #expect(model.feedReachedEndDate == nil)
+    }
 }
 
 @MainActor @Suite(.serialized)
