@@ -176,7 +176,7 @@ struct SubmissionsFeedView: View {
         ZStack {
             if loadMoreTask != nil {
                 ProgressView()
-            } else if model.feedReachedEndDate != nil {
+            } else if model.feedReachedEnd {
                 Label("No newer submissions", systemImage: "checkmark.circle")
                     .foregroundStyle(.secondary)
             }

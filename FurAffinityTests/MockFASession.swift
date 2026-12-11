@@ -59,7 +59,7 @@ final class MockFASession: FASession {
         case .newestFirst:
             return Array(
                 mockSubmissionPreviews.sorted(by: >)
-                    .filter { sid == nil || $0.sid <= sid! }
+                    .filter { $0.sid <= sid ?? .max }
                     .prefix(72)
             )
         case .oldestFirst:

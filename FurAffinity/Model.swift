@@ -34,7 +34,8 @@ class Model: NotificationsNuker, NotificationsDeleter {
     @ObservationIgnored private(set) var submissionDeletion: StagedDeletion<FASubmissionPreview>!
     private(set) var lastSubmissionPreviewsFetchDate: Date?
     private(set) var feedOrder: FASubmissionsFeedOrder
-    private(set) var feedReachedEndDate: Date?
+    private var feedEnd: (sid: Int, date: Date)?
+    var feedReachedEnd: Bool { feedEnd != nil && feedEnd?.sid == submissionPreviews?.last?.sid }
     /// Set once after a cold-launch restore from a persisted scroll position, to
     /// ask SubmissionsFeedView to run a scroll-preserving newer-submissions check.
     var shouldCheckForNewerSubmissionsAfterRestore = false
@@ -209,7 +210,7 @@ class Model: NotificationsNuker, NotificationsDeleter {
             lastSubmissionPreviewsFetchDate = nil
             submissionPreviews = nil
             submissionDeletion.reset()
-            feedReachedEndDate = nil
+            feedEnd = nil
             lastInboxNotePreviewsFetchDate = nil
             notePreviews = [:]
             displayedUnreadNoteCount = 0
@@ -440,7 +441,7 @@ class Model: NotificationsNuker, NotificationsDeleter {
         submissionDeletion.commit()
         submissionDeletion.reset()
         submissionPreviews = nil
-        feedReachedEndDate = nil
+        feedEnd = nil
         shouldCheckForNewerSubmissionsAfterRestore = false
         do {
             _ = try await fetchSubmissionPreviews()
@@ -458,7 +459,10 @@ class Model: NotificationsNuker, NotificationsDeleter {
         let first = submissionPreviews?.first?.sid
         // A main-actor task, as the session isn't Sendable.
         let older = first.map { first in
-            Task { try await session.submissionPreviews(from: first, order: .newestFirst) }
+            Task {
+                try await session.submissionPreviews(from: first, order: .newestFirst)
+                    .filter { $0.sid < first }.reversed()
+            }
         }
         defer { older?.cancel() }
         let from = first ?? firstFeedPosition
@@ -466,29 +470,24 @@ class Model: NotificationsNuker, NotificationsDeleter {
         if rows.isEmpty, let from {
             logger.info("Fetching submissions from \(from) and newer gave no result. Falling back to the oldest ones.")
             rows = try await session.submissionPreviews(from: nil, order: .oldestFirst)
-        } else if let first, let older {
-            rows = try await older.value.filter { $0.sid < first }.reversed() + rows
+        } else if let older {
+            rows = try await older.value + rows
         }
         guard feedOrder == .oldestFirst else { return }
         lastSubmissionPreviewsFetchDate = Date()
-        let refreshed = OrderedSet(rows.unhidden(by: submissionDeletion))
-        if refreshed.last != submissionPreviews?.last {
-            feedReachedEndDate = nil
-        }
-        submissionPreviews = refreshed
+        submissionPreviews = OrderedSet(rows.unhidden(by: submissionDeletion))
     }
 
     func loadMoreSubmissionPreviews(now: Date = .now) async throws {
         guard feedOrder == .oldestFirst, let last = submissionPreviews?.last else { return }
-        guard Self.shouldAutoRefresh(with: feedReachedEndDate, now: now) else { return }
+        guard Self.shouldAutoRefresh(with: feedReachedEnd ? feedEnd?.date : nil, now: now) else { return }
         let page = try await getSession().submissionPreviews(from: last.sid, order: .oldestFirst)
         guard feedOrder == .oldestFirst, let current = submissionPreviews, current.last == last else { return }
         let newer = page.filter { $0.sid > last.sid }
         guard !newer.isEmpty else {
-            feedReachedEndDate = now
+            feedEnd = (last.sid, now)
             return
         }
-        feedReachedEndDate = nil
         submissionPreviews = current.appending(contentsOf: newer.unhidden(by: submissionDeletion))
     }
     
