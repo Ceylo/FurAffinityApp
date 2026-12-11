@@ -41,12 +41,12 @@ struct OnlineFASessionTests {
         #expect(session.displayUsername == "Furrycount")
         #expect(source.requestCount == 1)
 
-        let previews = try await session.submissionPreviews(from: sid)
+        let previews = try await session.submissionPreviews(from: sid, order: .newestFirst)
         #expect(previews.count == 72)
         #expect(source.requestCount == 1)
 
         // One-shot: the next fetch for the same position goes to the network.
-        _ = try await session.submissionPreviews(from: sid)
+        _ = try await session.submissionPreviews(from: sid, order: .newestFirst)
         #expect(source.requestCount(for: feedUrl) == 2)
     }
 
@@ -62,10 +62,10 @@ struct OnlineFASessionTests {
             cookies: [authCookie], dataSource: source, source: .submissionsFeed(from: sid)
         ).unwrap()
 
-        _ = try await session.submissionPreviews(from: nil)
+        _ = try await session.submissionPreviews(from: nil, order: .newestFirst)
         #expect(source.requestCount(for: FAURLs.latest72SubmissionsUrl) == 1)
         // A mismatch drops the prefetch rather than serving it later.
-        _ = try await session.submissionPreviews(from: sid)
+        _ = try await session.submissionPreviews(from: sid, order: .newestFirst)
         #expect(source.requestCount(for: FAURLs.submissionsUrl(from: sid)) == 2)
     }
 

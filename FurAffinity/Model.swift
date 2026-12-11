@@ -377,13 +377,13 @@ class Model: NotificationsNuker, NotificationsDeleter {
             firstWantedSubmissionID = firstFeedPosition
         }
         
-        var latestSubmissions = try await session.submissionPreviews(from: firstWantedSubmissionID)
+        var latestSubmissions = try await session.submissionPreviews(from: firstWantedSubmissionID, order: .newestFirst)
         let restored = !latestSubmissions.isEmpty && submissionPreviews == nil && firstWantedSubmissionID != nil
         if latestSubmissions.isEmpty, let firstWantedSubmissionID {
             assert(submissionPreviews == nil)
             // Happens if submissions have been nuked
             logger.info("Fetching submissions from \(firstWantedSubmissionID) and older gave no result. Falling back to latest submissions.")
-            latestSubmissions = try await session.submissionPreviews(from: nil)
+            latestSubmissions = try await session.submissionPreviews(from: nil, order: .newestFirst)
         }
         guard feedOrder == .newestFirst else { return 0 }
         if restored {

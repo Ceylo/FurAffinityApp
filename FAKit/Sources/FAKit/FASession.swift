@@ -133,10 +133,6 @@ public protocol FASession: AnyObject, Equatable {
 }
 
 extension FASession {
-    public func submissionPreviews(from sid: Int?) async throws -> [FASubmissionPreview] {
-        try await submissionPreviews(from: sid, order: .newestFirst)
-    }
-
     public func galleryLike(for user: String) async throws -> FAUserGalleryLike {
         try await galleryLike(for: FAURLs.galleryUrl(for: user))
     }
