@@ -471,8 +471,11 @@ class Model: NotificationsNuker, NotificationsDeleter {
         }
         guard feedOrder == .oldestFirst else { return }
         lastSubmissionPreviewsFetchDate = Date()
-        feedReachedEndDate = nil
-        submissionPreviews = OrderedSet(rows.unhidden(by: submissionDeletion))
+        let refreshed = OrderedSet(rows.unhidden(by: submissionDeletion))
+        if refreshed.last != submissionPreviews?.last {
+            feedReachedEndDate = nil
+        }
+        submissionPreviews = refreshed
     }
 
     func loadMoreSubmissionPreviews(now: Date = .now) async throws {

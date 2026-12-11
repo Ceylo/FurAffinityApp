@@ -165,16 +165,27 @@ struct SubmissionsFeedView: View {
                 scrollToTopReveal.record(id: preview.id, minY: frame.map { Double($0.minY) })
                 #endif
             }
-            .onAppear {
-                if model.feedOrder == .oldestFirst, preview == model.submissionPreviews?.last {
-                    loadMore()
-                }
-            }
             .overlay {
                 if preview == targetScrollItem {
                     fetchTriggerView(with: preview, scrollProxy: scrollProxy)
                 }
             }
+    }
+
+    private var feedEndFooter: some View {
+        ZStack {
+            if loadMoreTask != nil {
+                ProgressView()
+            } else if model.feedReachedEndDate != nil {
+                Label("No newer submissions", systemImage: "checkmark.circle")
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .frame(maxWidth: .infinity, minHeight: 44)
+        .listRowSeparator(.hidden)
+        .onAppear {
+            loadMore()
+        }
     }
 
     private func list(with items: [FASubmissionPreview]) -> some View {
@@ -196,6 +207,9 @@ struct SubmissionsFeedView: View {
                     }
                     .listRowSeparator(.hidden)
                     .listRowInsets(EdgeInsets(top: 10, leading: 0, bottom: 10, trailing: 0))
+                    if model.feedOrder == .oldestFirst {
+                        feedEndFooter
+                    }
                 }
                 .applying { list in
                     #if FA_SKIP_MODULE
@@ -352,11 +366,6 @@ extension SubmissionsFeedView {
             // to its position and prevents interrupting animation
             if pulled {
                 try await waitForPullToSettle()
-            }
-
-            if model.feedOrder == .oldestFirst {
-                await fetchDirectly()
-                return
             }
 
             // A refresh is already armed. Wait for it rather than starting a second

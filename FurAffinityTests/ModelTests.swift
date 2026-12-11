@@ -486,12 +486,18 @@ struct ModelOldestFirstFeedTests {
         #expect(model.submissionPreviews?.map(\.sid) == [1, 2, 3])
     }
 
-    @Test func oldestFirst_reachedEndIsSetAtTheEndAndClearedByARefresh() async throws {
-        let (model, _) = try await makeOldestFirstModel([1, 2, 3])
+    @Test func oldestFirst_reachedEndOutlivesARefreshUntilTheLastRowChanges() async throws {
+        let (model, mock) = try await makeOldestFirstModel([1, 2, 3], pageSize: 4)
         #expect(model.feedReachedEndDate == nil)
         try await model.loadMoreSubmissionPreviews()
         #expect(model.feedReachedEndDate != nil)
+
         _ = try await model.fetchSubmissionPreviews()
+        #expect(model.feedReachedEndDate != nil)
+
+        mock.mockSubmissionPreviews.append(makeSubmission(4))
+        _ = try await model.fetchSubmissionPreviews()
+        #expect(model.submissionPreviews?.map(\.sid) == [1, 2, 3, 4])
         #expect(model.feedReachedEndDate == nil)
     }
 }
