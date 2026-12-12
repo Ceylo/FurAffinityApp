@@ -92,7 +92,8 @@ private enum DefaultsUpdateRegistry {
 
     /// Called with `lock` held.
     private static func startListening() {
-        guard bridge == nil else { return }
+        // Only a JVM-less test process (Scripts/Android/test.sh) lacks one.
+        guard bridge == nil, isJNIInitialized else { return }
         do {
             let bridge = try AnyDynamicObject(className: "fur.affinity.ui.FADefaultsBridge")
             let ok: Bool? = try bridge.start()
