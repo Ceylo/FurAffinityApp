@@ -76,6 +76,11 @@ class Model: NotificationsNuker, NotificationsDeleter {
     private(set) var lastNotificationPreviewsFetchDate: Date?
     private(set) var displayedNotificationCount = 0
     @ObservationIgnored private(set) var notificationDeletion: StagedDeletion<StagedNotification>!
+
+    private(set) var announcements: FAAnnouncements? {
+        didSet { announcementsSummary = announcements?.summary }
+    }
+    private(set) var announcementsSummary: FAAnnouncementsSummary?
     
     private(set) var faPlusOverlay: FAPlusOverlay?
     private(set) var faPlusLastStatus: FAPlusStatus? = Defaults[.faPlusLastStatus] {
@@ -217,6 +222,7 @@ class Model: NotificationsNuker, NotificationsDeleter {
             notificationPreviews = nil
             notificationDeletion.reset()
             lastNotificationPreviewsFetchDate = nil
+            announcements = nil
             displayedNotificationCount = 0
             shouldCheckForNewerSubmissionsAfterRestore = false
             searchResults = nil
@@ -403,12 +409,14 @@ class Model: NotificationsNuker, NotificationsDeleter {
         let newSubmissions = OrderedSet(latestSubmissions)
             .filter { $0.sid > lastKnownSid }
         // We also take into account any preview deletion that may have happened since the fetch started
-            .unhidden(by: submissionDeletion)
-        
-        if !newSubmissions.isEmpty {
-            submissionPreviews = OrderedSet(newSubmissions).appending(contentsOf: submissionPreviews ?? [])
-        } else if submissionPreviews == nil {
-            submissionPreviews = []
+            .filter { preview in !submissionDeletion.hides { $0.sid == preview.sid } }
+        submissionDeletion.fetchApplied()
+
+        let refetched = Dictionary(latestSubmissions.map { ($0.sid, $0) }, uniquingKeysWith: { first, _ in first })
+        let existing = (submissionPreviews ?? []).map { refetched[$0.sid] ?? $0 }
+        let updated = newSubmissions.appending(contentsOf: existing)
+        if submissionPreviews != updated {
+            submissionPreviews = updated
         }
         return newSubmissions.count
     }
@@ -657,6 +665,27 @@ class Model: NotificationsNuker, NotificationsDeleter {
             try await session.notificationPreviews()
         }
     }
+
+    // MARK: - Announcements
+    func fetchAnnouncements() async throws {
+        announcements = try await getSession().announcements()
+        updateDisplayedNotificationCount()
+    }
+
+    func markAllAnnouncementsRead() async {
+        guard let current = announcements, current.unreadCount > 0 else { return }
+        announcements = current.allRead
+        updateDisplayedNotificationCount()
+        do {
+            announcements = try await getSession().markAllAnnouncementsRead(current)
+        } catch {
+            if announcements == current.allRead {
+                announcements = current
+            }
+            storeError(error, in: errorStorage, action: "Mark Announcements Read", webBrowserURL: FAURLs.announcementsUrl)
+        }
+        updateDisplayedNotificationCount()
+    }
     
     var notificationPreviewsSourceUrl: URL {
         FAURLs.notificationsUrl
@@ -744,11 +773,16 @@ class Model: NotificationsNuker, NotificationsDeleter {
     }
 
     private func fetchNotificationPreviews(fetcher: @MainActor (_ session: any FASession) async throws -> FANotificationPreviews) async throws {
-        notificationPreviews = try await fetcher(getSession()).mapSections { kind, section in
+        let previews = try await fetcher(getSession())
+        notificationPreviews = previews.mapSections { kind, section in
             section.filter { preview in
                 !notificationDeletion.hides { $0.kind == kind && $0.preview.id == preview.id }
             }
         }
+        announcementsSummary = FAAnnouncementsSummary(
+            unreadCount: previews.announcements.unreadCount,
+            latest: previews.announcements.latest ?? announcementsSummary?.latest
+        )
         notificationDeletion.fetchApplied()
         lastNotificationPreviewsFetchDate = Date()
         updateDisplayedNotificationCount()
@@ -779,6 +813,10 @@ class Model: NotificationsNuker, NotificationsDeleter {
 
                 return count
             } ?? 0
+
+        if Defaults[.badgeAnnouncements] {
+            displayedNotificationCount += announcementsSummary?.unreadCount ?? 0
+        }
     }
     
     // MARK: - Submission
@@ -795,6 +833,6 @@ private extension Sequence where Element == FASubmissionPreview {
     @MainActor
     func unhidden(by deletion: StagedDeletion<FASubmissionPreview>) -> [FASubmissionPreview] {
         defer { deletion.fetchApplied() }
-        return filter { preview in !deletion.hides { $0 == preview } }
+        return filter { preview in !deletion.hides { $0.sid == preview.sid } }
     }
 }

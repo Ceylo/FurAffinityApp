@@ -22,7 +22,7 @@ struct CloudflareChallengeSheet: View {
             }
             .padding()
 
-            FAChallengeView(onResolved: {
+            FAChallengeView(probeLabel: "sheet", onResolved: {
                 CloudflareChallengeCoordinator.shared.markResolved()
             })
         }

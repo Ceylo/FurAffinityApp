@@ -65,13 +65,13 @@ class FAImageFetchBridge {
         private const val RETRY_BACKOFF_MS = 1000L
 
         /// Whether a failed response could plausibly come back different on a fresh
-        /// connection. A 4xx is the origin's own answer, so re-asking it just burns
-        /// attempts and one of `FAImageStore`'s permits — FA answers a missing avatar
-        /// with a **404**, which `FAImage` substitutes for anyway. The exceptions mean
-        /// "ask again": 403 is Cloudflare's per-connection verdict and the reason this
-        /// loop exists, 408 and 429 say so by definition.
+        /// connection. Any other status is the origin's own answer — a 404 for a missing
+        /// avatar, a 502 from FA's server behind Cloudflare — so re-asking it just burns
+        /// attempts and one of `FAImageStore`'s permits. 403 is Cloudflare's
+        /// per-connection verdict and the reason this loop exists; 408 and 429 say
+        /// "ask again" by definition.
         private fun worthRedrawing(code: Int) =
-            code !in 400..499 || code == 403 || code == 408 || code == 429
+            code == 403 || code == 408 || code == 429
 
         /// FA serves a missing story thumbnail as a 404 whose body is its placeholder
         /// image, which browsers show.
@@ -113,9 +113,6 @@ class FAImageFetchBridge {
         /// five times. Reported instead of retried under h2 immediately (the retry
         /// rides the same connection) and under h1 only once the attempts are spent,
         /// so h1 keeps the redraws `Connection: close` makes genuine.
-        ///
-        /// `"notFound":true` means the last attempt was a 404, which Swift remembers
-        /// so the URL is not asked for again.
         fun fetchResult(url: String): String {
             val start = System.nanoTime()
             val failures = JSONArray()
@@ -126,16 +123,13 @@ class FAImageFetchBridge {
             var attempt = 0
             var proto = ""
             val conn = FAHttpClient.currentDraw()
-            // Not every failure is worth a fresh draw; see `worthRedrawing`. Anything
-            // that is not an HTTP status — a socket error, a cache-editor race — keeps
-            // the retry it always had.
-            var redraw = true
             var challenged = false
             var status = 0
             while (true) {
                 attempt++
+                // Not every failure is worth a fresh draw; see `worthRedrawing`.
+                var redraw = true
                 conn.reset()
-                redraw = true
                 challenged = false
                 status = 0
                 val failure = try {
@@ -177,6 +171,7 @@ class FAImageFetchBridge {
                         }
                     }
                 } catch (e: Exception) {
+                    redraw = e !is java.io.InterruptedIOException
                     "$e${conn.suffix()}"
                 }
 
@@ -197,7 +192,7 @@ class FAImageFetchBridge {
                         .toString()
                 }
                 if (attempt >= MAX_ATTEMPTS || !redraw) {
-                    if (status == 404) json.put("notFound", true)
+                    if (status != 0) json.put("status", status)
                     return json.put("attempts", attempt)
                         .put("proto", proto)
                         .put("ms", ms(start))

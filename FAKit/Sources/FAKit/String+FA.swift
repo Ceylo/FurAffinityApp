@@ -18,8 +18,19 @@ extension String {
     /// Splits on `;` and matches the cookie *name* exactly — a plain
     /// `contains("cf_clearance=")` would also accept `xcf_clearance=`.
     public var carriesCloudflareClearance: Bool {
-        split(separator: ";").contains { pair in
-            pair.drop(while: { $0 == " " }).hasPrefix("cf_clearance=")
+        cookieValue(named: "cf_clearance") != nil
+    }
+
+    public func cookieValue(named name: String) -> String? {
+        cookieValues(named: name).first
+    }
+
+    public func cookieValues(named name: String) -> [String] {
+        split(separator: ";").compactMap { pair in
+            let trimmed = pair.trimmingCharacters(in: .whitespaces)
+            guard let separator = trimmed.firstIndex(of: "="),
+                  trimmed[trimmed.startIndex..<separator] == name else { return nil }
+            return String(trimmed[trimmed.index(after: separator)...])
         }
     }
 

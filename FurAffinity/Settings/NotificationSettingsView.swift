@@ -15,12 +15,14 @@ struct NotificationSettingsView: View {
     @Default(.notifyJournalComments) private var notifyJournalComments: Bool
     @Default(.notifyShouts) private var notifyShouts: Bool
     @Default(.notifyJournals) private var notifyJournals: Bool
+    @Default(.notifyAnnouncements) private var notifyAnnouncements: Bool
 
     @Default(.badgeNotes) private var badgeNotes: Bool
     @Default(.badgeSubmissionComments) private var badgeSubmissionComments: Bool
     @Default(.badgeJournalComments) private var badgeJournalComments: Bool
     @Default(.badgeShouts) private var badgeShouts: Bool
     @Default(.badgeJournals) private var badgeJournals: Bool
+    @Default(.badgeAnnouncements) private var badgeAnnouncements: Bool
 
     var body: some View {
         Form {
@@ -32,6 +34,7 @@ struct NotificationSettingsView: View {
                 Toggle("Journal comments", isOn: $badgeJournalComments)
                 Toggle("Shouts", isOn: $badgeShouts)
                 Toggle("Journals", isOn: $badgeJournals)
+                Toggle("Announcements", isOn: $badgeAnnouncements)
             } header: {
                 Text("Tab Badges")
             } footer: {
@@ -49,6 +52,7 @@ struct NotificationSettingsView: View {
             Toggle("Journal comments", isOn: $notifyJournalComments)
             Toggle("Shouts", isOn: $notifyShouts)
             Toggle("Journals", isOn: $notifyJournals)
+            Toggle("Announcements", isOn: $notifyAnnouncements)
         } header: {
             Text("Notifications")
         } footer: {

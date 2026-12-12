@@ -46,6 +46,10 @@ class FAAppInfoBridge {
     /// reports the Linux kernel, not the Android release.
     fun osRelease(): String = android.os.Build.VERSION.RELEASE ?: ""
 
+    /// Compose's `Modifier.blur` is a no-op before Android 12.
+    fun supportsBlur(): Boolean =
+        android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S
+
     /// Whether the system is in dark mode right now. Read on every call: the user can
     /// switch it while the app runs.
     fun isNightMode(): Boolean =

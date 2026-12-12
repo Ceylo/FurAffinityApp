@@ -62,6 +62,9 @@ public final class FAWebSession {
     /// tells a rotation from a no-op.
     private var pushedUserAgent: String?
     private var pushedCookieHeader: String?
+    /// Taken when the solve starts, not at release: page fetches push a rotated
+    /// clearance mid-solve, which would make a real rotation look unchanged.
+    private var clearancesAtSolveStart: [String]?
 
     private var isReady = false
     private var nextWaiterID = 0
@@ -215,6 +218,17 @@ public final class FAWebSession {
         pushedUserAgent = userAgent
         pushedCookieHeader = header
         return header
+    }
+
+    public func noteSolveStarted() {
+        clearancesAtSolveStart = pushedCookieHeader?.cookieValues(named: "cf_clearance")
+    }
+
+    public func refreshCredentialsAfterSolve() async -> (clearance: String?, rotated: Bool) {
+        let before = clearancesAtSolveStart
+        clearancesAtSolveStart = nil
+        let after = await refreshedCookieHeader()?.cookieValues(named: "cf_clearance") ?? []
+        return (after.first, before.map { Set($0) != Set(after) } ?? true)
     }
 
     private var navigatorQueue: Task<Void, Never> = Task {}

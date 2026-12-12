@@ -1,5 +1,5 @@
 {
-  "originHash" : "bef018f5aa95e8fff9b81b257448b8426ca49edf741430a8b45d6974aef5d7e0",
+  "originHash" : "93fe27dd5aff7ef3049143921bfef7945efcd3ffeeff467affc7da171573d569",
   "pins" : [
     {
       "identity" : "amplitude-swift",
@@ -52,7 +52,7 @@
       "location" : "https://github.com/Ceylo/Kingfisher.git",
       "state" : {
         "branch" : "android",
-        "revision" : "49eee1464ecc40f59ef68ee143b19ca432fde678"
+        "revision" : "0b38676b28633d110804084229dc47516703dcda"
       }
     },
     {
@@ -115,7 +115,7 @@
       "location" : "https://github.com/Ceylo/skip-fuse-ui.git",
       "state" : {
         "branch" : "android",
-        "revision" : "6e0bd8d426b495707eff99178821e665697f32ba"
+        "revision" : "2882676c04ce86ed698f343c320e07932cbc1371"
       }
     },
     {

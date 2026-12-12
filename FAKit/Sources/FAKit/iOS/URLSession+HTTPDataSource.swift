@@ -10,10 +10,10 @@
 import Foundation
 
 extension URLSession: HTTPDataSource {
-    enum Error: LocalizedError {
+    public enum Error: LocalizedError {
         case failureStatus(description: String)
 
-        var errorDescription: String? {
+        public var errorDescription: String? {
             switch self {
             case let .failureStatus(description):
                 description
@@ -89,7 +89,7 @@ extension URLSession: HTTPDataSource {
                 throw Error.failureStatus(description:  "\(url): request failed with non HTTP response \(response)")
             }
 
-            let isCloudflareChallenge = httpResponse.value(forHTTPHeaderField: "cf-mitigated") == "challenge"
+            let isCloudflareChallenge = httpResponse.isCloudflareChallenge
             if isCloudflareChallenge && !hasAwaitedChallenge {
                 hasAwaitedChallenge = true
                 logger.info("CloudFlare challenge encountered for \(url); awaiting user resolution")
@@ -107,7 +107,7 @@ extension URLSession: HTTPDataSource {
                     throw CloudflareChallengeRequired()
                 }
 
-                throw Error.failureStatus(description:  "\(url): request failed with status \(httpResponse.statusCode) and response \(httpResponse)")
+                throw Error.failureStatus(description:  "\(url): request failed with status \(httpResponse.statusCode)")
             }
 
             if httpResponse.statusCode == 400 {

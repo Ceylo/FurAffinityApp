@@ -15,15 +15,52 @@ extension AttributedString {
     public init(FAHTML: String) async throws {
         let token = signposter.beginInterval("AttributedString.init(FAHTML:)")
         defer { signposter.endInterval("AttributedString.init(FAHTML:)", token) }
-        let theme = FATheme.current
-        
+        self.init(importedFAHTML: try await Self.importFAHTML(FAHTML))
+    }
+
+    @MainActor
+    public static func convertingFAHTMLComments(_ messages: [String]) async throws -> [AttributedString] {
+        let token = signposter.beginInterval("AttributedString.convertingFAHTMLComments")
+        defer { signposter.endInterval("AttributedString.convertingFAHTMLComments", token) }
+        guard messages.count > 1 else {
+            return try await convertingOneByOne(messages)
+        }
+
+        let separator = "\u{E000}"
+        // Whitespace around each message as in its own document: none leading, and
+        // the trailing space the newline after `</body>` leaves.
+        let body = messages
+            .map { String($0.drop { $0.isWhitespace }) }
+            .joined(separator: "\n" + separator)
+        let imported = try await importFAHTML(body.selfContainedFAHtmlComment)
+        let pieces = imported.string.components(separatedBy: separator)
+        guard pieces.count == messages.count else {
+            logger.error("Batched comment conversion split into \(pieces.count) pieces for \(messages.count) comments")
+            return try await convertingOneByOne(messages)
+        }
+
+        var location = 0
+        return pieces.map { piece in
+            let length = (piece as NSString).length
+            let range = NSRange(location: location, length: length)
+            location += length + (separator as NSString).length
+            return AttributedString(importedFAHTML: imported.attributedSubstring(from: range))
+        }
+    }
+
+    private static func convertingOneByOne(_ messages: [String]) async throws -> [AttributedString] {
+        try await messages.parallelMap { try await AttributedString(FAHTML: $0.selfContainedFAHtmlComment) }
+    }
+
+    @MainActor
+    private static func importFAHTML(_ FAHTML: String) async throws -> NSAttributedString {
         let data = try await FAHTML
-            .using(theme: theme)
+            .using(theme: FATheme.current)
             .inliningCSS()
             .inliningImages()
             .data(using: .utf8)
             .unwrap()
-        let nsattrstr = try NSAttributedString(
+        return try NSAttributedString(
             data: data,
             options: [
                 .documentType: NSAttributedString.DocumentType.html,
@@ -32,7 +69,9 @@ extension AttributedString {
             documentAttributes: nil
         )
         .rebuildingSystemFonts()
+    }
 
+    private init(importedFAHTML nsattrstr: NSAttributedString) {
         self = AttributedString(nsattrstr)
             .transformingAttributes(\.foregroundColor) { foregroundColor in
                 if foregroundColor.value == nil {

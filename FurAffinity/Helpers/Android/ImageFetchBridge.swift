@@ -55,7 +55,7 @@ enum ImageFetchBridge {
     /// What `FAImageFetchBridge.fetchResult` reports back about one download. The bridge
     /// returns it as JSON because its own `android.util.Log` output never reaches the
     /// log file Settings exports — the logging has to happen here.
-    private struct FetchResult: Decodable {
+    struct FetchResult: Decodable {
         var path: String?
         var attempts: Int
         var bytes: Int?
@@ -72,9 +72,13 @@ enum ImageFetchBridge {
         /// is the causal variable — see Android/docs/images.md.
         var conn: Int?
         var newConn: Bool?
-        /// The last attempt was a 404.
-        var notFound: Bool?
+        var status: Int?
         var failures: [String]
+
+        var error: FAImageError {
+            if let status { return .httpStatus(status) }
+            return failures.last.map { .transport($0) } ?? .unavailable
+        }
     }
 
     /// Reports the HTTP protocol each FA host settled on, once per host per launch.
@@ -108,8 +112,7 @@ enum ImageFetchBridge {
         case challenged(epoch: UInt64, attempts: Int, reasons: String)
         /// The origin's own 404, e.g. an author with no avatar: not worth asking again.
         case notFound
-        case failed(epoch: UInt64)
-
+        case failed(epoch: UInt64, error: FAImageError)
     }
 
     /// `url`'s bytes, downloaded now. The staging file the bridge writes is read and
@@ -125,14 +128,14 @@ enum ImageFetchBridge {
     /// real fetch.
     static func fetchImageData(_ url: URL) -> ImageFetchOutcome {
         #if canImport(Android)
-        guard let bridge else { return .failed(epoch: 0) }
+        guard let bridge else { return .failed(epoch: 0, error: .unavailable) }
         logger.info("[IMG] GET request on \(url)")
         do {
             let json: String? = try bridge.fetchResult(url.absoluteString)
             guard let data = json?.data(using: .utf8),
                   let result = try? JSONDecoder().decode(FetchResult.self, from: data) else {
                 logger.error("[IMG] \(url): unreadable fetch result \(json ?? "<nil>")")
-                return .failed(epoch: 0)
+                return .failed(epoch: 0, error: .unavailable)
             }
             let epoch = result.epoch ?? 0
             logProtocolOnce(result.proto, for: url)
@@ -158,7 +161,7 @@ enum ImageFetchBridge {
                     logAbandoned(url, attempts: result.attempts,
                                  reasons: reasons.isEmpty ? "staged bytes unreadable"
                                                           : "\(reasons), staged bytes unreadable")
-                    return .failed(epoch: epoch)
+                    return .failed(epoch: epoch, error: .unavailable)
                 }
                 return .bytes(bytes)
             }
@@ -168,13 +171,13 @@ enum ImageFetchBridge {
                 return .challenged(epoch: epoch, attempts: result.attempts, reasons: reasons)
             }
             logAbandoned(url, attempts: result.attempts, reasons: reasons)
-            return result.notFound == true ? .notFound : .failed(epoch: epoch)
+            return result.status == 404 ? .notFound : .failed(epoch: epoch, error: result.error)
         } catch {
             logger.error("[IMG] \(url): fetch threw: \(error)")
-            return .failed(epoch: 0)
+            return .failed(epoch: 0, error: .unavailable)
         }
         #else
-        return .failed(epoch: 0)
+        return .failed(epoch: 0, error: .unavailable)
         #endif
     }
 

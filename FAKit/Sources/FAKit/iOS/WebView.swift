@@ -24,6 +24,7 @@ struct WebView: UIViewRepresentable {
     /// Called on the main actor roughly every 0.5 s while the WebView is alive,
     /// with the underlying `WKWebView`. Callers can use this for DOM polling.
     var onPeriodicCheck: (@MainActor (WKWebView) async -> Void)? = nil
+    var probe: CFChallengeProbe? = nil
 
     static func defaultCookies() async -> [HTTPCookie] {
         let task = Task { @MainActor in
@@ -47,6 +48,10 @@ struct WebView: UIViewRepresentable {
         // Must match the User-Agent used by URLSession so cf_clearance issued here
         // remains valid for subsequent network requests.
         config.applicationNameForUserAgent = FAUserAgent.applicationName
+        if let probe {
+            config.userContentController.addUserScript(CFChallengeProbe.userScript)
+            probe.didMount()
+        }
         let view = WKWebView(frame: .zero, configuration: config)
         view.navigationDelegate = context.coordinator
         context.coordinator.bind(to: view)
@@ -65,7 +70,7 @@ struct WebView: UIViewRepresentable {
     }
     
     @MainActor
-    class Coordinator: NSObject, WKNavigationDelegate, WKHTTPCookieStoreObserver {
+    class Coordinator: CFProbingNavigationDelegate, WKHTTPCookieStoreObserver {
         weak var request: WKNavigation?
 
         let parent: WebView
@@ -84,13 +89,14 @@ struct WebView: UIViewRepresentable {
             // clear → seed → load. Until that completes, suppress cookie
             // observer updates the same way the previous implementation did.
             self.monitorCookies = !webView.clearCookies && webView.seedCookies.isEmpty
-            super.init()
+            super.init(probe: webView.probe)
         }
 
         func startInitialLoad(in view: WKWebView, url: URL) {
             Task { [weak self] in
                 guard let self else { return }
                 if parent.clearCookies {
+                    probe?.willClearDefaultCookieStore()
                     await WebView.clearCookies()
                 }
                 if !parent.seedCookies.isEmpty {
@@ -108,7 +114,9 @@ struct WebView: UIViewRepresentable {
             
             let url = MainActor.assumeIsolated { webView.url }
             Task { @MainActor [weak self] in
-                guard let self, let onPageLoaded = parent.onPageLoaded else { return }
+                guard let self else { return }
+                probe?.navigationFinished(url)
+                guard let onPageLoaded = parent.onPageLoaded else { return }
                 await onPageLoaded(url, webView)
             }
         }
@@ -121,6 +129,7 @@ struct WebView: UIViewRepresentable {
         }
         
         func dismantle() {
+            probe?.didUnmount()
             if let store = observedCookieStore {
                 store.remove(self)
                 observedCookieStore = nil

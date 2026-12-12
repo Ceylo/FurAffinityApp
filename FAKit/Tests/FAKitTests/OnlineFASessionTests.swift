@@ -133,6 +133,28 @@ struct OnlineFASessionTests {
         let submission = try await session.submission(for: submissionUrl)
         #expect(!submission.title.isEmpty)
         #expect(!submission.author.isEmpty)
+        #expect(submission.blockReasons.isEmpty)
+    }
+
+    @Test
+    func submissionPreviews_carryBlockReasons() async throws {
+        let session = try await makeLoggedInSession(extraData: [
+            FAURLs.latest72SubmissionsUrl: testData("www.furaffinity.net:msg:submissions-blocked-tag.html")
+        ])
+        let previews = try await session.submissionPreviews(from: nil, order: .newestFirst)
+        #expect(previews.filter { !$0.blockReasons.isEmpty }.map(\.sid) == [67157955])
+        #expect(previews.first { $0.sid == 67157955 }?.blockReasons == [.tags(["streams"])])
+    }
+
+    @Test
+    func submission_carriesBlockReasons() async throws {
+        let submissionUrl = FAURLs.submissionUrl(sid: 67157955)
+        let session = try await makeLoggedInSession(extraData: [
+            submissionUrl: testData("www.furaffinity.net:view:67157955-blocked-tag.html")
+        ])
+        let submission = try await session.submission(for: submissionUrl)
+        #expect(submission.blockReasons == [.tags(["streams"])])
+        #expect(submission.togglingFavorite().blockReasons == submission.blockReasons)
     }
 
     @Test
@@ -187,5 +209,26 @@ struct OnlineFASessionTests {
             FAURLs.plusUrl: testData("www.furaffinity.net:plus:inactive.html")
         ])
         #expect(try await session.faPlusStatus() == .inactive)
+    }
+
+    @Test
+    func announcements_areFetched() async throws {
+        let session = try await makeLoggedInSession(extraData: [
+            FAURLs.announcementsUrl: testData("www.furaffinity.net:announcements.html")
+        ])
+        let announcements = try await session.announcements()
+        #expect(announcements.announcements.count == 30)
+        #expect(announcements.unreadCount == 15)
+    }
+
+    @Test
+    func markAllAnnouncementsRead_throwsWhenItemsStayUnread() async throws {
+        let session = try await makeLoggedInSession(extraData: [
+            FAURLs.announcementsUrl: testData("www.furaffinity.net:announcements.html")
+        ])
+        let announcements = try await session.announcements()
+        await #expect(throws: OnlineFASession.Error.self) {
+            try await session.markAllAnnouncementsRead(announcements)
+        }
     }
 }

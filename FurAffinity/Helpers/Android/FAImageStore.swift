@@ -58,7 +58,7 @@ actor FAImageStore {
 
     private var promoted = [URL: Int]()
 
-    private let fetches = InFlightCoalescer<URL, Data?>()
+    private let fetches = InFlightCoalescer<URL, Result<Data, FAImageError>>()
 
     /// URLs that answered 404, so every later pass and row fails fast instead of
     /// issuing another GET — Kingfisher caches nothing on failure. In memory only, so a
@@ -76,17 +76,28 @@ actor FAImageStore {
     /// six permanently parked permits would silently freeze the image layer forever.
     private static let maxParkDuration = Duration.seconds(20)
 
+    private static let unchangedClearanceCooldown = Duration.seconds(60)
+    private var challengeCooldownUntil: ContinuousClock.Instant?
+
+    func endChallengeCooldown() {
+        challengeCooldownUntil = nil
+    }
+
+    private var inChallengeCooldown: Bool {
+        challengeCooldownUntil.map { ContinuousClock.now < $0 } ?? false
+    }
+
     // MARK: - API
 
     /// The encoded bytes behind `url`, downloading them now. Concurrent callers for
     /// the same URL share one fetch.
-    func bytes(for url: URL, priority: FAImagePriority) async -> Data? {
+    func bytes(for url: URL, priority: FAImagePriority) async -> Result<Data, FAImageError> {
         if let logged = notFound[url] {
             if !logged {
                 notFound[url] = true
                 logger.info("[IMG] \(url): 404 remembered")
             }
-            return nil
+            return .failure(.httpStatus(404))
         }
         // The fetch task is created on the coalescer rather than here.
         return await fetches.run(url, priority: priority.taskPriority) { [self] in
@@ -136,10 +147,10 @@ actor FAImageStore {
 
     // MARK: - Fetch
 
-    private func fetchWithRepair(_ url: URL, priority: FAImagePriority) async -> Data? {
+    private func fetchWithRepair(_ url: URL, priority: FAImagePriority) async -> Result<Data, FAImageError> {
         let epochBefore = lastFailureEpoch
         var fetched = await fetchHoldingPermit(url, priority: priority)
-        if fetched == nil, priority == .high || promoted[url] != nil, notFound[url] == nil {
+        if case .failure = fetched, priority == .high || promoted[url] != nil, notFound[url] == nil {
             // Coalescing means a visible row may have been sharing a *prefetch's*
             // exhausted attempts, so it used to get an unconditional second try. It
             // now gets one only when the pool has actually been repaired underneath
@@ -168,34 +179,38 @@ actor FAImageStore {
     /// through Chromium, not through here, and `refreshCredentialsThenRelease` awaits
     /// on the MainActor and pushes the new credentials through `imageCredentialsSink`
     /// → `ImageFetchBridge.configure`, a non-blocking volatile write.
-    private func fetchHoldingPermit(_ url: URL, priority: FAImagePriority) async -> Data? {
+    private func fetchHoldingPermit(_ url: URL, priority: FAImagePriority) async -> Result<Data, FAImageError> {
         await acquire(priority, for: url)
         defer { release() }
 
         // A fetch starting during an unresolved challenge is certain to be challenged
         // too; park before issuing rather than paying for the round trip — on the
         // latched epoch, which is the generation the challenge was drawn against.
-        if let latched = challengeEpoch, await park(observing: latched) == false {
+        if let latched = challengeEpoch, !inChallengeCooldown, await park(observing: latched) == false {
             ImageFetchBridge.logAbandoned(url, attempts: 0, reasons: "parked, never issued")
-            return nil
+            return .failure(.challenged)
         }
 
         let outcome = await onQueue { ImageFetchBridge.fetchImageData(url) }
         switch outcome {
         case let .bytes(bytes):
-            return bytes
-        case let .failed(epoch):
+            return .success(bytes)
+        case let .failed(epoch, error):
             lastFailureEpoch = epoch
-            return nil
+            return .failure(error)
         case .notFound:
             notFound[url] = false
-            return nil
+            return .failure(.httpStatus(404))
         case let .challenged(epoch, attempts, reasons):
-            challengeEpoch = epoch
             lastFailureEpoch = epoch
+            guard !inChallengeCooldown else {
+                ImageFetchBridge.logAbandoned(url, attempts: attempts, reasons: reasons)
+                return .failure(.challenged)
+            }
+            challengeEpoch = epoch
             guard await park(observing: epoch) else {
                 ImageFetchBridge.logAbandoned(url, attempts: attempts, reasons: reasons)
-                return nil
+                return .failure(.challenged)
             }
             // One retry, on the repaired pool and the fresh clearance. A second would
             // be another sample of a mechanism that just failed; the row shows its
@@ -203,7 +218,7 @@ actor FAImageStore {
             let retried = await onQueue { ImageFetchBridge.fetchImageData(url) }
             if case let .bytes(bytes) = retried {
                 logger.info("[CFREPAIR] retry \(url) → 200")
-                return bytes
+                return .success(bytes)
             }
             logger.warning("[CFREPAIR] retry \(url) → still challenged, giving up")
             // The image is lost, and it has to say so in the shape the summariser
@@ -216,15 +231,17 @@ actor FAImageStore {
                 lastFailureEpoch = retryEpoch
                 ImageFetchBridge.logAbandoned(url, attempts: attempts + retryAttempts,
                                              reasons: "\(reasons), \(retryReasons)")
-            case let .failed(retryEpoch):
+            case let .failed(retryEpoch, error):
                 lastFailureEpoch = retryEpoch
                 ImageFetchBridge.logAbandoned(url, attempts: attempts, reasons: reasons)
+                return .failure(error)
             case .notFound:
                 notFound[url] = false
+                return .failure(.httpStatus(404))
             case .bytes:
                 break // handled above
             }
-            return nil
+            return .failure(.challenged)
         }
     }
 
@@ -239,13 +256,15 @@ actor FAImageStore {
     /// on a sheet nobody is looking at.
     private func park(observing epoch: UInt64) async -> Bool {
         let startedAt = ContinuousClock.now
-        enum Park { case resolved, refused, timedOut }
+        enum Park { case resolved, unchanged, refused, timedOut }
 
         let outcome = await withTaskGroup(of: Park.self) { group in
             group.addTask {
                 do {
                     try await CloudflareChallengeCoordinator.shared.awaitResolution()
                     return .resolved
+                } catch is CloudflareClearanceUnchanged {
+                    return .unchanged
                 } catch {
                     return .refused
                 }
@@ -267,6 +286,10 @@ actor FAImageStore {
             let repaired = await onQueue { FAConnectionPool.repair(observed: epoch) }
             lastFailureEpoch = repaired.epoch
             return true
+        case .unchanged:
+            challengeCooldownUntil = ContinuousClock.now + Self.unchangedClearanceCooldown
+            logger.warning("[CFREPAIR] image park: clearance unchanged, no repair, cooldown \(Self.unchangedClearanceCooldown)")
+            return false
         case .refused:
             // Logged out, or the user dismissed the sheet. Fail fast rather than
             // parking every other image behind a challenge nobody is going to solve.

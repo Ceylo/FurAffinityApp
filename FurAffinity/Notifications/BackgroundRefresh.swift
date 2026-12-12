@@ -23,6 +23,7 @@ fileprivate struct LatestNotificationIDs {
     var journalCommentID: Int
     var shoutID: Int
     var journalID: Int
+    var announcementID: Int
 
     static func load() -> Self {
         Self(
@@ -31,7 +32,8 @@ fileprivate struct LatestNotificationIDs {
             submissionCommentID: Defaults[.latestSubmissionCommentNotificationID],
             journalCommentID: Defaults[.latestJournalCommentNotificationID],
             shoutID: Defaults[.latestShoutNotificationID],
-            journalID: Defaults[.latestJournalNotificationID]
+            journalID: Defaults[.latestJournalNotificationID],
+            announcementID: Defaults[.latestAnnouncementNotificationID]
         )
     }
 
@@ -42,6 +44,7 @@ fileprivate struct LatestNotificationIDs {
         journalCommentID = max(journalCommentID, other.journalCommentID)
         shoutID = max(shoutID, other.shoutID)
         journalID = max(journalID, other.journalID)
+        announcementID = max(announcementID, other.announcementID)
     }
 
     func save() {
@@ -51,6 +54,7 @@ fileprivate struct LatestNotificationIDs {
         Defaults[.latestJournalCommentNotificationID] = journalCommentID
         Defaults[.latestShoutNotificationID] = shoutID
         Defaults[.latestJournalNotificationID] = journalID
+        Defaults[.latestAnnouncementNotificationID] = announcementID
     }
 }
 
@@ -62,7 +66,8 @@ extension LatestNotificationIDs {
             submissionCommentID: previews?.submissionComments.latestID ?? 0,
             journalCommentID: previews?.journalComments.latestID ?? 0,
             shoutID: previews?.shouts.latestID ?? 0,
-            journalID: previews?.journals.latestID ?? 0
+            journalID: previews?.journals.latestID ?? 0,
+            announcementID: previews?.announcements.latest?.id ?? 0
         )
     }
 }
@@ -108,7 +113,9 @@ enum BackgroundRefreshManager {
         }
 
         var latestNotificationIDs = LatestNotificationIDs.load()
-        latestNotificationIDs.merge(LatestNotificationIDs(submissions: submissions, notes: notes, previews: notifications))
+        latestNotificationIDs.merge(LatestNotificationIDs(
+            submissions: submissions, notes: notes, previews: notifications
+        ))
         latestNotificationIDs.save()
     }
 
@@ -133,22 +140,22 @@ enum BackgroundRefreshManager {
     // MARK: Fetch & Notify
     private static let runGate = BackgroundRefreshRunGate()
 
-    static func performFetchAndNotify(respectingBudget: Bool = true) async throws {
+    static func performFetchAndNotify(respectingBudget: Bool = true) async -> BackgroundRefreshOutcome {
         guard runGate.tryEnter() else {
             logger.info("Skipping background refresh: a run is already in progress")
-            return
+            return .skipped(.alreadyRunning)
         }
         defer { runGate.leave() }
 
         guard !Task.isCancelled else {
-            return
+            return .stoppedBySystem
         }
         var claimedAt: Date?
         if respectingBudget {
             switch await claimBudgetedFetch() {
             case .denied(let nextSlot):
                 logger.info("Skipping background refresh: budget (next slot at \(nextSlot))")
-                return
+                return .notDue(next: nextSlot)
             case .granted(let date):
                 claimedAt = date
             }
@@ -160,13 +167,14 @@ enum BackgroundRefreshManager {
                 "Skipping background refresh because authorization status is \(settings.authorizationStatus.rawValue)"
             )
             await settleBudgetedFetch(.completed, claimedAt: claimedAt)
-            return
+            return .skipped(.notificationsOff)
         }
 
         var sessionBuilt = false
         do {
             let outcome = try await fetchAndNotify(soundEnabled: settings.soundSetting == .enabled, sessionBuilt: &sessionBuilt)
-            await settleBudgetedFetch(outcome, claimedAt: claimedAt)
+            await settleBudgetedFetch(outcome.budget, claimedAt: claimedAt)
+            return outcome.history
         } catch {
             let outcome: BackgroundRefreshBudget.Outcome = switch (isUnreachable(error), sessionBuilt) {
             case (true, false): .unreachedFA
@@ -174,13 +182,21 @@ enum BackgroundRefreshManager {
             case (false, _): Task.isCancelled || isCancellationError(error) ? .interrupted : .faError
             }
             await settleBudgetedFetch(outcome, claimedAt: claimedAt)
-            throw error
+            if isCancellationError(error) {
+                logger.info("Background refresh cancelled: \(error)")
+            } else {
+                logger.error("Background refresh failed: \(error)")
+            }
+            return BackgroundRefreshOutcome(classifying: error)
         }
     }
 
-    private static func fetchAndNotify(soundEnabled: Bool, sessionBuilt: inout Bool) async throws -> BackgroundRefreshBudget.Outcome {
+    private static func fetchAndNotify(
+        soundEnabled: Bool,
+        sessionBuilt: inout Bool
+    ) async throws -> (budget: BackgroundRefreshBudget.Outcome, history: BackgroundRefreshOutcome) {
         guard !Task.isCancelled else {
-            return .unreachedFA
+            return (.unreachedFA, .stoppedBySystem)
         }
         let submissions: [FASubmissionPreview]
         let notes: [FANotePreview]
@@ -189,7 +205,7 @@ enum BackgroundRefreshManager {
             // Building the session fetches its first page, which can be challenged too.
             guard let session = try await makeBackgroundSession() else {
                 logger.info("No valid FA session for background refresh (user likely logged out)")
-                return .completed
+                return (.completed, .skipped(.loggedOut))
             }
             sessionBuilt = true
             submissions = try await session.submissionPreviews(from: nil, order: .newestFirst)
@@ -197,10 +213,16 @@ enum BackgroundRefreshManager {
             previews = try await session.notificationPreviews()
             endChallengeOutage()
         } catch is CloudflareChallengeRequired {
-            logger.warning("CF challenge not resolved in background; posting notification")
+            // An expired task fails the resolver too, which says nothing about the clearance.
+            guard !Task.isCancelled else { return (.interrupted, .stoppedBySystem) }
             // Leave the pending queue intact so a previously-stranded remainder isn't lost.
-            await postChallengeFailureNotification(soundEnabled: soundEnabled)
-            return .completed
+            if recordChallengeFailure() {
+                logger.warning("CF challenge not resolved in background again; posting notification")
+                await postChallengeFailureNotification(soundEnabled: soundEnabled)
+            } else {
+                logger.warning("CF challenge not resolved in background; waiting for the next run")
+            }
+            return (sessionBuilt ? .completed : .challenged, .cloudflareChallenge)
         }
 
         var latestNotificationIDs = LatestNotificationIDs.load()
@@ -213,6 +235,7 @@ enum BackgroundRefreshManager {
         let newJournalComments = previews.journalComments.filter { $0.id > latestNotificationIDs.journalCommentID }
         let newShouts = previews.shouts.filter { $0.id > latestNotificationIDs.shoutID }
         let newJournals = previews.journals.filter { $0.id > latestNotificationIDs.journalID }
+        let newAnnouncements = newAnnouncements(in: previews.announcements, after: latestNotificationIDs.announcementID)
 
         let filtered = applyPreferences(
             newSubmissions: newSubmissions,
@@ -220,7 +243,8 @@ enum BackgroundRefreshManager {
             newSubmissionComments: newSubmissionComments,
             newJournalComments: newJournalComments,
             newShouts: newShouts,
-            newJournals: newJournals
+            newJournals: newJournals,
+            newAnnouncements: newAnnouncements
         )
         let records = buildRecords(
             submissions: filtered.submissions,
@@ -228,7 +252,8 @@ enum BackgroundRefreshManager {
             submissionComments: filtered.submissionComments,
             journalComments: filtered.journalComments,
             shouts: filtered.shouts,
-            journals: filtered.journals
+            journals: filtered.journals,
+            announcements: filtered.announcements
         )
 
         // Checkpoint that survives expiration: advance the watermark to everything
@@ -238,13 +263,33 @@ enum BackgroundRefreshManager {
         // A run cancelled because the app came back has had its queue discarded already.
         guard !Task.isCancelled else {
             logger.info("Background refresh cancelled before queueing \(records.count) notifications")
-            return .interrupted
+            return (.interrupted, .stoppedBySystem)
         }
         Defaults[.pendingNotificationQueue] = enqueue(records, into: Defaults[.pendingNotificationQueue])
-        latestNotificationIDs.merge(LatestNotificationIDs(submissions: submissions, notes: notes, previews: previews))
+        latestNotificationIDs.merge(LatestNotificationIDs(
+            submissions: submissions, notes: notes, previews: previews
+        ))
         latestNotificationIDs.save()
 
-        return await flushQueue(soundEnabled: soundEnabled)
+        let budgetOutcome = await flushQueue(soundEnabled: soundEnabled)
+        return (budgetOutcome, .fetched(.init(
+            submissions: newSubmissions.count,
+            notes: newNotes.count,
+            submissionComments: newSubmissionComments.count,
+            journalComments: newJournalComments.count,
+            shouts: newShouts.count,
+            journals: newJournals.count
+        )))
+    }
+
+    static func newAnnouncements(
+        in summary: FAAnnouncementsSummary,
+        after watermark: Int
+    ) -> [FAAnnouncementsSummary.Latest] {
+        guard watermark > 0, summary.unreadCount > 0, let latest = summary.latest, latest.id > watermark else {
+            return []
+        }
+        return [latest]
     }
 
     static func applyPreferences(
@@ -253,22 +298,25 @@ enum BackgroundRefreshManager {
         newSubmissionComments: [FANotificationPreview],
         newJournalComments: [FANotificationPreview],
         newShouts: [FANotificationPreview],
-        newJournals: [FANotificationPreview]
+        newJournals: [FANotificationPreview],
+        newAnnouncements: [FAAnnouncementsSummary.Latest]
     ) -> (
         submissions: [FASubmissionPreview],
         notes: [FANotePreview],
         submissionComments: [FANotificationPreview],
         journalComments: [FANotificationPreview],
         shouts: [FANotificationPreview],
-        journals: [FANotificationPreview]
+        journals: [FANotificationPreview],
+        announcements: [FAAnnouncementsSummary.Latest]
     ) {
         (
-            submissions: Defaults[.notifySubmissions] ? newSubmissions : [],
+            submissions: Defaults[.notifySubmissions] ? newSubmissions.filter { $0.blockReasons.isEmpty } : [],
             notes: Defaults[.notifyNotes] ? newNotes : [],
             submissionComments: Defaults[.notifySubmissionComments] ? newSubmissionComments : [],
             journalComments: Defaults[.notifyJournalComments] ? newJournalComments : [],
             shouts: Defaults[.notifyShouts] ? newShouts : [],
-            journals: Defaults[.notifyJournals] ? newJournals : []
+            journals: Defaults[.notifyJournals] ? newJournals : [],
+            announcements: Defaults[.notifyAnnouncements] ? newAnnouncements : []
         )
     }
 
@@ -278,7 +326,8 @@ enum BackgroundRefreshManager {
         submissionComments: [FANotificationPreview],
         journalComments: [FANotificationPreview],
         shouts: [FANotificationPreview],
-        journals: [FANotificationPreview]
+        journals: [FANotificationPreview],
+        announcements: [FAAnnouncementsSummary.Latest]
     ) -> [PendingNotificationRecord] {
         // Sort each category oldest → newest (ascending id): the queue is flushed in
         // order, so the newest item posts last and lands on top of Notification Center,
@@ -290,6 +339,8 @@ enum BackgroundRefreshManager {
             + journalComments.sorted { $0.id < $1.id }.map { record(emoji: "💬", dedupKey: "journal-comment-\($0.id)", displayAuthor: $0.displayAuthor, body: $0.title, author: $0.author, url: $0.url) }
             + shouts.sorted { $0.id < $1.id }.map { record(emoji: "📣", dedupKey: "shout-\($0.id)", displayAuthor: $0.displayAuthor, body: $0.title, author: $0.author, url: $0.url) }
             + journals.sorted { $0.id < $1.id }.map { record(emoji: "📝", dedupKey: "journal-\($0.id)", displayAuthor: $0.displayAuthor, body: $0.title, author: $0.author, url: $0.url) }
+            + announcements.filter { announcement in !journals.contains { $0.id == announcement.id } }
+                .sorted { $0.id < $1.id }.map { record(emoji: "📢", dedupKey: "announcement-\($0.id)", displayAuthor: "Fur Affinity", body: $0.title, author: "", url: $0.url) }
     }
 
     private static func submissionRecord(_ submission: FASubmissionPreview) -> PendingNotificationRecord {
@@ -358,13 +409,27 @@ enum BackgroundRefreshManager {
     /// both show the clearance works: removes the challenge notification and lets the next
     /// failure post one again.
     static func endChallengeOutage() {
+        if Defaults[.challengeFailureStreak] != 0 {
+            Defaults[.challengeFailureStreak] = 0
+        }
         guard Defaults[.challengeNotificationPosted] else { return }
         Defaults[.challengeNotificationPosted] = false
         UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: [challengeFailureNotificationIdentifier])
     }
 
+    static func recordChallengeFailure() -> Bool {
+        let streak = Defaults[.challengeFailureStreak] + 1
+        Defaults[.challengeFailureStreak] = streak
+        return shouldNotifyChallenge(streak: streak)
+    }
+
+    // The next run often clears a lone challenge, so only a second one with no success
+    // in between notifies; skips and network failures don't break the streak.
+    static func shouldNotifyChallenge(streak: Int) -> Bool {
+        streak >= 2
+    }
+
     private static func postChallengeFailureNotification(soundEnabled: Bool) async {
-        // Once per outage: a clearance that broke stays broken until the app is opened.
         guard !Defaults[.challengeNotificationPosted] else {
             return
         }

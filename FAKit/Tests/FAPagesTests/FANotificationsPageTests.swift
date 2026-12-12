@@ -85,8 +85,51 @@ struct FANotificationsPageTests {
             submissionCommentHeaders: [],
             journalCommentHeaders: [],
             shoutHeaders: [],
-            journalHeaders: []
+            journalHeaders: [],
+            announcementsSummary: .init(
+                unreadCount: 0,
+                latest: .init(
+                    id: 11085097,
+                    title: "March 3rd 2025- Memorial Badge, Update, and Display Names",
+                    url: URL(string: "https://www.furaffinity.net/journal/11085097/")!
+                )
+            )
         )
         #expect(expected == page)
+    }
+
+    @Test
+    func announcementHeader_returnsCountAndLatest() throws {
+        let data = testData("www.furaffinity.net:msg:others-announcement-header.html")
+        let page = try FANotificationsPage(data: data, url: URL(string: "https://www.furaffinity.net/msg/others")!)
+        #expect(page.announcementsSummary == .init(
+            unreadCount: 15,
+            latest: .init(
+                id: 11464877,
+                title: "Tech Update: An Apology, Thumbnails and Site Recode",
+                url: URL(string: "https://www.furaffinity.net/journal/11464877/")!
+            )
+        ))
+    }
+
+    @Test
+    func dismissedAnnouncementHeader_returnsCountOnly() throws {
+        let data = testData("www.furaffinity.net:msg:others-announcement-dismissed.html")
+        let page = try FANotificationsPage(data: data, url: URL(string: "https://www.furaffinity.net/msg/others")!)
+        #expect(page.announcementsSummary == .init(unreadCount: 15, latest: nil))
+    }
+
+    @Test
+    func noAnnouncementCounter_returnsZeroUnread() throws {
+        let data = testData("www.furaffinity.net:msg:others-comments-journals-shout.html")
+        let page = try FANotificationsPage(data: data, url: URL(string: "https://www.furaffinity.net/msg/others")!)
+        #expect(page.announcementsSummary == .init(
+            unreadCount: 0,
+            latest: .init(
+                id: 11085097,
+                title: "March 3rd 2025- Memorial Badge, Update, and Display Names",
+                url: URL(string: "https://www.furaffinity.net/journal/11085097/")!
+            )
+        ))
     }
 }

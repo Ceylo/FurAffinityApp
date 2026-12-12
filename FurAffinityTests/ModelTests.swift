@@ -18,7 +18,8 @@ struct ModelTests {
         id: Int = 1,
         author: String = "author",
         display: String? = nil,
-        title: String = "Submission Title"
+        title: String = "Submission Title",
+        blockReasons: [FABlockReason] = []
     ) -> FASubmissionPreview {
         .init(
             sid: id,
@@ -28,7 +29,8 @@ struct ModelTests {
             title: title,
             author: author,
             displayAuthor: display ?? author.capitalized,
-            rating: .general
+            rating: .general,
+            blockReasons: blockReasons
         )
     }
 
@@ -176,6 +178,32 @@ struct ModelTests {
         #expect(model.submissionDeletion.staged == [staged])
     }
 
+    @Test func fetchSubmissionPreviews_refreshesExistingRows() async throws {
+        let (model, mock) = try await makeModelWithSubmissions([3, 2, 1])
+        mock.mockSubmissionPreviews = [
+            makeSubmission(id: 3),
+            makeSubmission(id: 2, blockReasons: [.tags(["x"])]),
+            makeSubmission(id: 1),
+        ]
+
+        _ = try await model.fetchSubmissionPreviews()
+
+        #expect(model.submissionPreviews?.map(\.sid) == [3, 2, 1])
+        #expect(model.submissionPreviews?[1].blockReasons == [.tags(["x"])])
+    }
+
+    @Test func fetchSubmissionPreviews_hidesStagedRowWhoseRefetchChanged() async throws {
+        let (model, mock) = try await makeModelWithSubmissions([3, 2, 1])
+        model.stageSubmissionPreviewsDeletion([model.submissionPreviews![0]])
+        mock.mockSubmissionPreviews[0] = makeSubmission(id: 3, blockReasons: [.user])
+
+        _ = try await model.fetchSubmissionPreviews()
+        #expect(model.submissionPreviews?.map(\.sid) == [2, 1])
+
+        model.submissionDeletion.undo()
+        #expect(model.submissionPreviews?.map(\.sid) == [3, 2, 1])
+    }
+
     @Test func undoSubmissionDeletion_restoresOrder() async throws {
         let (model, mock) = try await makeModelWithSubmissions([4, 3, 2, 1])
         model.stageSubmissionPreviewsDeletion([model.submissionPreviews![1], model.submissionPreviews![3]])
@@ -316,6 +344,66 @@ struct ModelTests {
 
         #expect(model.notificationPreviews?.shouts.map(\.id) == [5, 6, 7])
         #expect(mock.deletedNotificationBatches.isEmpty)
+    }
+
+    private func makeAnnouncement(id: Int, unread: Bool) -> FAAnnouncement {
+        .init(id: id, title: "Announcement \(id)", author: "fender", displayAuthor: "Fender",
+              datetime: "now", naturalDatetime: "now",
+              unread: unread,
+              url: URL(string: "https://www.furaffinity.net/journal/\(id)/")!)
+    }
+
+    private func makeModelWithAnnouncements(failingMarkRead: Bool = false) async throws -> (Model, MockFASession) {
+        let mock = MockFASession()
+        mock.mockAnnouncements = FAAnnouncements(
+            announcements: [makeAnnouncement(id: 3, unread: true), makeAnnouncement(id: 2, unread: true),
+                            makeAnnouncement(id: 1, unread: false)],
+            markAllReadKey: "key"
+        )
+        mock.mockNotificationPreviews = FANotificationPreviews(
+            submissionComments: [], journalComments: [], shouts: [], journals: [],
+            announcements: mock.mockAnnouncements.summary
+        )
+        mock.shouldMarkAnnouncementsReadFail = failingMarkRead
+        let model = Model()
+        try await model.setSession(mock)
+        return (model, mock)
+    }
+
+    @Test func unreadAnnouncements_countInNotificationBadge() async throws {
+        let (model, mock) = try await makeModelWithAnnouncements()
+        #expect(model.announcementsSummary?.unreadCount == 2)
+        #expect(model.displayedNotificationCount == 2)
+        #expect(mock.announcementsRequests == 0)
+    }
+
+    @Test func notificationsWithoutAnnouncementHeader_keepLastTitle() async throws {
+        let (model, mock) = try await makeModelWithAnnouncements()
+        mock.mockNotificationPreviews = FANotificationPreviews(
+            submissionComments: [], journalComments: [], shouts: [], journals: [],
+            announcements: .init(unreadCount: 1, latest: nil)
+        )
+        try await model.fetchNotificationPreviews()
+        #expect(model.announcementsSummary?.unreadCount == 1)
+        #expect(model.announcementsSummary?.latest?.title == "Announcement 3")
+    }
+
+    @Test func markAllAnnouncementsRead_clearsBadge() async throws {
+        let (model, _) = try await makeModelWithAnnouncements()
+        try await model.fetchAnnouncements()
+        await model.markAllAnnouncementsRead()
+        #expect(model.announcementsSummary?.unreadCount == 0)
+        #expect(model.displayedNotificationCount == 0)
+        #expect(model.errorStorage.error == nil)
+    }
+
+    @Test func markAllAnnouncementsRead_rollsBackOnFailure() async throws {
+        let (model, _) = try await makeModelWithAnnouncements(failingMarkRead: true)
+        try await model.fetchAnnouncements()
+        await model.markAllAnnouncementsRead()
+        #expect(model.announcementsSummary?.unreadCount == 2)
+        #expect(model.displayedNotificationCount == 2)
+        #expect(model.errorStorage.error != nil)
     }
 
     @Test func defaultsWriteFromBackgroundDoesNotCrashModelObservers() async {
