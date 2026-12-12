@@ -31,8 +31,7 @@ anchor row now moves for one transient frame, 30–50 ms, where it used to walk 
 the top over ~5 s; see [below](#withanimation-marks-the-whole-frame-process-wide).
 
 Opening a submission and coming back, or switching tabs, returns the feed to the same
-row and offset. Compose saves only an index, and the list's safe-area header arrives a
-pass late, so the feed used to come back one row lower ([forks.md § The feed-gaps
+row and offset, from the first frame drawn ([forks.md § The feed-gaps
 patches](forks.md#the-feed-gaps-patches)).
 
 `ListItemTracking` **runs on Android too**, with no `#if`. It writes

@@ -118,7 +118,9 @@ observes per property. It fixed the clipped *size* its own way but kept `boundsI
 for the frame (its `globalFrameReaderObservesMovementAndClipping` asserts the clip) and
 went back to waiting for placement. The merge keeps #500's state and proxy, feeds it the
 laid-out frame, and keeps the measure-pass `BoxWithConstraints`;
-`actualReaderReportsUnclippedGlobalFrame` pins the frame.
+`actualReaderReportsUnclippedGlobalFrame` pins the frame. The merge first gave the
+measure-pass and the positioned proxy a content call site each, so everything in a
+`GeometryReader` was built twice on appearance; one call site serves both since `616abc7`.
 
 The same merge brought one regression: #500 rendered a `.resizable()` asset image with no
 intrinsic size yet through a filling `RenderPainter`, and the layout outlived the load, so
@@ -223,8 +225,11 @@ skip-ui:
   and a list resting at its top is scrolled back to the header that arrives one pass late.
 - **A `List` restores its scroll position by row key.** `rememberLazyListState` saves
   only an index, so a list composed again after the rows above it changed lands on
-  another row — as after every push or tab switch, through the late header. `RenderList`
-  also saves the first visible row's key and re-applies it in the first measure pass.
+  another row. `RenderList` also saves the first visible row's key and re-applies it in
+  the first measure pass.
+- **A `List` returns in place from its first frame.** After a push or tab switch it drew
+  at its top for a frame (`GeometryReader` building its content twice, see [After upstream
+  #500](#after-upstream-500)), then a status bar's height too low, then slid into place.
 - **`.updatesFrequently` is a polite live region**, which is what Material's snackbar
   sets; SkipUI declared the trait and dropped it.
 
