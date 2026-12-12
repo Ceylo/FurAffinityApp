@@ -38,7 +38,12 @@ class OfflineFASession: FASession {
         user
     }
     
-    func submissionPreviews(from sid: Int?) async -> [FASubmissionPreview] { submissionPreviews }
+    func submissionPreviews(from sid: Int?, order: FASubmissionsFeedOrder) async -> [FASubmissionPreview] {
+        switch order {
+        case .newestFirst: submissionPreviews.sorted(by: >)
+        case .oldestFirst: submissionPreviews.sorted()
+        }
+    }
 
     func search(_ query: FASearchQuery) async throws -> FASearchResults {
         FASearchResults(
@@ -157,6 +162,40 @@ class OfflineFASession: FASession {
     func watchlist(for username: String, page: Int, direction: FAWatchlist.WatchDirection) async throws -> FAWatchlist {
         FAWatchlist.demo
     }
+
+    func faPlusStatus() async throws -> FAPlusStatus {
+        .active
+    }
+
+    func announcements() async throws -> FAAnnouncements {
+        .demo
+    }
+
+    func markAllAnnouncementsRead(_ current: FAAnnouncements) async throws -> FAAnnouncements {
+        current.allRead
+    }
+}
+
+extension FAAnnouncements {
+    static let demo = FAAnnouncements(
+        announcements: [
+            .init(id: 11464877, title: "Tech Update: An Apology, Thumbnails and Site Recode",
+                  author: "fender", displayAuthor: "Fender",
+                  datetime: "December 1, 2026 06:16:52 AM", naturalDatetime: "14 hours ago", unread: true,
+                  url: URL(string: "https://www.furaffinity.net/journal/11464877/")!),
+            .init(id: 11450320, title: "Furry Musician 2026 Express Yourself Contest",
+                  author: "rednef", displayAuthor: "Rednef",
+                  datetime: "November 2, 2026 01:15:11 AM", naturalDatetime: "4 weeks ago", unread: true,
+                  url: URL(string: "https://www.furaffinity.net/journal/11450320/")!),
+            .init(id: 11365688, title: "VGen Challenge 6 Day Reminder + Swag Pickup",
+                  author: "rednef", displayAuthor: "Rednef",
+                  datetime: "May 26, 2026 03:55:29 AM", naturalDatetime: "6 months ago", unread: false,
+                  url: URL(string: "https://www.furaffinity.net/journal/11365688/")!),
+        ],
+        markAllReadKey: "demo"
+    )
+
+    static let empty = FAAnnouncements(announcements: [], markAllReadKey: nil)
 }
 
 extension OfflineFASession {
@@ -243,7 +282,7 @@ extension OfflineFASession {
             .init(id: 10511753, author: "ishiru", displayAuthor: "Ishiru", title: "one day left",
                   datetime: "on Mar 29, 2023 07:42 AM", naturalDatetime: "17 days ago",
                   url: URL(string: "https://www.furaffinity.net/journal/10511753/")!)
-        ]
+        ], announcements: FAAnnouncements.demo.summary
         )
     )
     

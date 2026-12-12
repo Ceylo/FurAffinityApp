@@ -25,10 +25,12 @@ struct SubmissionsFeedView: View {
     @Environment(Model.self) var model
     @Environment(ErrorStorage.self) var errorStorage
     @State var newSubmissionsCount: Int?
+    @State var newSubmissionsAdjective = "new"
     @State var targetScrollItem: FASubmissionPreview?
     @State var currentViewIsDisplayed = false
     @State var refreshTask: Task<Void, Never>?
     @State var pendingAutorefresh = false
+    @State var loadMoreTask: Task<Void, Never>?
     /// Whether the first row's top edge is still visible. Only tracked and read on
     /// Skip, which has no scroll view to ask. See `trackFirstItemTop`.
     @State var firstItemIsAtTop = true
@@ -102,6 +104,8 @@ struct SubmissionsFeedView: View {
             }
             .onDisappear {
                 scrollProxy.scrollTo(targetPreview.id, anchor: .top)
+                // Not once the order switched: the row isn't a position in the new one.
+                guard model.feedOrder == .newestFirst else { return }
                 Defaults[.lastViewedSubmissionID] = targetPreview.sid
             }
     }
@@ -169,6 +173,33 @@ struct SubmissionsFeedView: View {
             }
     }
 
+    private var feedEndFooter: some View {
+        HStack(spacing: 20) {
+            if model.feedReachedEnd {
+                Label("You're all caught up", systemImage: "checkmark.circle")
+                    .foregroundStyle(.secondary)
+            }
+            if loadMoreTask != nil {
+                ProgressView()
+            } else if model.feedReachedEnd {
+                Button {
+                    loadMore(force: true)
+                } label: {
+                    Image(systemName: "arrow.trianglehead.clockwise.rotate.90")
+                }
+                .buttonStyle(.borderless)
+                .accessibilityLabel("Check for newer submissions")
+            }
+        }
+        .frame(maxWidth: .infinity, minHeight: 44)
+        .listRowSeparator(.hidden)
+        .onAppear {
+            if model.loadMoreIsDue() {
+                loadMore()
+            }
+        }
+    }
+
     private func list(with items: [FASubmissionPreview]) -> some View {
         ScrollViewReader { scrollProxy in
             GeometryReader { geometry in
@@ -188,6 +219,9 @@ struct SubmissionsFeedView: View {
                     }
                     .listRowSeparator(.hidden)
                     .listRowInsets(EdgeInsets(top: 10, leading: 0, bottom: 10, trailing: 0))
+                    if model.feedOrder == .oldestFirst {
+                        feedEndFooter
+                    }
                 }
                 .applying { list in
                     #if FA_SKIP_MODULE
@@ -236,7 +270,7 @@ struct SubmissionsFeedView: View {
             }
         }
         .overlay(alignment: .top) {
-            NotificationOverlay(itemCount: $newSubmissionsCount)
+            NotificationOverlay(itemCount: $newSubmissionsCount, adjective: newSubmissionsAdjective)
                 .offset(y: Self.badgeOffset)
         }
         // Only Android stages a deletion (see `onDelete`).
@@ -393,10 +427,11 @@ extension SubmissionsFeedView {
     }
     
     /// - Parameter ignoreScrollPosition: When `true`, skip the `reachedTop`
-    ///   guard (resume path only). Safe because `pendingAutorefresh` is only set
+    ///   and order guards (resume path only). Safe because `pendingAutorefresh` is only set
     ///   from a refresh already in flight, which only starts from the top — so
     ///   this can never yank a scrolled-down user.
     func autorefreshIfNeeded(ignoreScrollPosition: Bool = false) {
+        guard ignoreScrollPosition || model.feedOrder == .newestFirst else { return }
         logger.info("Feed autorefresh: atTop=\(scrollViewIsAtTop), ignoreScrollPosition=\(ignoreScrollPosition)")
         guard ignoreScrollPosition || scrollViewIsAtTop else {
             return
@@ -417,12 +452,28 @@ extension SubmissionsFeedView {
         }
     }
     
+    private func loadMore(force: Bool = false) {
+        guard loadMoreTask == nil else { return }
+        loadMoreTask = Task {
+            await storeLocalizedError(in: errorStorage, action: "Submissions Refresh", webBrowserURL: FAURLs.submissionsUrl) {
+                let count = try await model.loadMoreSubmissionPreviews(force: force)
+                guard force, let count else { return }
+                showSubmissionsOverlay(count, adjective: "newer")
+            }
+            loadMoreTask = nil
+        }
+    }
+
     func fetchSubmissionPreviews() async throws {
-        let newSubmissionCount = try await model
-            .fetchSubmissionPreviews()
-        
+        let order = model.feedOrder
+        guard let count = try await model.fetchSubmissionPreviews(), model.feedOrder == order else { return }
+        showSubmissionsOverlay(count, adjective: order == .newestFirst ? "new" : "older")
+    }
+
+    private func showSubmissionsOverlay(_ count: Int, adjective: String) {
         // Not `withAnimation`: it marks the whole Compose frame on SkipUI.
-        newSubmissionsCount = newSubmissionCount
+        newSubmissionsAdjective = adjective
+        newSubmissionsCount = count
     }
 }
 

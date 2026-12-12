@@ -189,15 +189,13 @@ public struct FAHTTPDataSource: HTTPDataSource {
         // clearance did that request carry?" from an exported log alone.
         let target = request.url.absoluteString
         let bodyDesc = request.body.map { " with body \"\($0)\"" } ?? ""
-        let clearanceDesc = Self.cookieValue("cf_clearance", in: built.cookieHeader)
+        let clearanceDesc = built.cookieHeader.cookieValue(named: "cf_clearance")
             .map { " with cf_clearance=\($0.prefix(8))…" } ?? ""
         logger.info("\(method) request on \(target)\(bodyDesc)\(hasAwaitedResolution ? " (retry post-challenge)" : "")\(clearanceDesc)")
 
         // Cloudflare judges a *connection*, not a request, and it does not change
         // its mind about one: a challenge is repaired — evict, solve, redial — not
-        // waited out. Only `cf-mitigated: challenge` goes down that path; unlike
-        // FAImageFetchBridge's image loop, which retries any non-2xx and so cannot tell a
-        // challenge from a 404 or a socket error.
+        // waited out. Only `cf-mitigated: challenge` goes down that path.
         var response = try await exchange(request, reporting: url)
 
         if hasAwaitedResolution {
@@ -273,12 +271,14 @@ public struct FAHTTPDataSource: HTTPDataSource {
         let startedAt = ContinuousClock.now
 
         // 2. AndroidRootView.refreshCredentialsThenRelease() awaits
-        //    refreshedCookieHeader() *before* markResolved(), so by the time this
+        //    refreshCredentialsAfterSolve() *before* markResolved(), so by the time this
         //    returns the fresh clearance is already in the live jar that step 5's
         //    retry reads. That ordering is load-bearing and invisible here; the
         //    other end carries the matching comment.
         do {
             try await awaitChallengeResolution()
+        } catch is CloudflareClearanceUnchanged {
+            logger.warning("[CFREPAIR] \(url): solve kept the same clearance after \(ContinuousClock.now - startedAt), redialling anyway")
         } catch {
             return false
         }
@@ -293,7 +293,7 @@ public struct FAHTTPDataSource: HTTPDataSource {
         // has just finished running challenge script, and microseconds before the
         // retry's own `makeRequest` pulls the very same header. The retry's
         // `… with cf_clearance=…` line names the replacement.
-        let before = Self.cookieValue("cf_clearance", in: sent).map { "\($0.prefix(8))…" } ?? "<none>"
+        let before = sent.cookieValue(named: "cf_clearance").map { "\($0.prefix(8))…" } ?? "<none>"
         logger.warning("[CFREPAIR] resolution took \(ContinuousClock.now - startedAt), replacing cf_clearance \(before)")
         return true
     }
@@ -444,8 +444,8 @@ public struct FAHTTPDataSource: HTTPDataSource {
         }
         let live = await liveCookieHeader() ?? ""
         logger.warning("[CFDIAG] live cookies: \(Self.cookieFingerprint(live))")
-        let sentClearance = Self.cookieValue("cf_clearance", in: sent)
-        let liveClearance = Self.cookieValue("cf_clearance", in: live)
+        let sentClearance = sent.cookieValue(named: "cf_clearance")
+        let liveClearance = live.cookieValue(named: "cf_clearance")
         logger.warning("[CFDIAG] cf_clearance drifted=\(sentClearance != liveClearance) sentPresent=\(sentClearance != nil) livePresent=\(liveClearance != nil)")
     }
 
@@ -461,16 +461,6 @@ public struct FAHTTPDataSource: HTTPDataSource {
             parts.append("\(name)=\(String(value.prefix(8)))…")
         }
         return parts.isEmpty ? "<none>" : parts.joined(separator: " ")
-    }
-
-    private static func cookieValue(_ name: String, in header: String) -> String? {
-        for pair in header.split(separator: ";") {
-            let trimmed = pair.trimmingCharacters(in: .whitespaces)
-            guard let separator = trimmed.firstIndex(of: "=") else { continue }
-            guard String(trimmed[trimmed.startIndex..<separator]) == name else { continue }
-            return String(trimmed[trimmed.index(after: separator)...])
-        }
-        return nil
     }
 
     /// Merge the base WebView cookie header with any per-request auth cookies,

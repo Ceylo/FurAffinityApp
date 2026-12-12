@@ -33,6 +33,9 @@ class Model: NotificationsNuker, NotificationsDeleter {
     private(set) var submissionPreviews: OrderedSet<FASubmissionPreview>?
     @ObservationIgnored private(set) var submissionDeletion: StagedDeletion<FASubmissionPreview>!
     private(set) var lastSubmissionPreviewsFetchDate: Date?
+    private(set) var feedOrder: FASubmissionsFeedOrder
+    private var feedEnd: (sid: Int, date: Date)?
+    var feedReachedEnd: Bool { feedEnd != nil && feedEnd?.sid == submissionPreviews?.last?.sid }
     /// Set once after a cold-launch restore from a persisted scroll position, to
     /// ask SubmissionsFeedView to run a scroll-preserving newer-submissions check.
     var shouldCheckForNewerSubmissionsAfterRestore = false
@@ -73,8 +76,26 @@ class Model: NotificationsNuker, NotificationsDeleter {
     private(set) var lastNotificationPreviewsFetchDate: Date?
     private(set) var displayedNotificationCount = 0
     @ObservationIgnored private(set) var notificationDeletion: StagedDeletion<StagedNotification>!
+
+    private(set) var announcements: FAAnnouncements? {
+        didSet { announcementsSummary = announcements?.summary }
+    }
+    private(set) var announcementsSummary: FAAnnouncementsSummary?
     
+    private(set) var faPlusOverlay: FAPlusOverlay?
+    private(set) var faPlusLastStatus: FAPlusStatus? = Defaults[.faPlusLastStatus] {
+        didSet {
+            Defaults[.faPlusLastStatus] = faPlusLastStatus
+            Defaults[.faPlusLastStatusDate] = faPlusLastStatus == nil ? nil : .now
+        }
+    }
+    private(set) var faPlusStatusFetch = FAPlusStatusFetch.idle
+    @ObservationIgnored private var lastFAPlusAttempt: Date?
+
     private(set) var appInfo = AppInformation()
+    private(set) var whatsNew: WhatsNew.Announcement?
+    @ObservationIgnored private var whatsNewPending = false
+    @ObservationIgnored private var checkedWhatsNew = false
     private var lastAppInfoUpdate: Date?
     
     /// This store any error encountered in the app, be it from model or views logic.
@@ -84,7 +105,8 @@ class Model: NotificationsNuker, NotificationsDeleter {
     @ObservationIgnored private var observationTasks: [Task<Void, Never>] = []
     /// Last logged UserDefaults snapshot, so state-update logs show only the diff.
     @ObservationIgnored private var lastLoggedDefaults: [String: Any] = [:]
-    init() {
+    init(feedOrder: FASubmissionsFeedOrder = Defaults[.submissionsFeedOrder]) {
+        self.feedOrder = feedOrder
         submissionDeletion = StagedDeletion(
             label: "submission previews",
             send: { [weak self] previews in
@@ -156,17 +178,51 @@ class Model: NotificationsNuker, NotificationsDeleter {
         }
     }
     
+    func checkWhatsNew() {
+        guard !checkedWhatsNew else { return }
+        checkedWhatsNew = true
+        var tag = WhatsNew.versionToAnnounce(
+            lastSeen: Defaults[.lastSeenVersion],
+            current: FAAppVersion.string,
+            usedBefore: Defaults[.lastViewedSubmissionID] != nil
+        )
+#if DEBUG
+        tag = tag.map { Defaults[.debugWhatsNewTag] ?? $0 }
+#endif
+        guard let tag else { return }
+        whatsNewPending = true
+        Task {
+            do {
+                whatsNew = try await appInfo.release(tagged: tag).flatMap(WhatsNew.Announcement.init)
+                logger.info("What's New: \(tag) \(whatsNew != nil ? "fetched" : "has nothing to show")")
+                if whatsNew == nil {
+                    dismissWhatsNew()
+                }
+            } catch {
+                logger.error("What's New: fetching \(tag) failed, retrying next launch: \(error)")
+            }
+        }
+    }
+
+    func dismissWhatsNew() {
+        whatsNew = nil
+        whatsNewPending = false
+        Defaults[.lastSeenVersion] = FAAppVersion.string
+    }
+
     private func processNewSession() async throws {
         guard session != nil else {
             lastSubmissionPreviewsFetchDate = nil
             submissionPreviews = nil
             submissionDeletion.reset()
+            feedEnd = nil
             lastInboxNotePreviewsFetchDate = nil
             notePreviews = [:]
             displayedUnreadNoteCount = 0
             notificationPreviews = nil
             notificationDeletion.reset()
             lastNotificationPreviewsFetchDate = nil
+            announcements = nil
             displayedNotificationCount = 0
             shouldCheckForNewerSubmissionsAfterRestore = false
             searchResults = nil
@@ -174,18 +230,27 @@ class Model: NotificationsNuker, NotificationsDeleter {
             isLoadingSearch = false
             searchLoadFailed = false
             Defaults[.lastViewedSubmissionID] = nil
+            faPlusOverlay = nil
+            faPlusLastStatus = nil
+            faPlusStatusFetch = .idle
+            lastFAPlusAttempt = nil
+            Defaults.reset(.faPlusLastCheck, .faPlusLearnMoreTapped)
             return
         }
         
+        if !whatsNewPending {
+            Defaults[.lastSeenVersion] = FAAppVersion.string
+        }
         _ = try await fetchSubmissionPreviews()
         _ = try await fetchNotePreviews(from: .inbox)
         try await fetchNotificationPreviews()
         await updateAppInfo()
+        await checkFAPlus()
     }
     
-    static func shouldAutoRefresh(with lastRefreshDate: Date?) -> Bool {
+    static func shouldAutoRefresh(with lastRefreshDate: Date?, now: Date = .now) -> Bool {
         if let lastRefreshDate {
-            let secondsSinceLastRefresh = -lastRefreshDate.timeIntervalSinceNow
+            let secondsSinceLastRefresh = now.timeIntervalSince(lastRefreshDate)
             guard secondsSinceLastRefresh > Self.autorefreshDelay else {
                 return false
             }
@@ -220,6 +285,86 @@ class Model: NotificationsNuker, NotificationsDeleter {
         if Self.shouldAutoRefresh(with: lastAppInfoUpdate) {
             await updateAppInfo()
         }
+
+        await checkFAPlus()
+    }
+
+    // MARK: - FA+ invitation
+    func checkFAPlus(now: Date = .now) async {
+        guard let session, faPlusOverlay == nil,
+              Self.shouldAutoRefresh(with: lastFAPlusAttempt) else { return }
+        guard let firstLaunch = Defaults[.faPlusFirstLaunch] else {
+            Defaults[.faPlusFirstLaunch] = now
+            return
+        }
+        let schedule = FAPlusInvitationSchedule(
+            firstLaunch: firstLaunch,
+            lastCheck: Defaults[.faPlusLastCheck],
+            lastDismissal: Defaults[.faPlusInvitationLastDismissal],
+            learnMoreTapped: Defaults[.faPlusLearnMoreTapped]
+        )
+        guard schedule.shouldCheck(now: now) else { return }
+
+        lastFAPlusAttempt = .now
+        do {
+            let status = try await session.faPlusStatus()
+            guard self.session === session else { return }
+            let overlay = FAPlusInvitationSchedule.overlay(
+                previous: faPlusLastStatus,
+                new: status,
+                learnMoreRecent: schedule.learnMoreIsRecent(now: now)
+            )
+            logger.info("FA+ status: \(status.rawValue), overlay: \(String(describing: overlay))")
+            Defaults[.faPlusLastCheck] = now
+            faPlusLastStatus = status
+            if overlay == .thanks {
+                Defaults[.faPlusLearnMoreTapped] = nil
+            }
+            faPlusOverlay = overlay
+        } catch {
+            logger.error("FA+ status check failed: \(error)")
+        }
+    }
+
+    var displayedFAPlusOverlay: FAPlusOverlay? {
+        submissionDeletion.staged.isEmpty && notificationDeletion.staged.isEmpty ? faPlusOverlay : nil
+    }
+
+    func refreshFAPlusStatus(force: Bool = false) async {
+        guard let session, faPlusStatusFetch != .fetching else { return }
+        if !force, let date = Defaults[.faPlusLastStatusDate],
+           -date.timeIntervalSinceNow < 24 * 3600 {
+            faPlusStatusFetch = .idle
+            return
+        }
+        faPlusStatusFetch = .fetching
+        do {
+            let status = try await session.faPlusStatus()
+            guard self.session === session else { return }
+            faPlusLastStatus = status
+            faPlusStatusFetch = .idle
+        } catch {
+            guard self.session === session else { return }
+            logger.error("FA+ status refresh failed: \(error)")
+            faPlusStatusFetch = .failed
+        }
+    }
+
+    func showFAPlusOverlay(_ overlay: FAPlusOverlay) {
+        faPlusOverlay = overlay
+    }
+
+    func dismissFAPlusOverlay(now: Date = .now) {
+        if faPlusOverlay == .invitation {
+            Defaults[.faPlusInvitationLastDismissal] = now
+        }
+        faPlusOverlay = nil
+    }
+
+    func learnAboutFAPlus(now: Date = .now) {
+        Defaults[.faPlusLearnMoreTapped] = now
+        lastFAPlusAttempt = nil
+        dismissFAPlusOverlay(now: now)
     }
     
     // MARK: - Submissions feed
@@ -227,21 +372,32 @@ class Model: NotificationsNuker, NotificationsDeleter {
     /// that same page, so the fetch costs no request.
     var firstFeedPosition: Int? { Defaults[.lastViewedSubmissionID] }
 
-    func fetchSubmissionPreviews() async throws -> Int {
+    func fetchSubmissionPreviews() async throws -> Int? {
         let session = try getSession()
-        
+        switch feedOrder {
+        case .newestFirst:
+            return try await fetchNewestFirstSubmissionPreviews(session)
+        case .oldestFirst:
+            return try await refreshOldestFirstSubmissionPreviews(session)
+        }
+    }
+
+    private func fetchNewestFirstSubmissionPreviews(_ session: any FASession) async throws -> Int {
         var firstWantedSubmissionID: Int?
         if submissionPreviews == nil {
             firstWantedSubmissionID = firstFeedPosition
         }
         
-        var latestSubmissions = try await session.submissionPreviews(from: firstWantedSubmissionID)
+        var latestSubmissions = try await session.submissionPreviews(from: firstWantedSubmissionID, order: .newestFirst)
+        let restored = !latestSubmissions.isEmpty && submissionPreviews == nil && firstWantedSubmissionID != nil
         if latestSubmissions.isEmpty, let firstWantedSubmissionID {
             assert(submissionPreviews == nil)
             // Happens if submissions have been nuked
             logger.info("Fetching submissions from \(firstWantedSubmissionID) and older gave no result. Falling back to latest submissions.")
-            latestSubmissions = try await session.submissionPreviews(from: nil)
-        } else if submissionPreviews == nil, firstWantedSubmissionID != nil {
+            latestSubmissions = try await session.submissionPreviews(from: nil, order: .newestFirst)
+        }
+        guard feedOrder == .newestFirst else { return 0 }
+        if restored {
             // Cold-launch restore from a persisted position succeeded: flag a
             // follow-up check for submissions newer than the restored top.
             shouldCheckForNewerSubmissionsAfterRestore = true
@@ -253,13 +409,14 @@ class Model: NotificationsNuker, NotificationsDeleter {
         let newSubmissions = OrderedSet(latestSubmissions)
             .filter { $0.sid > lastKnownSid }
         // We also take into account any preview deletion that may have happened since the fetch started
-            .filter { preview in !submissionDeletion.hides { $0 == preview } }
+            .filter { preview in !submissionDeletion.hides { $0.sid == preview.sid } }
         submissionDeletion.fetchApplied()
-        
-        if !newSubmissions.isEmpty {
-            submissionPreviews = OrderedSet(newSubmissions).appending(contentsOf: submissionPreviews ?? [])
-        } else if submissionPreviews == nil {
-            submissionPreviews = []
+
+        let refetched = Dictionary(latestSubmissions.map { ($0.sid, $0) }, uniquingKeysWith: { first, _ in first })
+        let existing = (submissionPreviews ?? []).map { refetched[$0.sid] ?? $0 }
+        let updated = newSubmissions.appending(contentsOf: existing)
+        if submissionPreviews != updated {
+            submissionPreviews = updated
         }
         return newSubmissions.count
     }
@@ -279,9 +436,100 @@ class Model: NotificationsNuker, NotificationsDeleter {
 
     private func reinsertSubmissionPreviews(_ previews: [FASubmissionPreview]) {
         let rows = ((submissionPreviews ?? []) + previews)
-            .sorted()
-            .reversed()
+            .sorted(by: feedOrder == .newestFirst ? (>) : (<))
         submissionPreviews = OrderedSet(rows)
+    }
+
+    func setFeedOrder(_ order: FASubmissionsFeedOrder) async throws {
+        guard order != feedOrder else { return }
+        feedOrder = order
+        Defaults[.submissionsFeedOrder] = order
+        Defaults[.lastViewedSubmissionID] = nil
+        submissionDeletion.commit()
+        submissionDeletion.reset()
+        submissionPreviews = nil
+        feedEnd = nil
+        shouldCheckForNewerSubmissionsAfterRestore = false
+        do {
+            _ = try await fetchSubmissionPreviews()
+        } catch {
+            if feedOrder == order, submissionPreviews == nil { submissionPreviews = [] }
+            throw error
+        }
+    }
+
+    private func refreshOldestFirstSubmissionPreviews(_ session: any FASession) async throws -> Int? {
+        guard let first = submissionPreviews?.first, let last = submissionPreviews?.last else {
+            try await loadFirstOldestFirstSubmissionPreviews(session)
+            return nil
+        }
+        // A main-actor task, as the session isn't Sendable.
+        let newer = feedReachedEnd ? Task { try await newerSubmissionPreviews(than: last, session) } : nil
+        var older: [FASubmissionPreview]?
+        do {
+            older = try await session.submissionPreviews(from: first.sid, order: .newestFirst)
+                .filter { $0.sid < first.sid }.reversed()
+        } catch {
+            if !isCancellationError(error) {
+                logger.error("Fetching the submissions older than \(first.sid) failed: \(error)")
+            }
+        }
+        let newerPage = await withTaskCancellationHandler { await newer?.result } onCancel: { newer?.cancel() }
+        try Task.checkCancellation()
+        guard feedOrder == .oldestFirst, let current = submissionPreviews else { return nil }
+        lastSubmissionPreviewsFetchDate = Date()
+        let prepended = older?.unhidden(by: submissionDeletion)
+        if let prepended, !prepended.isEmpty {
+            submissionPreviews = OrderedSet(prepended).appending(contentsOf: current)
+        }
+        if let newerPage {
+            appendSubmissionPreviews(try newerPage.get(), after: last, now: .now)
+        }
+        return prepended?.count
+    }
+
+    private func loadFirstOldestFirstSubmissionPreviews(_ session: any FASession) async throws {
+        let from = firstFeedPosition
+        var rows = try await session.submissionPreviews(from: from, order: .oldestFirst)
+        if rows.isEmpty, let from {
+            logger.info("Fetching submissions from \(from) and newer gave no result. Falling back to the oldest ones.")
+            rows = try await session.submissionPreviews(from: nil, order: .oldestFirst)
+        }
+        try Task.checkCancellation()
+        guard feedOrder == .oldestFirst else { return }
+        lastSubmissionPreviewsFetchDate = Date()
+        submissionPreviews = OrderedSet(rows.unhidden(by: submissionDeletion))
+    }
+
+    func loadMoreIsDue(now: Date = .now) -> Bool {
+        feedOrder == .oldestFirst && Self.shouldAutoRefresh(with: feedReachedEnd ? feedEnd?.date : nil, now: now)
+    }
+
+    @discardableResult
+    func loadMoreSubmissionPreviews(now: Date = .now, force: Bool = false) async throws -> Int? {
+        guard feedOrder == .oldestFirst, let last = submissionPreviews?.last else { return nil }
+        guard force || loadMoreIsDue(now: now) else { return nil }
+        let newer = try await newerSubmissionPreviews(than: last, getSession())
+        return appendSubmissionPreviews(newer, after: last, now: now)
+    }
+
+    private func newerSubmissionPreviews(
+        than last: FASubmissionPreview, _ session: any FASession
+    ) async throws -> [FASubmissionPreview] {
+        try await session.submissionPreviews(from: last.sid, order: .oldestFirst)
+            .filter { $0.sid > last.sid }
+    }
+
+    @discardableResult
+    private func appendSubmissionPreviews(_ newer: [FASubmissionPreview], after last: FASubmissionPreview, now: Date) -> Int? {
+        guard feedOrder == .oldestFirst, let current = submissionPreviews, current.last == last else { return nil }
+        let newer = newer.unhidden(by: submissionDeletion)
+        guard !newer.isEmpty else {
+            feedEnd = (last.sid, now)
+            return 0
+        }
+        submissionPreviews = current.appending(contentsOf: newer)
+        return newer.count
     }
     
     func nukeAllSubmissions() async {
@@ -417,6 +665,27 @@ class Model: NotificationsNuker, NotificationsDeleter {
             try await session.notificationPreviews()
         }
     }
+
+    // MARK: - Announcements
+    func fetchAnnouncements() async throws {
+        announcements = try await getSession().announcements()
+        updateDisplayedNotificationCount()
+    }
+
+    func markAllAnnouncementsRead() async {
+        guard let current = announcements, current.unreadCount > 0 else { return }
+        announcements = current.allRead
+        updateDisplayedNotificationCount()
+        do {
+            announcements = try await getSession().markAllAnnouncementsRead(current)
+        } catch {
+            if announcements == current.allRead {
+                announcements = current
+            }
+            storeError(error, in: errorStorage, action: "Mark Announcements Read", webBrowserURL: FAURLs.announcementsUrl)
+        }
+        updateDisplayedNotificationCount()
+    }
     
     var notificationPreviewsSourceUrl: URL {
         FAURLs.notificationsUrl
@@ -504,11 +773,16 @@ class Model: NotificationsNuker, NotificationsDeleter {
     }
 
     private func fetchNotificationPreviews(fetcher: @MainActor (_ session: any FASession) async throws -> FANotificationPreviews) async throws {
-        notificationPreviews = try await fetcher(getSession()).mapSections { kind, section in
+        let previews = try await fetcher(getSession())
+        notificationPreviews = previews.mapSections { kind, section in
             section.filter { preview in
                 !notificationDeletion.hides { $0.kind == kind && $0.preview.id == preview.id }
             }
         }
+        announcementsSummary = FAAnnouncementsSummary(
+            unreadCount: previews.announcements.unreadCount,
+            latest: previews.announcements.latest ?? announcementsSummary?.latest
+        )
         notificationDeletion.fetchApplied()
         lastNotificationPreviewsFetchDate = Date()
         updateDisplayedNotificationCount()
@@ -539,6 +813,10 @@ class Model: NotificationsNuker, NotificationsDeleter {
 
                 return count
             } ?? 0
+
+        if Defaults[.badgeAnnouncements] {
+            displayedNotificationCount += announcementsSummary?.unreadCount ?? 0
+        }
     }
     
     // MARK: - Submission
@@ -548,5 +826,13 @@ class Model: NotificationsNuker, NotificationsDeleter {
             logger.error("\(#function) did not change favorite state: \(submission.isFavorite)")
         }
         return updated
+    }
+}
+
+private extension Sequence where Element == FASubmissionPreview {
+    @MainActor
+    func unhidden(by deletion: StagedDeletion<FASubmissionPreview>) -> [FASubmissionPreview] {
+        defer { deletion.fetchApplied() }
+        return filter { preview in !deletion.hides { $0.sid == preview.sid } }
     }
 }

@@ -100,20 +100,23 @@ import SwiftUI
     /// activity resuming mid-run cancels it, as iOS expires its task. `conditions` is
     /// logged with each run.
     /* SKIP @bridge */public func performBackgroundRefresh(_ conditions: String, respectingBudget: Bool) async {
-        let refresh: Task<Void, any Error>
-        switch foreground.startBackgroundWork({ stopped in
+        let run = BackgroundRefreshRun()
+        let refresh: Task<BackgroundRefreshOutcome, Never>
+        switch foreground.startBackgroundWork(run, { stopped in
             Task {
-                _ = await stopped?.result
-                try await BackgroundRefreshManager.performFetchAndNotify(respectingBudget: respectingBudget)
+                _ = await stopped?.value
+                return await BackgroundRefreshManager.performFetchAndNotify(respectingBudget: respectingBudget)
             }
         }) {
         case .started(let work):
             refresh = work
         case .inForeground:
             logger.info("Skipping background refresh: the app is in the foreground (\(conditions))")
+            run.record(.skipped(.appInForeground))
             return
         case .alreadyRunning:
             logger.info("Skipping background refresh: a run is already in progress (\(conditions))")
+            run.record(.skipped(.alreadyRunning))
             return
         }
         logger.info("Background refresh run started (\(conditions))")
@@ -124,11 +127,7 @@ import SwiftUI
             // A process the job started never reaches `onStop`, where they're pruned otherwise.
             Task { await FAImageStore.shared.performingFileIO { pruneMediaCopies() } }
         }
-        do {
-            try await refresh.value
-        } catch {
-            logger.error("Background refresh failed: \(error)")
-        }
+        run.record(await refresh.value)
     }
 
     /// From `FABackgroundRefreshJobService`, once a scheduled run is over.
@@ -139,7 +138,7 @@ import SwiftUI
     /// From `FABackgroundRefreshJobService.onStopJob`: the system took the job back.
     /* SKIP @bridge */public func cancelBackgroundRefresh() {
         logger.info("Background refresh stopped by the system")
-        foreground.cancelBackgroundWork()
+        foreground.cancelBackgroundWork(.stoppedBySystem)
     }
 
     /// Lets the script's opt-out control flip the setting without the UI.
@@ -192,15 +191,17 @@ import SwiftUI
 private final class ForegroundState: @unchecked Sendable {
     private let lock = NSLock()
     private var isInForeground = false
-    private var backgroundWork: Task<Void, any Error>?
+    private var backgroundWork: (task: Task<BackgroundRefreshOutcome, Never>, run: BackgroundRefreshRun)?
 
     func enter() {
         lock.withLock { isInForeground = true }
-        cancelBackgroundWork()
+        cancelBackgroundWork(.interruptedByAppOpen)
     }
 
-    func cancelBackgroundWork() {
-        lock.withLock { backgroundWork }?.cancel()
+    func cancelBackgroundWork(_ outcome: BackgroundRefreshOutcome) {
+        guard let work = lock.withLock({ backgroundWork }) else { return }
+        work.run.record(outcome)
+        work.task.cancel()
     }
 
     func leave() {
@@ -208,26 +209,29 @@ private final class ForegroundState: @unchecked Sendable {
     }
 
     enum Start {
-        case started(Task<Void, any Error>)
+        case started(Task<BackgroundRefreshOutcome, Never>)
         case inForeground
         case alreadyRunning
     }
 
     /// Starts and records the work `start` returns, unless an activity is in the foreground
     /// or earlier work is still running, which `enter()` must remain able to cancel.
-    func startBackgroundWork(_ start: (_ stopped: Task<Void, any Error>?) -> Task<Void, any Error>) -> Start {
+    func startBackgroundWork(
+        _ run: BackgroundRefreshRun,
+        _ start: (_ stopped: Task<BackgroundRefreshOutcome, Never>?) -> Task<BackgroundRefreshOutcome, Never>
+    ) -> Start {
         lock.withLock {
             if isInForeground { return .inForeground }
-            if let backgroundWork, !backgroundWork.isCancelled { return .alreadyRunning }
-            let work = start(backgroundWork)
-            backgroundWork = work
+            if let backgroundWork, !backgroundWork.task.isCancelled { return .alreadyRunning }
+            let work = start(backgroundWork?.task)
+            backgroundWork = (work, run)
             return .started(work)
         }
     }
 
-    func endBackgroundWork(_ work: Task<Void, any Error>) {
+    func endBackgroundWork(_ work: Task<BackgroundRefreshOutcome, Never>) {
         lock.withLock {
-            if backgroundWork == work { backgroundWork = nil }
+            if backgroundWork?.task == work { backgroundWork = nil }
         }
     }
 }

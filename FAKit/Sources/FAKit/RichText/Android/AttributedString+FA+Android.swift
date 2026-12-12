@@ -32,6 +32,10 @@ extension AttributedString {
         }.value
         self = AttributedString(faHTMLFragments: fragments)
     }
+
+    public static func convertingFAHTMLComments(_ messages: [String]) async throws -> [AttributedString] {
+        try await messages.parallelMap { try await AttributedString(FAHTML: $0.selfContainedFAHtmlComment) }
+    }
 }
 
 #endif

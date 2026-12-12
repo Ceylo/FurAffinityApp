@@ -17,7 +17,8 @@ struct FASubmissionPreviewTests {
             title: "Commission for Someone",
             author: "someone",
             displayAuthor: "Someone",
-            rating: .mature
+            rating: .mature,
+            blockReasons: [.tags(["cat"]), .noTags, .user]
         )
         let decoded = try JSONDecoder().decode(FASubmissionPreview.self, from: JSONEncoder().encode(preview))
         #expect(decoded == preview)

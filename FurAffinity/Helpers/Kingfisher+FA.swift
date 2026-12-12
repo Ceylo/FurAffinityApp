@@ -134,7 +134,7 @@ struct CloudflareChallengeRetryStrategy: RetryStrategy {
     @MainActor
     func shouldRetry(retriedCount: Int, response: HTTPURLResponse) async -> Bool {
         guard retriedCount == 0,
-              response.value(forHTTPHeaderField: "cf-mitigated") == "challenge"
+              response.isCloudflareChallenge
         else { return false }
         logger.info("[IMG] Cloudflare challenge on \(response.url?.absoluteString ?? "?"); retrying once resolved")
         return (try? await awaitResolution()) != nil

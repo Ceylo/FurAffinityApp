@@ -18,6 +18,7 @@ extension AnyTransition {
 
 struct NotificationOverlay: View {
     @Binding var itemCount: Int?
+    var adjective = "new"
     var dismissAfter: TimeInterval = 3.0
 
     private static let animationDuration = 0.35
@@ -29,9 +30,9 @@ struct NotificationOverlay: View {
 
     private func text(count: Int) -> String {
         switch count {
-        case 0: return "No new submission"
-        case 1: return "1 new submission"
-        default: return "\(count) new submissions"
+        case 0: return "No \(adjective) submission"
+        case 1: return "1 \(adjective) submission"
+        default: return "\(count) \(adjective) submissions"
         }
     }
     

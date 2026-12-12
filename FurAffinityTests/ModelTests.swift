@@ -29,7 +29,8 @@ struct ModelTests {
         id: Int = 1,
         author: String = "author",
         display: String? = nil,
-        title: String = "Submission Title"
+        title: String = "Submission Title",
+        blockReasons: [FABlockReason] = []
     ) -> FASubmissionPreview {
         .init(
             sid: id,
@@ -39,7 +40,8 @@ struct ModelTests {
             title: title,
             author: author,
             displayAuthor: display ?? author.capitalized,
-            rating: .general
+            rating: .general,
+            blockReasons: blockReasons
         )
     }
 
@@ -68,7 +70,7 @@ struct ModelTests {
         let mock = MockFASession(
             mockSubmissionPreviews: [makeSubmission(id: 1), makeSubmission(id: 2)]
         )
-        let model = Model()
+        let model = Model(feedOrder: .newestFirst)
         try await model.setSession(mock)
         // processNewSession() already called fetchSubmissionPreviews(); reset by
         // replacing previews state via another fetch to confirm idempotency,
@@ -84,7 +86,7 @@ struct ModelTests {
                 makeNote(id: 3, unread: true)
             ]
         )
-        let model = Model()
+        let model = Model(feedOrder: .newestFirst)
         try await model.setSession(mock)
         // processNewSession() already called fetchNotePreviews(from: .inbox)
         #expect(model.unreadInboxNoteCount == 2)
@@ -94,7 +96,7 @@ struct ModelTests {
         let mock = MockFASession(
             mockNotePreviews: [makeNote(id: 1, unread: true), makeNote(id: 2, unread: true)]
         )
-        let model = Model()
+        let model = Model(feedOrder: .newestFirst)
         try await model.setSession(mock)
         #expect(model.displayedUnreadNoteCount == 2)
 
@@ -107,7 +109,7 @@ struct ModelTests {
         let mock = MockFASession(
             mockNotePreviews: [makeNote(id: 1, unread: true), makeNote(id: 2, unread: true)]
         )
-        let model = Model()
+        let model = Model(feedOrder: .newestFirst)
         try await model.setSession(mock)
         #expect(model.displayedUnreadNoteCount == 2)
 
@@ -138,7 +140,7 @@ struct ModelTests {
         let mock = MockFASession(
             mockSubmissionPreviews: [makeSubmission(id: 1), makeSubmission(id: 2)]
         )
-        let model = Model()
+        let model = Model(feedOrder: .newestFirst)
         try await model.setSession(mock)
         #expect(model.submissionPreviews?.count == 2)
 
@@ -157,7 +159,7 @@ struct ModelTests {
 
     private func makeModelWithSubmissions(_ ids: [Int]) async throws -> (Model, MockFASession) {
         let mock = MockFASession(mockSubmissionPreviews: ids.map { makeSubmission(id: $0) })
-        let model = Model()
+        let model = Model(feedOrder: .newestFirst)
         try await model.setSession(mock)
         return (model, mock)
     }
@@ -185,6 +187,32 @@ struct ModelTests {
 
         #expect(model.submissionPreviews?.map(\.sid) == [2, 1])
         #expect(model.submissionDeletion.staged == [staged])
+    }
+
+    @Test func fetchSubmissionPreviews_refreshesExistingRows() async throws {
+        let (model, mock) = try await makeModelWithSubmissions([3, 2, 1])
+        mock.mockSubmissionPreviews = [
+            makeSubmission(id: 3),
+            makeSubmission(id: 2, blockReasons: [.tags(["x"])]),
+            makeSubmission(id: 1),
+        ]
+
+        _ = try await model.fetchSubmissionPreviews()
+
+        #expect(model.submissionPreviews?.map(\.sid) == [3, 2, 1])
+        #expect(model.submissionPreviews?[1].blockReasons == [.tags(["x"])])
+    }
+
+    @Test func fetchSubmissionPreviews_hidesStagedRowWhoseRefetchChanged() async throws {
+        let (model, mock) = try await makeModelWithSubmissions([3, 2, 1])
+        model.stageSubmissionPreviewsDeletion([model.submissionPreviews![0]])
+        mock.mockSubmissionPreviews[0] = makeSubmission(id: 3, blockReasons: [.user])
+
+        _ = try await model.fetchSubmissionPreviews()
+        #expect(model.submissionPreviews?.map(\.sid) == [2, 1])
+
+        model.submissionDeletion.undo()
+        #expect(model.submissionPreviews?.map(\.sid) == [3, 2, 1])
     }
 
     @Test func undoSubmissionDeletion_restoresOrder() async throws {
@@ -276,7 +304,7 @@ struct ModelTests {
             shouts: [4, 5, 6, 7].map(makeNotification),
             journals: [makeNotification(id: 3)]
         ))
-        let model = Model()
+        let model = Model(feedOrder: .newestFirst)
         try await model.setSession(mock)
         return (model, mock)
     }
@@ -329,6 +357,66 @@ struct ModelTests {
         #expect(mock.deletedNotificationBatches.isEmpty)
     }
 
+    private func makeAnnouncement(id: Int, unread: Bool) -> FAAnnouncement {
+        .init(id: id, title: "Announcement \(id)", author: "fender", displayAuthor: "Fender",
+              datetime: "now", naturalDatetime: "now",
+              unread: unread,
+              url: URL(string: "https://www.furaffinity.net/journal/\(id)/")!)
+    }
+
+    private func makeModelWithAnnouncements(failingMarkRead: Bool = false) async throws -> (Model, MockFASession) {
+        let mock = MockFASession()
+        mock.mockAnnouncements = FAAnnouncements(
+            announcements: [makeAnnouncement(id: 3, unread: true), makeAnnouncement(id: 2, unread: true),
+                            makeAnnouncement(id: 1, unread: false)],
+            markAllReadKey: "key"
+        )
+        mock.mockNotificationPreviews = FANotificationPreviews(
+            submissionComments: [], journalComments: [], shouts: [], journals: [],
+            announcements: mock.mockAnnouncements.summary
+        )
+        mock.shouldMarkAnnouncementsReadFail = failingMarkRead
+        let model = Model()
+        try await model.setSession(mock)
+        return (model, mock)
+    }
+
+    @Test func unreadAnnouncements_countInNotificationBadge() async throws {
+        let (model, mock) = try await makeModelWithAnnouncements()
+        #expect(model.announcementsSummary?.unreadCount == 2)
+        #expect(model.displayedNotificationCount == 2)
+        #expect(mock.announcementsRequests == 0)
+    }
+
+    @Test func notificationsWithoutAnnouncementHeader_keepLastTitle() async throws {
+        let (model, mock) = try await makeModelWithAnnouncements()
+        mock.mockNotificationPreviews = FANotificationPreviews(
+            submissionComments: [], journalComments: [], shouts: [], journals: [],
+            announcements: .init(unreadCount: 1, latest: nil)
+        )
+        try await model.fetchNotificationPreviews()
+        #expect(model.announcementsSummary?.unreadCount == 1)
+        #expect(model.announcementsSummary?.latest?.title == "Announcement 3")
+    }
+
+    @Test func markAllAnnouncementsRead_clearsBadge() async throws {
+        let (model, _) = try await makeModelWithAnnouncements()
+        try await model.fetchAnnouncements()
+        await model.markAllAnnouncementsRead()
+        #expect(model.announcementsSummary?.unreadCount == 0)
+        #expect(model.displayedNotificationCount == 0)
+        #expect(model.errorStorage.error == nil)
+    }
+
+    @Test func markAllAnnouncementsRead_rollsBackOnFailure() async throws {
+        let (model, _) = try await makeModelWithAnnouncements(failingMarkRead: true)
+        try await model.fetchAnnouncements()
+        await model.markAllAnnouncementsRead()
+        #expect(model.announcementsSummary?.unreadCount == 2)
+        #expect(model.displayedNotificationCount == 2)
+        #expect(model.errorStorage.error != nil)
+    }
+
     #if !FA_SKIP_MODULE
     @Test func defaultsWriteFromBackgroundDoesNotCrashModelObservers() async {
         // Model.init runs two @MainActor loops over Defaults.updates (the Defaults
@@ -337,7 +425,7 @@ struct ModelTests {
         // this entered the main-actor observer off-main and aborted the process via the
         // executor-isolation assertion.
         let key = Defaults.Keys.latestSubmissionNotificationID
-        let model = Model()
+        let model = Model(feedOrder: .newestFirst)
         let original = key.suite.object(forKey: key.name)
         defer { key.suite.set(original, forKey: key.name) }
 
@@ -352,4 +440,304 @@ struct ModelTests {
         withExtendedLifetime(model) {}
     }
     #endif
+
+    // MARK: - FA+ invitation
+}
+
+@MainActor @Suite(.serialized)
+struct ModelOldestFirstFeedTests {
+    private func makeSubmission(_ id: Int) -> FASubmissionPreview {
+        ModelTests().makeSubmission(id: id)
+    }
+
+    /// Passes the order to `init` rather than through Defaults, which the
+    /// suites running in parallel share.
+    private func makeOldestFirstModel(
+        _ ids: [Int], pageSize: Int = 3
+    ) async throws -> (Model, MockFASession) {
+        let mock = MockFASession(mockSubmissionPreviews: ids.map(makeSubmission))
+        mock.oldestFirstPageSize = pageSize
+        let model = Model(feedOrder: .oldestFirst)
+        try await model.setSession(mock)
+        return (model, mock)
+    }
+
+    @Test func oldestFirst_firstFetchStartsAtTheOldest() async throws {
+        let (model, mock) = try await makeOldestFirstModel([5, 4, 3, 2, 1])
+        #expect(model.submissionPreviews?.map(\.sid) == [1, 2, 3])
+        #expect(mock.submissionPreviewsRequests.last?.order == .oldestFirst)
+        #expect(model.shouldCheckForNewerSubmissionsAfterRestore == false)
+    }
+
+    @Test func oldestFirst_restoresFromTheSavedPositionOrFallsBack() async throws {
+        defer { Defaults[.lastViewedSubmissionID] = nil }
+        let mock = MockFASession(mockSubmissionPreviews: [1, 2, 3, 4, 5].map(makeSubmission))
+        mock.oldestFirstPageSize = 3
+        let model = Model(feedOrder: .oldestFirst)
+        Defaults[.lastViewedSubmissionID] = 2
+        try await model.setSession(mock)
+        #expect(model.submissionPreviews?.map(\.sid) == [2, 3, 4])
+
+        try await model.setSession(nil)
+        Defaults[.lastViewedSubmissionID] = 9
+        try await model.setSession(mock)
+        #expect(model.submissionPreviews?.map(\.sid) == [1, 2, 3])
+    }
+
+    @Test func oldestFirst_loadMoreAppendsWithoutDuplicates() async throws {
+        let (model, mock) = try await makeOldestFirstModel([1, 2, 3, 4, 5, 6, 7])
+        try await model.loadMoreSubmissionPreviews()
+        #expect(mock.submissionPreviewsRequests.last?.sid == 3)
+        #expect(model.submissionPreviews?.map(\.sid) == [1, 2, 3, 4, 5])
+    }
+
+    @Test func oldestFirst_loadMoreAtTheEndWaitsBeforeAskingAgain() async throws {
+        let (model, mock) = try await makeOldestFirstModel([1, 2, 3])
+        let now = Date()
+        try await model.loadMoreSubmissionPreviews(now: now)
+        let requests = mock.submissionPreviewsRequests.count
+
+        #expect(!model.loadMoreIsDue(now: now.addingTimeInterval(60)))
+        try await model.loadMoreSubmissionPreviews(now: now.addingTimeInterval(60))
+        #expect(mock.submissionPreviewsRequests.count == requests)
+        #expect(model.loadMoreIsDue(now: now.addingTimeInterval(16 * 60)))
+
+        mock.mockSubmissionPreviews.append(makeSubmission(4))
+        try await model.loadMoreSubmissionPreviews(now: now.addingTimeInterval(16 * 60))
+        #expect(mock.submissionPreviewsRequests.count == requests + 1)
+        #expect(model.submissionPreviews?.map(\.sid) == [1, 2, 3, 4])
+    }
+
+    @Test func oldestFirst_forcedLoadMoreAtTheEndAsksWithoutWaiting() async throws {
+        let (model, mock) = try await makeOldestFirstModel([1, 2, 3])
+        let now = Date()
+        #expect(try await model.loadMoreSubmissionPreviews(now: now) == 0)
+        let requests = mock.submissionPreviewsRequests.count
+
+        #expect(try await model.loadMoreSubmissionPreviews(now: now.addingTimeInterval(60), force: true) == 0)
+        #expect(mock.submissionPreviewsRequests.count == requests + 1)
+
+        mock.mockSubmissionPreviews.append(contentsOf: [makeSubmission(4), makeSubmission(5)])
+        #expect(try await model.loadMoreSubmissionPreviews(now: now.addingTimeInterval(120), force: true) == 2)
+        #expect(model.submissionPreviews?.map(\.sid) == [1, 2, 3, 4, 5])
+        #expect(!model.feedReachedEnd)
+    }
+
+    @Test func oldestFirst_refreshOnlyAsksForTheOlderRowsBeforeTheEnd() async throws {
+        let (model, mock) = try await makeOldestFirstModel([1, 2, 3, 4, 5, 6])
+        try await model.loadMoreSubmissionPreviews()
+        mock.mockSubmissionPreviews.removeAll { [1, 3].contains($0.sid) }
+        let requests = mock.submissionPreviewsRequests.count
+
+        _ = try await model.fetchSubmissionPreviews()
+
+        let refresh = mock.submissionPreviewsRequests.dropFirst(requests)
+        #expect(refresh.map(\.sid) == [1])
+        #expect(refresh.map(\.order) == [.newestFirst])
+        #expect(model.submissionPreviews?.map(\.sid) == [1, 2, 3, 4, 5])
+    }
+
+    @Test func oldestFirst_refreshAtTheEndAppendsTheNewerRows() async throws {
+        let (model, mock) = try await makeOldestFirstModel([1, 2, 3], pageSize: 4)
+        try await model.loadMoreSubmissionPreviews()
+        #expect(model.feedReachedEnd)
+        mock.mockSubmissionPreviews += [4, 5].map(makeSubmission)
+        let requests = mock.submissionPreviewsRequests.count
+
+        let prepended = try await model.fetchSubmissionPreviews()
+
+        #expect(prepended == 0)
+        #expect(mock.submissionPreviewsRequests.dropFirst(requests).contains { $0.sid == 3 && $0.order == .oldestFirst })
+        #expect(model.submissionPreviews?.map(\.sid) == [1, 2, 3, 4, 5])
+        #expect(!model.feedReachedEnd)
+    }
+
+    @Test func oldestFirst_loadMoreDoesNotBringBackStagedRows() async throws {
+        let (model, mock) = try await makeOldestFirstModel([1, 2, 3, 4, 5])
+        let staged = model.submissionPreviews![2]
+        model.stageSubmissionPreviewsDeletion([staged])
+
+        try await model.loadMoreSubmissionPreviews()
+
+        #expect(mock.submissionPreviewsRequests.last?.sid == 2)
+        #expect(model.submissionPreviews?.map(\.sid) == [1, 2, 4])
+        #expect(model.submissionDeletion.staged == [staged])
+    }
+
+    @Test func oldestFirst_undoRestoresAscendingOrder() async throws {
+        let (model, _) = try await makeOldestFirstModel([1, 2, 3, 4], pageSize: 4)
+        model.stageSubmissionPreviewsDeletion([model.submissionPreviews![0], model.submissionPreviews![2]])
+
+        model.submissionDeletion.undo()
+
+        #expect(model.submissionPreviews?.map(\.sid) == [1, 2, 3, 4])
+    }
+
+    @Test func setFeedOrder_refetchesFromTheStart() async throws {
+        defer {
+            Defaults.reset(.submissionsFeedOrder)
+            Defaults[.lastViewedSubmissionID] = nil
+        }
+        let (model, mock) = try await makeOldestFirstModel([1, 2, 3, 4, 5])
+        try await model.loadMoreSubmissionPreviews()
+        Defaults[.lastViewedSubmissionID] = 2
+
+        // Only towards the default, which the parallel suites expect to read.
+        try await model.setFeedOrder(.newestFirst)
+
+        #expect(model.feedOrder == .newestFirst)
+        #expect(Defaults[.submissionsFeedOrder] == .newestFirst)
+        #expect(Defaults[.lastViewedSubmissionID] == nil)
+        #expect(mock.submissionPreviewsRequests.last?.sid == nil)
+        #expect(mock.submissionPreviewsRequests.last?.order == .newestFirst)
+        #expect(model.submissionPreviews?.map(\.sid) == [5, 4, 3, 2, 1])
+    }
+
+    @Test func oldestFirst_refreshPrependsTheOlderRows() async throws {
+        defer { Defaults[.lastViewedSubmissionID] = nil }
+        let mock = MockFASession(mockSubmissionPreviews: (1...9).map(makeSubmission))
+        mock.oldestFirstPageSize = 3
+        let model = Model(feedOrder: .oldestFirst)
+        Defaults[.lastViewedSubmissionID] = 5
+        try await model.setSession(mock)
+        #expect(model.submissionPreviews?.map(\.sid) == [5, 6, 7])
+        #expect(mock.submissionPreviewsRequests.count == 1)
+
+        let prepended = try await model.fetchSubmissionPreviews()
+
+        #expect(prepended == 4)
+        #expect(model.submissionPreviews?.map(\.sid) == [1, 2, 3, 4, 5, 6, 7])
+        #expect(mock.submissionPreviewsRequests.dropFirst().map(\.sid) == [5])
+        #expect(mock.submissionPreviewsRequests.dropFirst().map(\.order) == [.newestFirst])
+    }
+
+    @Test func oldestFirst_refreshKeepsThePageWhenTheOlderRowsFail() async throws {
+        defer { Defaults[.lastViewedSubmissionID] = nil }
+        let mock = MockFASession(mockSubmissionPreviews: (1...9).map(makeSubmission))
+        mock.oldestFirstPageSize = 3
+        let model = Model(feedOrder: .oldestFirst)
+        Defaults[.lastViewedSubmissionID] = 5
+        try await model.setSession(mock)
+        mock.failingFeedOrder = .newestFirst
+
+        let prepended = try await model.fetchSubmissionPreviews()
+
+        #expect(prepended == nil)
+        #expect(model.submissionPreviews?.map(\.sid) == [5, 6, 7])
+    }
+
+    @Test func oldestFirst_reachedEndPastStagedTailRows() async throws {
+        let (model, _) = try await makeOldestFirstModel([1, 2, 3], pageSize: 4)
+        try await model.loadMoreSubmissionPreviews()
+        model.stageSubmissionPreviewsDeletion([model.submissionPreviews!.last!])
+        #expect(!model.feedReachedEnd)
+
+        try await model.loadMoreSubmissionPreviews()
+
+        #expect(model.submissionPreviews?.map(\.sid) == [1, 2])
+        #expect(model.feedReachedEnd)
+    }
+
+    @Test func oldestFirst_refreshOnTheOldestPagePrependsNothing() async throws {
+        let (model, _) = try await makeOldestFirstModel([1, 2, 3, 4, 5])
+        let prepended = try await model.fetchSubmissionPreviews()
+        #expect(prepended == 0)
+        #expect(model.submissionPreviews?.map(\.sid) == [1, 2, 3])
+    }
+
+    @Test func oldestFirst_reachedEndOutlivesARefreshUntilTheLastRowChanges() async throws {
+        let (model, mock) = try await makeOldestFirstModel([1, 2, 3], pageSize: 4)
+        #expect(!model.feedReachedEnd)
+        try await model.loadMoreSubmissionPreviews()
+        #expect(model.feedReachedEnd)
+
+        _ = try await model.fetchSubmissionPreviews()
+        #expect(model.feedReachedEnd)
+
+        mock.mockSubmissionPreviews.append(makeSubmission(4))
+        _ = try await model.fetchSubmissionPreviews()
+        #expect(model.submissionPreviews?.map(\.sid) == [1, 2, 3, 4])
+        #expect(!model.feedReachedEnd)
+    }
+}
+
+@MainActor @Suite(.serialized)
+struct ModelFAPlusTests {
+    @Test func checkFAPlus_invitesThenStaysQuietAfterDismissal() async throws {
+        let keys: [Defaults.Keys] = [.faPlusFirstLaunch, .faPlusLastCheck, .faPlusLastStatus,
+                                     .faPlusInvitationLastDismissal, .faPlusLearnMoreTapped]
+        defer { Defaults.reset(keys) }
+        let day: TimeInterval = 24 * 3600
+        let now = Date()
+        Defaults.reset(keys)
+        Defaults[.faPlusFirstLaunch] = now.addingTimeInterval(-8 * day)
+
+        let mock = MockFASession()
+        mock.mockFAPlusStatus = .inactive
+        let model = Model(feedOrder: .newestFirst)
+        try await model.setSession(mock)
+        #expect(model.faPlusOverlay == .invitation)
+        #expect(model.faPlusLastStatus == .inactive)
+
+        model.dismissFAPlusOverlay(now: now.addingTimeInterval(10 * day))
+        #expect(model.faPlusOverlay == nil)
+
+        let relaunched = Model(feedOrder: .newestFirst)
+        try await relaunched.setSession(mock)
+        await relaunched.checkFAPlus(now: now.addingTimeInterval(31 * day))
+        #expect(relaunched.faPlusOverlay == nil)
+        await relaunched.checkFAPlus(now: now.addingTimeInterval(41 * day))
+        #expect(relaunched.faPlusOverlay == .invitation)
+    }
+
+    @Test func learnAboutFAPlus_rechecksOnTheNextForeground() async throws {
+        let keys: [Defaults.Keys] = [.faPlusFirstLaunch, .faPlusLastCheck, .faPlusLastStatus,
+                                     .faPlusInvitationLastDismissal, .faPlusLearnMoreTapped]
+        defer { Defaults.reset(keys) }
+        Defaults.reset(keys)
+        Defaults[.faPlusFirstLaunch] = Date().addingTimeInterval(-8 * 24 * 3600)
+
+        let mock = MockFASession()
+        mock.mockFAPlusStatus = .inactive
+        let model = Model(feedOrder: .newestFirst)
+        try await model.setSession(mock)
+        #expect(model.faPlusOverlay == .invitation)
+
+        model.learnAboutFAPlus()
+        mock.mockFAPlusStatus = .active
+        await model.checkFAPlus()
+        #expect(model.faPlusOverlay == .thanks)
+    }
+
+    @Test func refreshFAPlusStatus_fetchesOnceADayUnlessForced() async throws {
+        let keys: [Defaults.Keys] = [.faPlusFirstLaunch, .faPlusLastCheck, .faPlusLastStatus,
+                                     .faPlusLastStatusDate, .faPlusInvitationLastDismissal,
+                                     .faPlusLearnMoreTapped]
+        defer { Defaults.reset(keys) }
+        Defaults.reset(keys)
+
+        let mock = MockFASession()
+        let model = Model(feedOrder: .newestFirst)
+        try await model.setSession(mock)
+        await model.refreshFAPlusStatus()
+        #expect(model.faPlusStatusFetch == .failed)
+        #expect(model.faPlusLastStatus == nil)
+
+        mock.mockFAPlusStatus = .active
+        await model.refreshFAPlusStatus()
+        #expect(model.faPlusStatusFetch == .idle)
+        #expect(model.faPlusLastStatus == .active)
+        let requests = mock.faPlusStatusRequests
+
+        await model.refreshFAPlusStatus()
+        #expect(mock.faPlusStatusRequests == requests)
+
+        mock.mockFAPlusStatus = .inactive
+        await model.refreshFAPlusStatus(force: true)
+        #expect(model.faPlusLastStatus == .inactive)
+
+        Defaults[.faPlusLastStatusDate] = Date().addingTimeInterval(-25 * 3600)
+        await model.refreshFAPlusStatus()
+        #expect(mock.faPlusStatusRequests == requests + 2)
+    }
 }

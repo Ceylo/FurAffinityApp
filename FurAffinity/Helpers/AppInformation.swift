@@ -25,7 +25,7 @@ struct Release: Decodable {
     private let published_at: String
     private let tag_name: String
     let name: String
-    let body: String
+    let body: String?
     
     var version: Version {
         Version(tolerant: tag_name) ?? Version(0,0,0)
@@ -58,10 +58,8 @@ class AppInformation {
     /// is Darwin-only because Android needs a cookie-replaying, Cloudflare-aware
     /// implementation — none of which api.github.com wants.
     func fetch() async throws {
-        let url = URL(string: "https://api.github.com/repos/Ceylo/FurAffinityApp/releases/latest")!
-        var request = URLRequest(url: url)
-        // GitHub rejects requests without one.
-        request.setValue(FAUserAgent.applicationName, forHTTPHeaderField: "User-Agent")
+        let request = Self.releasesRequest("latest")
+        let url = request.url!
 
         let data: Data
         do {
@@ -91,5 +89,24 @@ class AppInformation {
         }
         isUpToDate = release.version <= currentVersion
         logger.info("Update check: latest \(release.version.shortDescription), running \(currentVersion.shortDescription)")
+    }
+
+    func release(tagged tag: String) async throws -> Release? {
+        let request = Self.releasesRequest("tags/\(tag)")
+        let (body, response) = try await URLSession.shared.data(for: request)
+        let status = (response as? HTTPURLResponse)?.statusCode
+        if status == 404 { return nil }
+        guard let status, (200...299).contains(status) else {
+            logger.error("What's New: \(request.url!) answered \(response)")
+            throw URLError(.badServerResponse)
+        }
+        return try JSONDecoder().decode(Release.self, from: body)
+    }
+
+    private static func releasesRequest(_ path: String) -> URLRequest {
+        var request = URLRequest(url: URL(string: "https://api.github.com/repos/Ceylo/FurAffinityApp/releases/\(path)")!)
+        // GitHub rejects requests without one.
+        request.setValue(FAUserAgent.applicationName, forHTTPHeaderField: "User-Agent")
+        return request
     }
 }

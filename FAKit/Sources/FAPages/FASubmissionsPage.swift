@@ -10,7 +10,7 @@ import SwiftSoup
 
 public struct FASubmissionsPage: FAPage {
     public struct Submission: Equatable, Sendable {
-        public init(sid: Int, url: URL, thumbnailUrl: URL, thumbnailWidthOnHeightRatio: Float, title: String, author: String, displayAuthor: String, rating: Rating) {
+        public init(sid: Int, url: URL, thumbnailUrl: URL, thumbnailWidthOnHeightRatio: Float, title: String, author: String, displayAuthor: String, rating: Rating, blockReasons: [FABlockReason] = []) {
             self.sid = sid
             self.url = url
             self.thumbnailUrl = thumbnailUrl
@@ -19,6 +19,7 @@ public struct FASubmissionsPage: FAPage {
             self.author = author
             self.displayAuthor = displayAuthor
             self.rating = rating
+            self.blockReasons = blockReasons
         }
 
         public let sid: Int
@@ -29,6 +30,7 @@ public struct FASubmissionsPage: FAPage {
         public let author: String
         public let displayAuthor: String
         public let rating: Rating
+        public let blockReasons: [FABlockReason]
     }
     
     public let submissions: [Submission?]
@@ -51,7 +53,8 @@ extension FASubmissionsPage {
             let itemsQuery = "body div#main-window div#site-content form div#messagecenter-new-submissions div#standardpage section div.section-body div#messages-comments-submission div#messagecenter-submissions section figure"
             let items = try doc.select(itemsQuery)
             
-            self.submissions = try items.map { try Submission($0) }
+            let blocklist = try FAContentBlocklist(doc)
+            self.submissions = try items.map { try Submission($0, blocklist: blocklist) }
             let buttonsQuery = "body div#main-window div#site-content form div#messagecenter-new-submissions div#standardpage section div.section-body div.aligncenter a"
             let buttonItems = try doc.select(buttonsQuery).array()
             let prevButton = try buttonItems.first { try $0.text().starts(with: "Prev") }
@@ -78,7 +81,7 @@ extension FASubmissionsPage {
 }
 
 extension FASubmissionsPage.Submission {
-    init(_ node: SwiftSoup.Element) throws {
+    init(_ node: SwiftSoup.Element, blocklist: FAContentBlocklist) throws {
         let state = signposter.beginInterval("Submission Preview Parsing")
         defer { signposter.endInterval("Submission Preview Parsing", state) }
         
@@ -97,6 +100,7 @@ extension FASubmissionsPage.Submission {
         let thumbHeight = try Float(thumbHeightStr).unwrap()
         self.thumbnailUrl = try URL(unsafeString: "https:\(thumbSrc)")
         self.thumbnailWidthOnHeightRatio = thumbWidth / thumbHeight
+        self.blockReasons = try blocklist.reasons(for: thumbNodes)
         
         let captionNodes = try node.select("figcaption p a")
         guard captionNodes.count >= 2 else {

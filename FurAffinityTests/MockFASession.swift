@@ -21,6 +21,11 @@ final class MockFASession: FASession {
     var mockNotePreviews: [FANotePreview]
     var mockNotificationPreviews: FANotificationPreviews
     var shouldDeleteFail: Bool
+    var mockFAPlusStatus: FAPlusStatus?
+    var mockAnnouncements = FAAnnouncements(announcements: [], markAllReadKey: nil)
+    var shouldMarkAnnouncementsReadFail = false
+    private(set) var faPlusStatusRequests = 0
+    private(set) var announcementsRequests = 0
     /// Every `deleteSubmissionPreviews` batch received, in order.
     private(set) var deletedSubmissionPreviewBatches: [[FASubmissionPreview]] = []
     /// Every notification deletion received, in order.
@@ -52,8 +57,27 @@ final class MockFASession: FASession {
 
     // MARK: - Submissions feed
 
-    func submissionPreviews(from sid: Int?) async throws -> [FASubmissionPreview] {
-        mockSubmissionPreviews
+    private(set) var submissionPreviewsRequests: [(sid: Int?, order: FASubmissionsFeedOrder)] = []
+    var oldestFirstPageSize = 72
+    var failingFeedOrder: FASubmissionsFeedOrder?
+
+    func submissionPreviews(from sid: Int?, order: FASubmissionsFeedOrder) async throws -> [FASubmissionPreview] {
+        submissionPreviewsRequests.append((sid, order))
+        if order == failingFeedOrder { throw URLError(.timedOut) }
+        switch order {
+        case .newestFirst:
+            return Array(
+                mockSubmissionPreviews.sorted(by: >)
+                    .filter { $0.sid <= sid ?? .max }
+                    .prefix(72)
+            )
+        case .oldestFirst:
+            return Array(
+                mockSubmissionPreviews.sorted()
+                    .filter { sid == nil || $0.sid >= sid! }
+                    .prefix(oldestFirstPageSize)
+            )
+        }
     }
 
     func nukeSubmissions() async throws {}
@@ -188,5 +212,22 @@ final class MockFASession: FASession {
 
     func watchlist(for username: String, page: Int, direction: FAWatchlist.WatchDirection) async throws -> FAWatchlist {
         throw ModelError.disconnected
+    }
+
+    func faPlusStatus() async throws -> FAPlusStatus {
+        faPlusStatusRequests += 1
+        guard let mockFAPlusStatus else { throw ModelError.disconnected }
+        return mockFAPlusStatus
+    }
+
+    func announcements() async throws -> FAAnnouncements {
+        announcementsRequests += 1
+        return mockAnnouncements
+    }
+
+    func markAllAnnouncementsRead(_ current: FAAnnouncements) async throws -> FAAnnouncements {
+        if shouldMarkAnnouncementsReadFail { throw ModelError.disconnected }
+        mockAnnouncements = current.allRead
+        return mockAnnouncements
     }
 }

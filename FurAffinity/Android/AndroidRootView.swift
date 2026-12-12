@@ -173,9 +173,20 @@ struct AndroidRootView: View {
                 .backgroundRefreshLifecycle()
             }
         }
+        .overlay(alignment: .bottom) {
+            FAPlusInvitationOverlay(
+                overlay: model.displayedFAPlusOverlay,
+                bottomInset: 88,
+                onLearnMore: { model.learnAboutFAPlus() },
+                onDismiss: { model.dismissFAPlusOverlay() }
+            )
+        }
         // Above the TabView so they also cover pushed screens.
         .overlay(alignment: .top) {
             errorBanner
+        }
+        .onChange(of: challengeCoordinator.backgroundResolutionPending) { _, started in
+            if started { FAWebSession.shared.noteSolveStarted() }
         }
         // Says why the app is waiting during stage 1, and is the only way to reach
         // stage 2 on demand — the coordinator otherwise escalates on its own timeout.
@@ -201,6 +212,7 @@ struct AndroidRootView: View {
                 onResolved: { refreshCredentialsThenRelease() }
             )
         }
+        .whatsNewSheet(model: model)
         .task {
             // FAKit's defaults can't reach either of these on Android: there is
             // no UIApplication, and the cookies live in the WebView's own jar.
@@ -268,8 +280,14 @@ struct AndroidRootView: View {
     /// carries the matching comment.
     private func refreshCredentialsThenRelease() {
         Task { @MainActor in
-            await FAWebSession.shared.refreshedCookieHeader()
-            CloudflareChallengeCoordinator.shared.markResolved()
+            let (clearance, rotated) = await FAWebSession.shared.refreshCredentialsAfterSolve()
+            if rotated {
+                await FAImageStore.shared.endChallengeCooldown()
+                CloudflareChallengeCoordinator.shared.markResolved()
+            } else {
+                logger.warning("[CFREPAIR] solve kept cf_clearance \(clearance.map { "\($0.prefix(8))…" } ?? "<none>"), no repair")
+                CloudflareChallengeCoordinator.shared.markResolvedWithoutNewClearance()
+            }
             await persistCookies()
         }
     }

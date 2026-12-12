@@ -45,6 +45,12 @@ struct FATargetTests {
     }
 
     @Test
+    func matchingAnnouncements() {
+        #expect(FATarget(with: URL(string: "https://www.furaffinity.net/announcements/")!) == .announcements)
+        #expect(FATarget(with: URL(string: "https://www.furaffinity.net/announcements")!) == .announcements)
+    }
+
+    @Test
     func matchingGallery() {
         let galleryUrl = URL(string: "https://www.furaffinity.net/gallery/username/")!
         #expect(FATarget(with: galleryUrl) == .gallery(url: galleryUrl))

@@ -29,6 +29,8 @@ func view(for target: FATarget) -> some View {
         RemoteUserJournalsView(url: url)
     case let .watchlist(url):
         RemoteWatchlistView(url: url)
+    case .announcements:
+        RemoteAnnouncementsView()
     case let .submissionMetadata(metadata, resolution):
         SubmissionMetadataView(metadata: metadata, resolution: resolution)
     }

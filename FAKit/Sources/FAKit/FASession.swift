@@ -13,24 +13,24 @@ public struct FANotificationPreviews: Equatable, Sendable {
     public let journalComments: [FANotificationPreview]
     public let shouts: [FANotificationPreview]
     public let journals: [FANotificationPreview]
+    public let announcements: FAAnnouncementsSummary
     
     public init(
         submissionComments: [FANotificationPreview],
         journalComments: [FANotificationPreview],
         shouts: [FANotificationPreview],
-        journals: [FANotificationPreview]
+        journals: [FANotificationPreview],
+        announcements: FAAnnouncementsSummary = .init()
     ) {
         self.submissionComments = submissionComments
         self.journalComments = journalComments
         self.shouts = shouts
         self.journals = journals
+        self.announcements = announcements
     }
     
     public init() {
-        self.submissionComments = []
-        self.journalComments = []
-        self.shouts = []
-        self.journals = []
+        self.init(submissionComments: [], journalComments: [], shouts: [], journals: [])
     }
 }
 
@@ -73,6 +73,8 @@ public enum NotesBox: String, CaseIterable, Sendable {
     }
 }
 
+public typealias FAPlusStatus = FAPlusPage.Status
+
 @MainActor
 public protocol FASession: AnyObject, Equatable {
     var username: String { get }
@@ -80,9 +82,7 @@ public protocol FASession: AnyObject, Equatable {
     
     // MARK: - Submissions feed
     
-    /// - Parameter sid: The first submission ID (in date order) that should be returned.
-    /// If `nil`, the latest submission previews are provided.
-    func submissionPreviews(from sid: Int?) async throws -> [FASubmissionPreview]
+    func submissionPreviews(from sid: Int?, order: FASubmissionsFeedOrder) async throws -> [FASubmissionPreview]
     func nukeSubmissions() async throws
 
     // MARK: - Search
@@ -123,10 +123,17 @@ public protocol FASession: AnyObject, Equatable {
     func nukeAllShoutNotifications() async throws -> FANotificationPreviews
     func nukeAllJournalNotifications() async throws -> FANotificationPreviews
     
+    // MARK: - Announcements
+    func announcements() async throws -> FAAnnouncements
+    func markAllAnnouncementsRead(_ current: FAAnnouncements) async throws -> FAAnnouncements
+    
     // MARK: - Users
     func user(for url: URL) async throws -> FAUser
     func toggleWatch(for user: FAUser) async throws -> FAUser
     func watchlist(for username: String, page: Int, direction: FAWatchlist.WatchDirection) async throws -> FAWatchlist
+
+    // MARK: - FA+
+    func faPlusStatus() async throws -> FAPlusStatus
 }
 
 extension FASession {

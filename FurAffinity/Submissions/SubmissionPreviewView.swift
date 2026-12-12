@@ -37,6 +37,7 @@ struct SubmissionPreviewView: View {
             )
         }
         .aspectRatio(CGFloat(submission.thumbnailWidthOnHeightRatio), contentMode: .fit)
+        .blockedContent(submission.blockReasons, revealable: false)
     }
     
     var controlsPlaceholder: some View {
