@@ -4,7 +4,9 @@
 skip:
   mode: 'native'
 
-# AGP above skip-unit's catalog default; drop once that default reaches it.
+# AGP above skip-unit's catalog default; drop once that default reaches it. Compose 1.12
+# requires the compileSdk, of every module in a release build: drop with skip-unit 1.9.0,
+# which needs skip 1.9.25.
 settings:
   contents:
     - block: 'dependencyResolutionManagement'
@@ -14,3 +16,4 @@ settings:
             - block: 'create("libs")'
               contents:
                 - 'version("android-gradle-plugin", "9.5.1")'
+                - 'version("android-sdk-compile", "37")'

@@ -73,7 +73,7 @@ val worktreeId = worktree.replace(Regex("[^A-Za-z0-9_]"), "_")
 
 android {
     namespace = group as String
-    compileSdk = 37 // Compose 1.12 requires it. Back to the catalog with skip-unit 1.9.0, which needs skip 1.9.25
+    compileSdk = libs.versions.android.sdk.compile.get().toInt()
     compileOptions {
         sourceCompatibility = JavaVersion.toVersion(libs.versions.jvm.get())
         targetCompatibility = JavaVersion.toVersion(libs.versions.jvm.get())
@@ -97,7 +97,7 @@ android {
 
     defaultConfig {
         minSdk = libs.versions.android.sdk.min.get().toInt()
-        targetSdk = libs.versions.android.sdk.compile.get().toInt()
+        targetSdk = 36 // not the catalog's compileSdk: 37 opts in to Android 17's behavior changes
         // skip.tools.skip-build-plugin will automatically use Skip.env properties for:
         // applicationId = ANDROID_APPLICATION_ID ?? PRODUCT_BUNDLE_IDENTIFIER
         // versionCode = CURRENT_PROJECT_VERSION
