@@ -174,7 +174,7 @@ struct SubmissionsFeedView: View {
     }
 
     private var feedEndFooter: some View {
-        HStack {
+        HStack(spacing: 20) {
             if model.feedReachedEnd {
                 Label("You're all caught up", systemImage: "checkmark.circle")
                     .foregroundStyle(.secondary)
