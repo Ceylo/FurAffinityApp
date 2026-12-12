@@ -411,16 +411,33 @@ struct ModelOldestFirstFeedTests {
         #expect(model.submissionPreviews?.map(\.sid) == [1, 2, 3, 4])
     }
 
-    @Test func oldestFirst_refreshReplacesTheListFromTheFirstRow() async throws {
+    @Test func oldestFirst_refreshOnlyAsksForTheOlderRowsBeforeTheEnd() async throws {
         let (model, mock) = try await makeOldestFirstModel([1, 2, 3, 4, 5, 6])
         try await model.loadMoreSubmissionPreviews()
         mock.mockSubmissionPreviews.removeAll { [1, 3].contains($0.sid) }
+        let requests = mock.submissionPreviewsRequests.count
 
-        let added = try await model.fetchSubmissionPreviews()
+        _ = try await model.fetchSubmissionPreviews()
 
-        #expect(added == 0)
-        #expect(mock.submissionPreviewsRequests.last?.sid == 1)
-        #expect(model.submissionPreviews?.map(\.sid) == [2, 4, 5])
+        let refresh = mock.submissionPreviewsRequests.dropFirst(requests)
+        #expect(refresh.map(\.sid) == [1])
+        #expect(refresh.map(\.order) == [.newestFirst])
+        #expect(model.submissionPreviews?.map(\.sid) == [1, 2, 3, 4, 5])
+    }
+
+    @Test func oldestFirst_refreshAtTheEndAppendsTheNewerRows() async throws {
+        let (model, mock) = try await makeOldestFirstModel([1, 2, 3], pageSize: 4)
+        try await model.loadMoreSubmissionPreviews()
+        #expect(model.feedReachedEnd)
+        mock.mockSubmissionPreviews += [4, 5].map(makeSubmission)
+        let requests = mock.submissionPreviewsRequests.count
+
+        let prepended = try await model.fetchSubmissionPreviews()
+
+        #expect(prepended == 0)
+        #expect(mock.submissionPreviewsRequests.dropFirst(requests).contains { $0.sid == 3 && $0.order == .oldestFirst })
+        #expect(model.submissionPreviews?.map(\.sid) == [1, 2, 3, 4, 5])
+        #expect(!model.feedReachedEnd)
     }
 
     @Test func oldestFirst_loadMoreDoesNotBringBackStagedRows() async throws {
@@ -474,10 +491,12 @@ struct ModelOldestFirstFeedTests {
         #expect(model.submissionPreviews?.map(\.sid) == [5, 6, 7])
         #expect(mock.submissionPreviewsRequests.count == 1)
 
-        _ = try await model.fetchSubmissionPreviews()
+        let prepended = try await model.fetchSubmissionPreviews()
 
+        #expect(prepended == 4)
         #expect(model.submissionPreviews?.map(\.sid) == [1, 2, 3, 4, 5, 6, 7])
-        #expect(mock.submissionPreviewsRequests.dropFirst().contains { $0.sid == 5 && $0.order == .newestFirst })
+        #expect(mock.submissionPreviewsRequests.dropFirst().map(\.sid) == [5])
+        #expect(mock.submissionPreviewsRequests.dropFirst().map(\.order) == [.newestFirst])
     }
 
     @Test func oldestFirst_refreshKeepsThePageWhenTheOlderRowsFail() async throws {
@@ -508,7 +527,8 @@ struct ModelOldestFirstFeedTests {
 
     @Test func oldestFirst_refreshOnTheOldestPagePrependsNothing() async throws {
         let (model, _) = try await makeOldestFirstModel([1, 2, 3, 4, 5])
-        _ = try await model.fetchSubmissionPreviews()
+        let prepended = try await model.fetchSubmissionPreviews()
+        #expect(prepended == 0)
         #expect(model.submissionPreviews?.map(\.sid) == [1, 2, 3])
     }
 

@@ -366,14 +366,13 @@ class Model: NotificationsNuker, NotificationsDeleter {
     /// that same page, so the fetch costs no request.
     var firstFeedPosition: Int? { Defaults[.lastViewedSubmissionID] }
 
-    func fetchSubmissionPreviews() async throws -> Int {
+    func fetchSubmissionPreviews() async throws -> Int? {
         let session = try getSession()
         switch feedOrder {
         case .newestFirst:
             return try await fetchNewestFirstSubmissionPreviews(session)
         case .oldestFirst:
-            try await refreshOldestFirstSubmissionPreviews(session)
-            return 0
+            return try await refreshOldestFirstSubmissionPreviews(session)
         }
     }
 
@@ -451,36 +450,42 @@ class Model: NotificationsNuker, NotificationsDeleter {
         }
     }
 
-    /// Replaces the feed with the page from its first row (or the restored
-    /// position), so what was cleared elsewhere goes and the position stays.
-    /// A refresh also prepends the rows older than the first one; a restore
-    /// doesn't, so autologin's prefetched page still serves it.
-    private func refreshOldestFirstSubmissionPreviews(_ session: any FASession) async throws {
-        let first = submissionPreviews?.first?.sid
+    private func refreshOldestFirstSubmissionPreviews(_ session: any FASession) async throws -> Int? {
+        guard let first = submissionPreviews?.first, let last = submissionPreviews?.last else {
+            try await loadFirstOldestFirstSubmissionPreviews(session)
+            return nil
+        }
         // A main-actor task, as the session isn't Sendable.
-        let older = first.map { first in
-            Task { () -> [FASubmissionPreview] in
-                do {
-                    return try await session.submissionPreviews(from: first, order: .newestFirst)
-                        .filter { $0.sid < first }.reversed()
-                } catch {
-                    if !isCancellationError(error) {
-                        logger.error("Fetching the submissions older than \(first) failed: \(error)")
-                    }
-                    return []
-                }
+        let newer = feedReachedEnd ? Task { try await newerSubmissionPreviews(than: last, session) } : nil
+        defer { newer?.cancel() }
+        var older: [FASubmissionPreview] = []
+        do {
+            older = try await session.submissionPreviews(from: first.sid, order: .newestFirst)
+                .filter { $0.sid < first.sid }.reversed()
+        } catch {
+            if !isCancellationError(error) {
+                logger.error("Fetching the submissions older than \(first.sid) failed: \(error)")
             }
         }
-        defer { older?.cancel() }
-        let from = first ?? firstFeedPosition
+        let newerPage = await withTaskCancellationHandler { await newer?.result } onCancel: { newer?.cancel() }
+        try Task.checkCancellation()
+        guard feedOrder == .oldestFirst, let current = submissionPreviews else { return nil }
+        lastSubmissionPreviewsFetchDate = Date()
+        let prepended = older.unhidden(by: submissionDeletion)
+        submissionPreviews = OrderedSet(prepended).appending(contentsOf: current)
+        if let newerPage {
+            appendSubmissionPreviews(try newerPage.get(), after: last, now: .now)
+        }
+        return prepended.count
+    }
+
+    private func loadFirstOldestFirstSubmissionPreviews(_ session: any FASession) async throws {
+        let from = firstFeedPosition
         var rows = try await session.submissionPreviews(from: from, order: .oldestFirst)
         if rows.isEmpty, let from {
             logger.info("Fetching submissions from \(from) and newer gave no result. Falling back to the oldest ones.")
             rows = try await session.submissionPreviews(from: nil, order: .oldestFirst)
-        } else if let older {
-            rows = await withTaskCancellationHandler { await older.value } onCancel: { older.cancel() } + rows
         }
-        try Task.checkCancellation()
         guard feedOrder == .oldestFirst else { return }
         lastSubmissionPreviewsFetchDate = Date()
         submissionPreviews = OrderedSet(rows.unhidden(by: submissionDeletion))
@@ -489,9 +494,21 @@ class Model: NotificationsNuker, NotificationsDeleter {
     func loadMoreSubmissionPreviews(now: Date = .now) async throws {
         guard feedOrder == .oldestFirst, let last = submissionPreviews?.last else { return }
         guard Self.shouldAutoRefresh(with: feedReachedEnd ? feedEnd?.date : nil, now: now) else { return }
-        let page = try await getSession().submissionPreviews(from: last.sid, order: .oldestFirst)
-        guard feedOrder == .oldestFirst, let current = submissionPreviews, current.last == last else { return }
-        let newer = page.filter { $0.sid > last.sid }.unhidden(by: submissionDeletion)
+        let newer = try await newerSubmissionPreviews(than: last, getSession())
+        guard feedOrder == .oldestFirst else { return }
+        appendSubmissionPreviews(newer, after: last, now: now)
+    }
+
+    private func newerSubmissionPreviews(
+        than last: FASubmissionPreview, _ session: any FASession
+    ) async throws -> [FASubmissionPreview] {
+        try await session.submissionPreviews(from: last.sid, order: .oldestFirst)
+            .filter { $0.sid > last.sid }
+    }
+
+    private func appendSubmissionPreviews(_ newer: [FASubmissionPreview], after last: FASubmissionPreview, now: Date) {
+        guard let current = submissionPreviews, current.last == last else { return }
+        let newer = newer.unhidden(by: submissionDeletion)
         guard !newer.isEmpty else {
             feedEnd = (last.sid, now)
             return
