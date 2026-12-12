@@ -25,6 +25,7 @@ struct SubmissionsFeedView: View {
     @Environment(Model.self) var model
     @Environment(ErrorStorage.self) var errorStorage
     @State var newSubmissionsCount: Int?
+    @State var newSubmissionsAdjective = "new"
     @State var targetScrollItem: FASubmissionPreview?
     @State var currentViewIsDisplayed = false
     @State var refreshTask: Task<Void, Never>?
@@ -175,8 +176,21 @@ struct SubmissionsFeedView: View {
     private var feedEndFooter: some View {
         ZStack {
             if model.feedReachedEnd {
-                Label("You're all caught up", systemImage: "checkmark.circle")
-                    .foregroundStyle(.secondary)
+                HStack {
+                    Label("You're all caught up", systemImage: "checkmark.circle")
+                        .foregroundStyle(.secondary)
+                    if loadMoreTask != nil {
+                        ProgressView()
+                    } else {
+                        Button {
+                            loadMore(force: true)
+                        } label: {
+                            Image(systemName: "arrow.trianglehead.clockwise.rotate.90")
+                        }
+                        .buttonStyle(.borderless)
+                        .accessibilityLabel("Check for newer submissions")
+                    }
+                }
             } else if loadMoreTask != nil {
                 ProgressView()
             }
@@ -258,7 +272,7 @@ struct SubmissionsFeedView: View {
             }
         }
         .overlay(alignment: .top) {
-            NotificationOverlay(itemCount: $newSubmissionsCount, adjective: model.feedOrder == .newestFirst ? "new" : "older")
+            NotificationOverlay(itemCount: $newSubmissionsCount, adjective: newSubmissionsAdjective)
                 .offset(y: Self.badgeOffset)
         }
         // Only Android stages a deletion (see `onDelete`).
@@ -440,11 +454,14 @@ extension SubmissionsFeedView {
         }
     }
     
-    private func loadMore() {
+    private func loadMore(force: Bool = false) {
         guard loadMoreTask == nil else { return }
         loadMoreTask = Task {
             await storeLocalizedError(in: errorStorage, action: "Submissions Refresh", webBrowserURL: FAURLs.submissionsUrl) {
-                try await model.loadMoreSubmissionPreviews()
+                let count = try await model.loadMoreSubmissionPreviews(force: force)
+                guard force, let count else { return }
+                newSubmissionsAdjective = "newer"
+                newSubmissionsCount = count
             }
             loadMoreTask = nil
         }
@@ -454,6 +471,7 @@ extension SubmissionsFeedView {
         let order = model.feedOrder
         guard let count = try await model.fetchSubmissionPreviews(), model.feedOrder == order else { return }
         // Not `withAnimation`: it marks the whole Compose frame on SkipUI.
+        newSubmissionsAdjective = order == .newestFirst ? "new" : "older"
         newSubmissionsCount = count
     }
 }

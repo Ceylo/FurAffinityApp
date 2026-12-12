@@ -411,6 +411,21 @@ struct ModelOldestFirstFeedTests {
         #expect(model.submissionPreviews?.map(\.sid) == [1, 2, 3, 4])
     }
 
+    @Test func oldestFirst_forcedLoadMoreAtTheEndAsksWithoutWaiting() async throws {
+        let (model, mock) = try await makeOldestFirstModel([1, 2, 3])
+        let now = Date()
+        #expect(try await model.loadMoreSubmissionPreviews(now: now) == 0)
+        let requests = mock.submissionPreviewsRequests.count
+
+        #expect(try await model.loadMoreSubmissionPreviews(now: now.addingTimeInterval(60), force: true) == 0)
+        #expect(mock.submissionPreviewsRequests.count == requests + 1)
+
+        mock.mockSubmissionPreviews.append(contentsOf: [makeSubmission(4), makeSubmission(5)])
+        #expect(try await model.loadMoreSubmissionPreviews(now: now.addingTimeInterval(120), force: true) == 2)
+        #expect(model.submissionPreviews?.map(\.sid) == [1, 2, 3, 4, 5])
+        #expect(!model.feedReachedEnd)
+    }
+
     @Test func oldestFirst_refreshOnlyAsksForTheOlderRowsBeforeTheEnd() async throws {
         let (model, mock) = try await makeOldestFirstModel([1, 2, 3, 4, 5, 6])
         try await model.loadMoreSubmissionPreviews()

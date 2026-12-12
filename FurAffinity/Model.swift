@@ -493,11 +493,12 @@ class Model: NotificationsNuker, NotificationsDeleter {
         submissionPreviews = OrderedSet(rows.unhidden(by: submissionDeletion))
     }
 
-    func loadMoreSubmissionPreviews(now: Date = .now) async throws {
-        guard feedOrder == .oldestFirst, let last = submissionPreviews?.last else { return }
-        guard Self.shouldAutoRefresh(with: feedReachedEnd ? feedEnd?.date : nil, now: now) else { return }
+    @discardableResult
+    func loadMoreSubmissionPreviews(now: Date = .now, force: Bool = false) async throws -> Int? {
+        guard feedOrder == .oldestFirst, let last = submissionPreviews?.last else { return nil }
+        guard force || Self.shouldAutoRefresh(with: feedReachedEnd ? feedEnd?.date : nil, now: now) else { return nil }
         let newer = try await newerSubmissionPreviews(than: last, getSession())
-        appendSubmissionPreviews(newer, after: last, now: now)
+        return appendSubmissionPreviews(newer, after: last, now: now)
     }
 
     private func newerSubmissionPreviews(
@@ -507,14 +508,16 @@ class Model: NotificationsNuker, NotificationsDeleter {
             .filter { $0.sid > last.sid }
     }
 
-    private func appendSubmissionPreviews(_ newer: [FASubmissionPreview], after last: FASubmissionPreview, now: Date) {
-        guard feedOrder == .oldestFirst, let current = submissionPreviews, current.last == last else { return }
+    @discardableResult
+    private func appendSubmissionPreviews(_ newer: [FASubmissionPreview], after last: FASubmissionPreview, now: Date) -> Int? {
+        guard feedOrder == .oldestFirst, let current = submissionPreviews, current.last == last else { return nil }
         let newer = newer.unhidden(by: submissionDeletion)
         guard !newer.isEmpty else {
             feedEnd = (last.sid, now)
-            return
+            return 0
         }
         submissionPreviews = current.appending(contentsOf: newer)
+        return newer.count
     }
     
     func nukeAllSubmissions() async {
