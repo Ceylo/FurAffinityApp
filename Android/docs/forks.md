@@ -3,8 +3,8 @@
 | Fork | Why |
 |---|---|
 | `Ceylo/Defaults` | Android port; `Defaults.defaultSuite` (see [Defaults](shared-sources.md#defaults)) |
-| `Ceylo/skip-ui` | `listRowInsets` (and innermost-wins `listRow*` precedence); resuming an in-flight animation across composition disposal; a `ScrollView` that fills its scrolled axis; `Text(bridgedHTML:…)`; `FlowRow`; a `GeometryReader` composed on the measure pass that still answers intrinsic queries; a draw-phase `ImageHolder`; springs that are springs; `.id` state reset scoped positionally rather than by swapping the state saver; geometry that reports a view's laid-out frame rather than its clipped one; SF Symbol mappings; `.glass`/`.glassProminent` drawn as bordered and `buttonBorderShape`; a button's symbol tinted with the button's content color; `glassEffect` drawn as the M3 floating surface; tab re-tap popping to root, then scrolling to top; a `List` under the status bar when the navigation bar is hidden; a `List` that restores its scroll position by the first visible keyed row and its offset; a plain `List`'s section header pinned below the status bar; no `List` row for an `EmptyView`; a `NavigationLink` in a `List` row drawn untinted; a tab badge's count in `onError`; `Color.material(bridgedRole:)`; `.updatesFrequently` as a polite live region; a sheet that calls its content only while presented and keeps the last one while it animates away; a `ScrollViewReader` proxy that resolves its scroll action when used; a stack insertion that keeps its enter transition when the stack recomposes before it has played; a principal toolbar item in the title's place, and a flexible toolbar spacer that only separates top-bar groups; a `Picker` listed inline in a `Menu`; a filled image cropped by its frame's alignment; a finite `maxWidth` frame clamped to its parent; a primary action kept at the toolbar's trailing edge; menu dividers drawn only between items; `ContentUnavailableView` (upstream has only a stub); `isPresented` for navigation entries and sheets; iOS-parity text layout (HTML line height, `.subheadline` weight, menu text/icon size, menu divider); `textSelection` over `SelectionContainer`; [local notifications posted as iOS posts them](#local-notifications), communication ones as conversations |
-| `Ceylo/skip-fuse-ui` | the Fuse side of each: `listRowInsets`, `ContentUnavailableView`, `Text(html:…)`, `Text.+` (upstream #118), `FlowRow`, `Image(holder:)`, `ButtonBorderShape`, `sheet`/`fullScreenCover` content passed as a builder, a `JavaBackedView` holding a global JNI reference, `glassEffect` bridged to SkipUI's surface, `GlassEffectContainer` bridged as a `Group`, an `AccessibilityTraits()` that doesn't recurse (upstream #132), `Color.material(_:)` for Material color roles SwiftUI has none for, plus `glassEffectUnion`/`glassEffectID`/`AnyTransition.animation`/`.glass`/`.glassProminent` un-`unavailable`d and `controlSize`/`contentShape` as pass-throughs; `#Preview` / `@Previewable` stubs (skiptools/skip#439) and `@Entry`; notification attachment options, categories and actions, `interruptionLevel` and `soundSetting`; the Intents types of a communication notification; `isPresented`; `textSelection` |
+| `Ceylo/skip-ui` | innermost-wins `listRow*` precedence; resuming an in-flight animation across composition disposal; a horizontal `ScrollView` that fills its width; `Text(bridgedHTML:…)`; `FlowRow`; a `GeometryReader` composed on the measure pass that still answers intrinsic queries; a draw-phase `ImageHolder`; springs that are springs; `.id` state reset scoped positionally rather than by swapping the state saver; geometry that reports a view's laid-out frame rather than its clipped one; SF Symbol mappings; `.glass`/`.glassProminent` drawn as bordered and `buttonBorderShape`; a button's symbol tinted with the button's content color; `glassEffect` drawn as the M3 floating surface; tab re-tap popping to root, then scrolling to top; a `List` under the status bar when the navigation bar is hidden; a `List` that restores its scroll position by the first visible keyed row and its offset; a plain `List`'s section header pinned below the status bar; no `List` row for an `EmptyView`; a `NavigationLink` in a `List` row drawn untinted; a tab badge's count in `onError`; `Color.material(bridgedRole:)`; `.updatesFrequently` as a polite live region; a sheet that calls its content only while presented and keeps the last one while it animates away; a stack insertion that keeps its enter transition when the stack recomposes before it has played; a principal toolbar item in the title's place, and a flexible toolbar spacer that only separates top-bar groups; a `Picker` listed inline in a `Menu`; a filled image cropped by its frame's alignment; a finite `maxWidth` frame clamped to its parent; a primary action kept at the toolbar's trailing edge; menu dividers drawn only between items; `ContentUnavailableView` (upstream has only a stub); iOS-parity text layout (HTML line height, `.subheadline` weight, menu text/icon size, menu divider); `textSelection` over `SelectionContainer`; [local notifications posted as iOS posts them](#local-notifications), communication ones as conversations |
+| `Ceylo/skip-fuse-ui` | the Fuse side of each: `ContentUnavailableView`, `Text(html:…)`, `Text.+` (upstream #118), `FlowRow`, `Image(holder:)`, `ButtonBorderShape`, `sheet`/`fullScreenCover` content passed as a builder, a `JavaBackedView` holding a global JNI reference, `glassEffect` bridged to SkipUI's surface, `GlassEffectContainer` bridged as a `Group`, `Color.material(_:)` for Material color roles SwiftUI has none for, plus `glassEffectUnion`/`glassEffectID`/`AnyTransition.animation`/`.glass`/`.glassProminent` un-`unavailable`d and `controlSize`/`contentShape` as pass-throughs; `#Preview` / `@Previewable` stubs (skiptools/skip#439) and `@Entry`; notification attachment options, categories and actions, `interruptionLevel` and `soundSetting`; the Intents types of a communication notification; `textSelection` |
 | `Ceylo/Kingfisher` | Android port: platform guards, a decode seam onto SkipSwiftUI's `UIImage`, a bridgeable SwiftUI layer, a rendered image that comes out of an `ImageHolder` rather than out of the view value, and `KFAnimatedImage` |
 | `Ceylo/skip-foundation` | Android `UserDefaults` storing arrays and dictionaries; `JSONSerialization` keeping characters outside the BMP ([below](#why-skip-foundation-is-forked)) |
 | `Ceylo/skip-web` | dependency identity only: it must name `Ceylo/skip-ui` and `Ceylo/skip-fuse-ui`, no source changes |
@@ -50,12 +50,6 @@ thousands of `Unresolved reference 'sref'` that look like source errors. Recover
 
 Each patch, what it changes and why:
 
-- **`listRowInsets`.** SkipUI hardcodes a 16 dp × 8 dp inset on every row, so rows
-  cannot go full-bleed, and the row renders 32 dp narrower than the width the list
-  reports, so `bestThumbnailUrl(for:)` picks a bucket no row asks for and every
-  prefetch is wasted. The patch threads optional `EdgeInsets` through
-  `ListItemModifier` and un-`unavailable`s `View.listRowInsets` in both repos. Upstream
-  has its own since skip-ui 1.66.5, which replaces this at the next sync.
 - **Innermost `listRow*` wins.** SkipUI kept the first value walking outermost →
   innermost, the opposite of SwiftUI, which gave comment rows an ancestor's 5 dp
   vertical insets outside the view `CommentThreadConnector` draws in, so thread lines
@@ -221,9 +215,8 @@ skip-ui:
   `Navigator.navigateToRoot()` or runs the root's scroll-to-top action. Entry content
   and sheets clear the signal, so nested stacks don't react.
 - **A `List` under the status bar with the bar hidden.** `NavigationStack` clamped the
-  content's top inset to the status bar even with no top bar. Two `List` follow-ons:
-  `scrollTo(id)` stops below the safe-area header, as iOS stops below the content inset,
-  and a list resting at its top is scrolled back to the header that arrives one pass late.
+  content's top inset to the status bar even with no top bar. A list resting at its top
+  is also scrolled back to the header that arrives one pass late.
 - **A `List` restores its scroll position by row key.** `rememberLazyListState` saves
   only an index, so a list composed again after the rows above it changed lands on
   another row. `RenderList` also saves the first visible row's key and re-applies it in
@@ -239,15 +232,9 @@ skip-fuse-ui:
 - **`glassEffect` bridges to SkipUI** with its shape, instead of returning `self`.
 - **`GlassEffectContainer` bridges as a `Group`.** A View with only a `body` is not
   `SkipUIBridging`, so every glass control wrapped in one drew nothing.
-- **`AccessibilityTraits()` no longer recurses** (upstream since 1.19.5, PR #132):
-  `init() { self = [] }` overflowed the stack on any array literal.
 
 ## The other fork patches
 
-- **`isPresented`** was a stub. A pushed entry reads true while on the back stack,
-  covered or not, and false once popped, while it animates out; sheet content reads its
-  binding. Upstream has its own since skip-ui 1.66.5 / skip-fuse-ui 1.20.1, with the same
-  meaning. The music player stops on it (`screens.md` § Stories and music).
 - **`Text(html:)`** hands markup to Compose's own `AnnotatedString.fromHtml`, which is
   how FA's rich text renders. Its decisive advantage: it applies
   **`ParagraphStyle(textAlign)`**, so a `[center]` block and the text around it live in

@@ -73,7 +73,7 @@ val worktreeId = worktree.replace(Regex("[^A-Za-z0-9_]"), "_")
 
 android {
     namespace = group as String
-    compileSdk = libs.versions.android.sdk.compile.get().toInt()
+    compileSdk = 37 // Compose 1.12 requires it. Back to the catalog with skip-unit 1.9.0, which needs skip 1.9.25
     compileOptions {
         sourceCompatibility = JavaVersion.toVersion(libs.versions.jvm.get())
         targetCompatibility = JavaVersion.toVersion(libs.versions.jvm.get())
