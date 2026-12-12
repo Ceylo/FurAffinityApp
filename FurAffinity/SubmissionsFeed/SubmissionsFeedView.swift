@@ -174,25 +174,21 @@ struct SubmissionsFeedView: View {
     }
 
     private var feedEndFooter: some View {
-        ZStack {
+        HStack {
             if model.feedReachedEnd {
-                HStack {
-                    Label("You're all caught up", systemImage: "checkmark.circle")
-                        .foregroundStyle(.secondary)
-                    if loadMoreTask != nil {
-                        ProgressView()
-                    } else {
-                        Button {
-                            loadMore(force: true)
-                        } label: {
-                            Image(systemName: "arrow.trianglehead.clockwise.rotate.90")
-                        }
-                        .buttonStyle(.borderless)
-                        .accessibilityLabel("Check for newer submissions")
-                    }
-                }
-            } else if loadMoreTask != nil {
+                Label("You're all caught up", systemImage: "checkmark.circle")
+                    .foregroundStyle(.secondary)
+            }
+            if loadMoreTask != nil {
                 ProgressView()
+            } else if model.feedReachedEnd {
+                Button {
+                    loadMore(force: true)
+                } label: {
+                    Image(systemName: "arrow.trianglehead.clockwise.rotate.90")
+                }
+                .buttonStyle(.borderless)
+                .accessibilityLabel("Check for newer submissions")
             }
         }
         .frame(maxWidth: .infinity, minHeight: 44)
@@ -460,8 +456,7 @@ extension SubmissionsFeedView {
             await storeLocalizedError(in: errorStorage, action: "Submissions Refresh", webBrowserURL: FAURLs.submissionsUrl) {
                 let count = try await model.loadMoreSubmissionPreviews(force: force)
                 guard force, let count else { return }
-                newSubmissionsAdjective = "newer"
-                newSubmissionsCount = count
+                showSubmissionsOverlay(count, adjective: "newer")
             }
             loadMoreTask = nil
         }
@@ -470,8 +465,12 @@ extension SubmissionsFeedView {
     func fetchSubmissionPreviews() async throws {
         let order = model.feedOrder
         guard let count = try await model.fetchSubmissionPreviews(), model.feedOrder == order else { return }
+        showSubmissionsOverlay(count, adjective: order == .newestFirst ? "new" : "older")
+    }
+
+    private func showSubmissionsOverlay(_ count: Int, adjective: String) {
         // Not `withAnimation`: it marks the whole Compose frame on SkipUI.
-        newSubmissionsAdjective = order == .newestFirst ? "new" : "older"
+        newSubmissionsAdjective = adjective
         newSubmissionsCount = count
     }
 }
