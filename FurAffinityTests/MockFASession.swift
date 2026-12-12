@@ -52,9 +52,11 @@ final class MockFASession: FASession {
 
     private(set) var submissionPreviewsRequests: [(sid: Int?, order: FASubmissionsFeedOrder)] = []
     var oldestFirstPageSize = 72
+    var failingFeedOrder: FASubmissionsFeedOrder?
 
     func submissionPreviews(from sid: Int?, order: FASubmissionsFeedOrder) async throws -> [FASubmissionPreview] {
         submissionPreviewsRequests.append((sid, order))
+        if order == failingFeedOrder { throw URLError(.timedOut) }
         switch order {
         case .newestFirst:
             return Array(

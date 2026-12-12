@@ -480,6 +480,32 @@ struct ModelOldestFirstFeedTests {
         #expect(mock.submissionPreviewsRequests.dropFirst().contains { $0.sid == 5 && $0.order == .newestFirst })
     }
 
+    @Test func oldestFirst_refreshKeepsThePageWhenTheOlderRowsFail() async throws {
+        defer { Defaults[.lastViewedSubmissionID] = nil }
+        let mock = MockFASession(mockSubmissionPreviews: (1...9).map(makeSubmission))
+        mock.oldestFirstPageSize = 3
+        let model = Model(feedOrder: .oldestFirst)
+        Defaults[.lastViewedSubmissionID] = 5
+        try await model.setSession(mock)
+        mock.failingFeedOrder = .newestFirst
+
+        _ = try await model.fetchSubmissionPreviews()
+
+        #expect(model.submissionPreviews?.map(\.sid) == [5, 6, 7])
+    }
+
+    @Test func oldestFirst_reachedEndPastStagedTailRows() async throws {
+        let (model, _) = try await makeOldestFirstModel([1, 2, 3], pageSize: 4)
+        try await model.loadMoreSubmissionPreviews()
+        model.stageSubmissionPreviewsDeletion([model.submissionPreviews!.last!])
+        #expect(!model.feedReachedEnd)
+
+        try await model.loadMoreSubmissionPreviews()
+
+        #expect(model.submissionPreviews?.map(\.sid) == [1, 2])
+        #expect(model.feedReachedEnd)
+    }
+
     @Test func oldestFirst_refreshOnTheOldestPagePrependsNothing() async throws {
         let (model, _) = try await makeOldestFirstModel([1, 2, 3, 4, 5])
         _ = try await model.fetchSubmissionPreviews()

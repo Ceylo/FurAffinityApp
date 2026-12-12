@@ -459,9 +459,16 @@ class Model: NotificationsNuker, NotificationsDeleter {
         let first = submissionPreviews?.first?.sid
         // A main-actor task, as the session isn't Sendable.
         let older = first.map { first in
-            Task {
-                try await session.submissionPreviews(from: first, order: .newestFirst)
-                    .filter { $0.sid < first }.reversed()
+            Task { () -> [FASubmissionPreview] in
+                do {
+                    return try await session.submissionPreviews(from: first, order: .newestFirst)
+                        .filter { $0.sid < first }.reversed()
+                } catch {
+                    if !isCancellationError(error) {
+                        logger.error("Fetching the submissions older than \(first) failed: \(error)")
+                    }
+                    return []
+                }
             }
         }
         defer { older?.cancel() }
@@ -471,8 +478,9 @@ class Model: NotificationsNuker, NotificationsDeleter {
             logger.info("Fetching submissions from \(from) and newer gave no result. Falling back to the oldest ones.")
             rows = try await session.submissionPreviews(from: nil, order: .oldestFirst)
         } else if let older {
-            rows = try await older.value + rows
+            rows = await withTaskCancellationHandler { await older.value } onCancel: { older.cancel() } + rows
         }
+        try Task.checkCancellation()
         guard feedOrder == .oldestFirst else { return }
         lastSubmissionPreviewsFetchDate = Date()
         submissionPreviews = OrderedSet(rows.unhidden(by: submissionDeletion))
@@ -483,12 +491,12 @@ class Model: NotificationsNuker, NotificationsDeleter {
         guard Self.shouldAutoRefresh(with: feedReachedEnd ? feedEnd?.date : nil, now: now) else { return }
         let page = try await getSession().submissionPreviews(from: last.sid, order: .oldestFirst)
         guard feedOrder == .oldestFirst, let current = submissionPreviews, current.last == last else { return }
-        let newer = page.filter { $0.sid > last.sid }
+        let newer = page.filter { $0.sid > last.sid }.unhidden(by: submissionDeletion)
         guard !newer.isEmpty else {
             feedEnd = (last.sid, now)
             return
         }
-        submissionPreviews = current.appending(contentsOf: newer.unhidden(by: submissionDeletion))
+        submissionPreviews = current.appending(contentsOf: newer)
     }
     
     func nukeAllSubmissions() async {

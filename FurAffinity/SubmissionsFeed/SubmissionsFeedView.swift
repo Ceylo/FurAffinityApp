@@ -174,11 +174,11 @@ struct SubmissionsFeedView: View {
 
     private var feedEndFooter: some View {
         ZStack {
-            if loadMoreTask != nil {
-                ProgressView()
-            } else if model.feedReachedEnd {
+            if model.feedReachedEnd {
                 Label("No newer submissions", systemImage: "checkmark.circle")
                     .foregroundStyle(.secondary)
+            } else if loadMoreTask != nil {
+                ProgressView()
             }
         }
         .frame(maxWidth: .infinity, minHeight: 44)
@@ -415,11 +415,11 @@ extension SubmissionsFeedView {
     }
     
     /// - Parameter ignoreScrollPosition: When `true`, skip the `reachedTop`
-    ///   guard (resume path only). Safe because `pendingAutorefresh` is only set
+    ///   and order guards (resume path only). Safe because `pendingAutorefresh` is only set
     ///   from a refresh already in flight, which only starts from the top — so
     ///   this can never yank a scrolled-down user.
     func autorefreshIfNeeded(ignoreScrollPosition: Bool = false) {
-        guard model.feedOrder == .newestFirst else { return }
+        guard ignoreScrollPosition || model.feedOrder == .newestFirst else { return }
         logger.info("Feed autorefresh: atTop=\(scrollViewIsAtTop), ignoreScrollPosition=\(ignoreScrollPosition)")
         guard ignoreScrollPosition || scrollViewIsAtTop else {
             return
