@@ -1,5 +1,5 @@
 {
-  "originHash" : "efffc8bef53d443c6aee009051d8851f8eb07645e51b337f692d915e6cdd3eee",
+  "originHash" : "06bdd3ed276ba4b37b577e4b586d02e489a51faadc6fc0223bd69a37a7bb77d8",
   "pins" : [
     {
       "identity" : "cache",
@@ -106,7 +106,7 @@
       "location" : "https://github.com/Ceylo/skip-ui.git",
       "state" : {
         "branch" : "android",
-        "revision" : "609942e65361ea50480ee44629fa39a23419525b"
+        "revision" : "3f3e24e0e275338fee0ab028bb14ce62a58df0dd"
       }
     },
     {
