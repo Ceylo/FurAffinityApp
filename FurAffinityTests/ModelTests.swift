@@ -402,8 +402,10 @@ struct ModelOldestFirstFeedTests {
         try await model.loadMoreSubmissionPreviews(now: now)
         let requests = mock.submissionPreviewsRequests.count
 
+        #expect(!model.loadMoreIsDue(now: now.addingTimeInterval(60)))
         try await model.loadMoreSubmissionPreviews(now: now.addingTimeInterval(60))
         #expect(mock.submissionPreviewsRequests.count == requests)
+        #expect(model.loadMoreIsDue(now: now.addingTimeInterval(16 * 60)))
 
         mock.mockSubmissionPreviews.append(makeSubmission(4))
         try await model.loadMoreSubmissionPreviews(now: now.addingTimeInterval(16 * 60))

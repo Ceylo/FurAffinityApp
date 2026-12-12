@@ -493,10 +493,14 @@ class Model: NotificationsNuker, NotificationsDeleter {
         submissionPreviews = OrderedSet(rows.unhidden(by: submissionDeletion))
     }
 
+    func loadMoreIsDue(now: Date = .now) -> Bool {
+        feedOrder == .oldestFirst && Self.shouldAutoRefresh(with: feedReachedEnd ? feedEnd?.date : nil, now: now)
+    }
+
     @discardableResult
     func loadMoreSubmissionPreviews(now: Date = .now, force: Bool = false) async throws -> Int? {
         guard feedOrder == .oldestFirst, let last = submissionPreviews?.last else { return nil }
-        guard force || Self.shouldAutoRefresh(with: feedReachedEnd ? feedEnd?.date : nil, now: now) else { return nil }
+        guard force || loadMoreIsDue(now: now) else { return nil }
         let newer = try await newerSubmissionPreviews(than: last, getSession())
         return appendSubmissionPreviews(newer, after: last, now: now)
     }

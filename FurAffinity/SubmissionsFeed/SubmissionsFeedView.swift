@@ -194,7 +194,9 @@ struct SubmissionsFeedView: View {
         .frame(maxWidth: .infinity, minHeight: 44)
         .listRowSeparator(.hidden)
         .onAppear {
-            loadMore()
+            if model.loadMoreIsDue() {
+                loadMore()
+            }
         }
     }
 
