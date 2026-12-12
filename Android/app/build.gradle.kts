@@ -97,7 +97,7 @@ android {
 
     defaultConfig {
         minSdk = libs.versions.android.sdk.min.get().toInt()
-        targetSdk = 36 // not the catalog's compileSdk: 37 opts in to Android 17's behavior changes
+        targetSdk = 36
         // skip.tools.skip-build-plugin will automatically use Skip.env properties for:
         // applicationId = ANDROID_APPLICATION_ID ?? PRODUCT_BUNDLE_IDENTIFIER
         // versionCode = CURRENT_PROJECT_VERSION
@@ -200,7 +200,7 @@ android {
 dependencies {
     // Composables as trace sections, with `Scripts/Android/profile.sh trace --compose`.
     // Pinned to the Compose runtime the classpath already resolves.
-    "profileImplementation"("androidx.compose.runtime:runtime-tracing:1.11.2")
+    "profileImplementation"("androidx.compose.runtime:runtime-tracing:1.12.1")
     "profileImplementation"("androidx.tracing:tracing-perfetto-binary:1.0.1")
 }
 
