@@ -129,7 +129,7 @@ the one ABI the release `abiFilters` ships (that alone took 703 s to 339 s).
 
 `assembleRelease` writes `.build/Android/app/outputs/apk/release/app-release.apk`
 — note `.build/`, not `Android/app/build/`; Skip redirects `buildDir` — and the
-script moves it to `out/FurAffinity-<version>-<commit>.apk` (send this;
+script moves it to `out/FurAffinity-<version>-<commit>-Android.apk` (send this;
 `<commit>` is HEAD's short hash, the same as Sentry's `commit` tag). `out/` is
 never wiped, so earlier APKs stay, and the script refuses to start if that exact
 file already exists.
@@ -138,7 +138,7 @@ The build never touches adb unless asked. To try the APK on a running emulator o
 device:
 
 ```
-Scripts/Android/install-apk.sh --start out/FurAffinity-<version>-<commit>.apk   # or: build-release-apk.sh --install
+Scripts/Android/install-apk.sh --start out/FurAffinity-<version>-<commit>-Android.apk   # or: build-release-apk.sh --install
 ```
 
 It reinstalls with `adb install -r -d`, keeping the app's data. A debug build never
