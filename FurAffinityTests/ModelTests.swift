@@ -508,8 +508,9 @@ struct ModelOldestFirstFeedTests {
         try await model.setSession(mock)
         mock.failingFeedOrder = .newestFirst
 
-        _ = try await model.fetchSubmissionPreviews()
+        let prepended = try await model.fetchSubmissionPreviews()
 
+        #expect(prepended == nil)
         #expect(model.submissionPreviews?.map(\.sid) == [5, 6, 7])
     }
 
