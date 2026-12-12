@@ -457,7 +457,6 @@ class Model: NotificationsNuker, NotificationsDeleter {
         }
         // A main-actor task, as the session isn't Sendable.
         let newer = feedReachedEnd ? Task { try await newerSubmissionPreviews(than: last, session) } : nil
-        defer { newer?.cancel() }
         var older: [FASubmissionPreview] = []
         do {
             older = try await session.submissionPreviews(from: first.sid, order: .newestFirst)
@@ -472,7 +471,9 @@ class Model: NotificationsNuker, NotificationsDeleter {
         guard feedOrder == .oldestFirst, let current = submissionPreviews else { return nil }
         lastSubmissionPreviewsFetchDate = Date()
         let prepended = older.unhidden(by: submissionDeletion)
-        submissionPreviews = OrderedSet(prepended).appending(contentsOf: current)
+        if !prepended.isEmpty {
+            submissionPreviews = OrderedSet(prepended).appending(contentsOf: current)
+        }
         if let newerPage {
             appendSubmissionPreviews(try newerPage.get(), after: last, now: .now)
         }
@@ -495,7 +496,6 @@ class Model: NotificationsNuker, NotificationsDeleter {
         guard feedOrder == .oldestFirst, let last = submissionPreviews?.last else { return }
         guard Self.shouldAutoRefresh(with: feedReachedEnd ? feedEnd?.date : nil, now: now) else { return }
         let newer = try await newerSubmissionPreviews(than: last, getSession())
-        guard feedOrder == .oldestFirst else { return }
         appendSubmissionPreviews(newer, after: last, now: now)
     }
 
@@ -507,7 +507,7 @@ class Model: NotificationsNuker, NotificationsDeleter {
     }
 
     private func appendSubmissionPreviews(_ newer: [FASubmissionPreview], after last: FASubmissionPreview, now: Date) {
-        guard let current = submissionPreviews, current.last == last else { return }
+        guard feedOrder == .oldestFirst, let current = submissionPreviews, current.last == last else { return }
         let newer = newer.unhidden(by: submissionDeletion)
         guard !newer.isEmpty else {
             feedEnd = (last.sid, now)
