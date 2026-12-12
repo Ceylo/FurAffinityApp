@@ -148,7 +148,7 @@ even deleting the pin is not enough: SwiftPM trusts `workspace-state.json`'s
 All three have to go together:
 
 ```
-DD=$(xcodebuild -showBuildSettings 2>/dev/null | awk -F'= ' '/ BUILD_DIR =/{print $2}' | sed 's|/Build/Products||')
+DD=$(xcodebuild -scheme FurAffinity -showBuildSettings 2>/dev/null | awk -F'= ' '/ BUILD_DIR =/{print $2}' | sed 's|/Build/Products||')
 # 1. the pin, from FurAffinity.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
 # 2. the dependency's entry in "$DD/SourcePackages/workspace-state.json"
 rm -rf "$DD/SourcePackages/checkouts/<Dep>"          # 3. the checkout
