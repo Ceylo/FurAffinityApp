@@ -25,6 +25,7 @@ struct SubmissionsFeedView: View {
     @Environment(Model.self) var model
     @Environment(ErrorStorage.self) var errorStorage
     @State var newSubmissionsCount: Int?
+    @State var newSubmissionsAdjective = "new"
     @State var targetScrollItem: FASubmissionPreview?
     @State var currentViewIsDisplayed = false
     @State var refreshTask: Task<Void, Never>?
@@ -175,7 +176,7 @@ struct SubmissionsFeedView: View {
     private var feedEndFooter: some View {
         ZStack {
             if model.feedReachedEnd {
-                Label("No newer submissions", systemImage: "checkmark.circle")
+                Label("You're all caught up", systemImage: "checkmark.circle")
                     .foregroundStyle(.secondary)
             } else if loadMoreTask != nil {
                 ProgressView()
@@ -258,7 +259,7 @@ struct SubmissionsFeedView: View {
             }
         }
         .overlay(alignment: .top) {
-            NotificationOverlay(itemCount: $newSubmissionsCount)
+            NotificationOverlay(itemCount: $newSubmissionsCount, adjective: newSubmissionsAdjective)
                 .offset(y: Self.badgeOffset)
         }
         // Only Android stages a deletion (see `onDelete`).
@@ -451,12 +452,11 @@ extension SubmissionsFeedView {
     }
 
     func fetchSubmissionPreviews() async throws {
-        let newSubmissionCount = try await model
-            .fetchSubmissionPreviews()
-        guard model.feedOrder == .newestFirst else { return }
-        
+        let order = model.feedOrder
+        guard let count = try await model.fetchSubmissionPreviews(), model.feedOrder == order else { return }
+        newSubmissionsAdjective = order == .newestFirst ? "new" : "older"
         // Not `withAnimation`: it marks the whole Compose frame on SkipUI.
-        newSubmissionsCount = newSubmissionCount
+        newSubmissionsCount = count
     }
 }
 

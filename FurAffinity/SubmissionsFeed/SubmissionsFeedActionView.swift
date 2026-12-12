@@ -30,8 +30,8 @@ struct SubmissionsFeedActionView: View {
     var body: some View {
         Menu {
             Picker("Order", selection: feedOrder) {
-                Label("Newest First", systemImage: "sparkles").tag(FASubmissionsFeedOrder.newestFirst)
-                Label("Oldest First", systemImage: "hourglass").tag(FASubmissionsFeedOrder.oldestFirst)
+                Label("Newest First", systemImage: "arrow.up").tag(FASubmissionsFeedOrder.newestFirst)
+                Label("Oldest First", systemImage: "arrow.down").tag(FASubmissionsFeedOrder.oldestFirst)
             }
             Button(role: .destructive) {
                 showNukeAlert = true
