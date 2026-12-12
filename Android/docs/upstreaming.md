@@ -3,7 +3,7 @@
 [forks.md](forks.md) records *what* each fork patch does and why. This records how one
 travels back to its origin project, so the forks shrink instead of drifting.
 
-Four dependencies are forked, plus a fifth that exists only to re-point two of the others.
+Ten dependencies are forked, five of them only to re-point the others.
 Patches already sent are listed in [Opened PRs](#opened-prs); everything else below is the
 process to follow when one is sent.
 
@@ -29,8 +29,8 @@ Per patch. "Paired" means the change touches API surface and so needs a matching
 
 | Patch | Goes to | Paired | Note |
 |---|---|---|---|
-| `22e8919` `listRowInsets` | skip-ui + `0d5d47a` | yes | un-`unavailable`s API in both repos |
-| `5110e81` innermost `listRow*` wins | skip-ui | no | drafted as #549 (topic `fix/list-row-innermost-wins`), re-cut on `main` without `insets` (background and separator only), with Robolectric `testInnermostListRowBackgroundWins` and showcase #139 (a Row Modifiers page). iOS 26.5 confirmed innermost-wins for both. #532 edits the same lines; its new comment claims innermost-wins over unchanged outermost-wins code |
+| `22e8919` `listRowInsets` | — | — | nothing to send: upstream has its own since #606 (1.66.5) and skip-fuse-ui #169 (1.19.5); take theirs at the next sync. Theirs holds the *whole row* to 48 dp, where ours held the content to 32 dp, so short rows with small insets grow |
+| `5110e81` innermost `listRow*` wins | skip-ui | no | drafted as #549 (topic `fix/list-row-innermost-wins`), re-cut on `main` without `insets` (background and separator only), with Robolectric `testInnermostListRowBackgroundWins` and showcase #139 (a Row Modifiers page). iOS 26.5 confirmed innermost-wins for both. Conflicts since #606, which states outermost-wins as intended and extends it to `insets`: the PR now has to argue against that, with the iOS evidence, and cover `insets` too |
 | `1b25638` `FlowRow` | skip-ui + `09a3e69` | yes | new container; `Layout` cannot be emulated, so argue the container |
 | `23ac3bd` menu body text + visible divider | skip-ui | no | **split into two PRs** — the text/icon size and the `outlineVariant` divider are separate fixes |
 | `ad375fb` `.subheadline` → `bodyMedium` | skip-ui | no | drafted as #551 (topic `fix/subheadline-body-token`) with `testSubheadlineIsRegularWeight`. Measured on the Text playground: ink per px of width 8.9 → 7.2 (`.body` 7.8, `.headline` 9.7). Side effect review found: `bodyMedium`'s letter spacing is 0.25sp vs 0.1sp, so text can rewrap |
@@ -42,19 +42,19 @@ Per patch. "Paired" means the change touches API surface and so needs a matching
 | `3dcb579` Notes SF Symbol mappings | skip-ui | no | same shape as #525; both forms of the filter symbol map to `FilterList` |
 | `4479648` principal toolbar item in the title slot; flexible top-bar spacer as a fixed gap | skip-ui | no | **two PRs**, one fix each; Robolectric `ToolbarItemsTests`, mutation-checked |
 | `9399636` a button's symbol takes the button's content color | skip-ui | no | fixes upstream #293; no Robolectric test yet: add one before sending |
-| `a1b8842` + `4f1cee3` finite `maxWidth` frame clamped to its parent | skip-ui | no | upstream PR #510 (not ours; fixes #339), cherry-picked; drop it from the fork when #510 merges |
+| `a1b8842` + `4f1cee3` finite `maxWidth` frame clamped to its parent | skip-ui | no | upstream PR #510 (not ours; fixes #339), cherry-picked. Still a draft, untouched since August; #637 (hemb, ready, 2026-12-10) fixes #339 its own way, heights included. Drop ours when either merges |
 | `c8bff3d` `Picker` listed inline in a `Menu` | skip-ui | no | no Robolectric test yet: add one before sending |
 | `001f4ec` tab re-tap pops to root, then scrolls to top | skip-ui | no | Material and iOS parity; adds internal `Navigator.navigateToRoot()` |
-| `ca5fad0` `List` under the status bar with the nav bar hidden | skip-ui | no | bug fix plus its two `List` follow-ons (`scrollTo` offset, late header) |
+| `ca5fad0` `List` under the status bar with the nav bar hidden | skip-ui | no | bug fix plus the late-header follow-on. The other one, the `scrollTo` offset, is upstream's since #622 (1.67.0). Open #642 reworks the hidden bar in the same file |
 | `91826c2` `List` restores its scroll position by row key | skip-ui | no | Robolectric `testListRestoresFirstVisibleRowByKey`, mutation-checked. Upstream, argue it from rows inserted above while away, since the late header is `ca5fad0`'s; `LazyVStack` and the grids keep the index-only restore |
 | `79dfe84` + `23a1be7` `List` returns in place, without sliding | skip-ui | no | two PRs. Robolectric `testListReturnsInPlaceFromItsFirstFrame` and `testLateSafeAreaHeaderDoesNotAnimateListRows`, mutation-checked; the second is a regression of upstream #583. Their harness supplies the status bar, which Robolectric has none of |
 | `88ac81d` `.updatesFrequently` → polite live region | skip-ui | no | sent as #539 (topic `fix/updates-frequently-live-region`). Not VoiceOver's meaning — Apple's trait lets the client *poll*, TalkBack reads every change (a 1 Hz `Text` queued 8 times in 8 s); the PR puts that trade-off first, and keeping the mapping is Ceylo's call. Pitfall, measured: a region that stays mounted while it **animates** out is read again (3–4×); without the animation it isn't, so apply it only while shown, as M3's `SnackbarHost` does. The trait doesn't reach a container's children |
-| `d1905bc` `AccessibilityTraits()` recursion | skip-fuse-ui | no | already upstream as PR #132 (not ours), cherry-picked; drop it from the fork when #132 merges |
+| `d1905bc` `AccessibilityTraits()` recursion | — | — | nothing to send: #132 (not ours) merged 2026-11-26, in 1.19.5; goes at the next sync |
 | `d9ad308` + `15a34f4` `#Preview` / `@Previewable` stubs | skip-fuse-ui | no | fixes skiptools/skip#439 (no maintainer reply since 2025-06). Squash the two; topic branch `feature/preview-macro` is cut from 1.18.2 and names upstream skip-ui. Expect pushback on the from-source swift-syntax build |
-| `bf0c6ad` + `28717f9` HTML via `fromHtml`, with `59f7693` + `de02184` inline views | skip-ui + `30a2abd` | yes | **collides** with #436 on link handling. The only text patch left: #584/#164 render `AttributedString`, #118 `Text + Text` |
+| `bf0c6ad` + `28717f9` HTML via `fromHtml`, with `59f7693` + `de02184` inline views | skip-ui + `30a2abd` | yes | link handling needs an answer first, see [Known collisions](#known-collisions). The only text patch left: #584/#164 render `AttributedString`, #118 `Text + Text` |
 | `5a21355` + `616abc7` `GeometryReader` composes on the measure pass | skip-ui | no | fidelity fix (no blank first frame). Before sending, check whether it causes the intrinsic-measurement crash under a scroll: `BoxWithConstraints` is a `SubcomposeLayout` and the old `Box` was not. Now rebased onto #500's `GeometryReaderState` in fork merge `0a6d781`; `616abc7` repairs that merge, so squash it. Known limit: the first pass, and so an `onAppear` in the content, reads a global origin of (0, 0) |
 | `23154a0` `ImageHolder`, read in the draw phase | skip-ui + `c59b1a7` | yes | new API; its only caller today is the Kingfisher fork (`07f72deb`), so argue it from Coil's `AsyncImagePainter`, not from Kingfisher |
-| `524153a` `.id` resets state positionally | skip-ui | no | no API change; fixes a regression in upstream `4ed8380`/#330. Swapping in a fresh `ComposeStateSaver` strands every `Key` a descendant already saved, and a bridged `@State` then force-unwraps the nil. Argue it as Compose correctness: positional scoping is the documented reset mechanism, and `rememberSaveable`'s own `key` parameter is deprecated precisely for bypassing it. Sent as #550 (draft) |
+| `524153a` `.id` resets state positionally | skip-ui | no | no API change; fixes a regression in upstream `4ed8380`/#330. Swapping in a fresh `ComposeStateSaver` strands every `Key` a descendant already saved, and a bridged `@State` then force-unwraps the nil. Argue it as Compose correctness: positional scoping is the documented reset mechanism, and `rememberSaveable`'s own `key` parameter is deprecated precisely for bypassing it. Sent as #550 (draft), conflicting since #622. skip #768 (1.9.24) now recreates a bridged `@State` whose support restores as null, so the abort may be gone without this patch: reproduce it on skip ≥ 1.9.24 before arguing from the crash |
 | `7ef63a0` geometry reports the laid-out frame, not the clipped one | skip-ui | no | no API change; SwiftUI parity in one helper (`onGloballyPositionedInRoot`). `boundsInRoot()` is `localBoundingBoxOf(this, clipBounds = true)` — an unexamined default since the first `GeometryReader`. Mention the one-argument alternative, `localBoundingBoxOf(this, clipBounds = false)`, and why not: it returns a bounding box, so a rotated node's size would differ, where `positionInRoot()` + `size` is SwiftUI's untransformed frame. Since #500 the *size* half is upstream's own; argue the frame against its `globalFrameReaderObservesMovementAndClipping`, which asserts the clip ([forks.md § After upstream #500](forks.md#after-upstream-500)) |
 | `e844ccd` + `0e97371` + `cca6f8a` a filled image cropped by its frame's alignment | skip-ui | no | squash the three. Robolectric `testFilledImageOverflow*`, mutation-checked (leading/trailing fail without `e844ccd`; the one-axis-frame and overlay cases without `cca6f8a`). Adds the internal `_frameAlignment` environment value |
 | `908239e` `folder` mapping | skip-ui | no | Robolectric `testFolderSymbolMapsToMaterialIcon`; same shape as #548 |
@@ -62,8 +62,9 @@ Per patch. "Paired" means the change touches API surface and so needs a matching
 | `4eee514` + `e9aca04` + `5735e52` `arrow.down` and `arrow.trianglehead.clockwise.rotate.90` mappings | skip-ui | no | squash the three (the first mapped `sparkles`/`hourglass`, the second swaps them for `arrow.down`, the third maps the rotate arrow to `Refresh`). Robolectric `testSymbolsMapToMaterialIcons`; same shape as #548 |
 | `23c140a` + `f524ed4` + `51e3863` image-failure card symbol mappings | skip-ui | no | squash; covered by `testSymbolsMapToMaterialIcons`; same shape as #548 |
 | `f997496` + `2882676` `textSelection` | skip-ui + skip-fuse-ui | yes | un-stubs real API. Robolectric `testSelectableTextKeepsItsSize` / `testUnselectableTextKeepsItsSize` only pin the size; selection itself checked on the emulator. Needs a Showcase row |
-| `e1b64ac` + `d5d0286` `isPresented` for navigation entries and sheets | skip-ui + skip-fuse-ui | yes | un-stubs real API. Robolectric `testPushedViewIsPresentedUntilPopped`, fails without the navigation half. Argue it from Skip freeing `@State` only after GC: without it a destination can't tell a pop from being covered |
-| `bb96c29` primary action trailing-most | skip-ui | no | Robolectric `ToolbarItemsTests.primaryActionStaysTrailingMost`, fails without the patch |
+| `e1b64ac` + `d5d0286` `isPresented` for navigation entries and sheets | — | — | nothing to send: upstream has its own since #607 (1.66.5) and skip-fuse-ui #170 (1.20.1), with the same meaning (true while covered, false once popped); take theirs at the next sync |
+| `ab75bf4` `ScrollViewReader` proxy resolves its action when used | — | — | nothing to send: #630 (1.67.1) does the same, through a weak reference |
+| `bb96c29` primary action trailing-most | skip-ui | no | Robolectric `ToolbarItemsTests.primaryActionStaysTrailingMost`, fails without the patch. Still needed: upstream #625 (1.67.0) pins only `.topBarPinnedTrailing` items, in the same lines |
 | `69b4cb8` menu dividers only between items | skip-ui | no | Robolectric `MenuDividerTests.onlyDividersBetweenItemsAreDrawn`, fails without the patch (100 px vs 97) |
 | `dc39400` + `168d90d` + `5b608cd` local notifications as iOS posts them | skip-ui + skip-fuse-ui | yes | **split into four PRs**: application context, attachments as large icon / big picture (with the options init), immediate post with `setWhen`, `SINGLE_TOP`. Robolectric `NotificationRequestTests` covers the post and the icons |
 | `9edd402`…`a616f6e` + `bd03c7e`…`18ad2d9` notification categories and actions, `interruptionLevel`, attachment store | skip-ui + skip-fuse-ui | yes | squash: the reveal keys of `9edd402`–`cca0169` are gone. Two PRs: the attachment store (iOS semantics, needed by any delayed request), then categories/actions with `interruptionLevel`. Robolectric `testCategoryActionsBecomeButtons`, `testButtonHandsItsResponseToTheDelegate` (presses the real button), `testCategoriesAreSaved`, `testPassiveInterruptionLevelPostsSilently`, `testForegroundButtonIntentIsItsActionsResponse`, `testTapResponseCarriesTheRequestsContent`, `testCustomDismissActionReportsTheDismissal`, `testAttachmentCopyOutlivesTheOriginal` |
@@ -73,7 +74,7 @@ Per patch. "Paired" means the change touches API surface and so needs a matching
 | `6953840` `JSONSerialization` outside the BMP | skip-foundation | no | Robolectric `test_serializeStringOutsideTheBMP`; any Skip app's JSON loses its emoji today |
 | `2b2dc459` + `66eb74df` + `ae0b4f07` Android port | Kingfisher | no | issue first; large parts can never leave the fork |
 | `058eb5d4`, `2296a263`, `07f72deb`, `731194ee` Android first-frame work | Kingfisher | no | part of the port, and depends on skip-ui `23154a0`. `07f72deb` replaces most of the first two. `731194ee` sits on the *target*-cache-hit path; #2572/#2573 rewrote the *original*-cache-hit path beside it, and `239c970b` merged them without touching it |
-| `ad062ce0` Android `KFAnimatedImage` | Kingfisher | no | part of the port: the decode keeps a GIF's bytes on a `UIImage` subclass, and a Kotlin `Modifier.Node` plays them over the holder-drawn first frame, so it depends on skip-ui `23154a0` too |
+| `ad062ce0` + `0b38676b` Android `KFAnimatedImage` | Kingfisher | no | part of the port: the decode keeps a GIF's bytes on a `UIImage` subclass, and a Kotlin `Modifier.Node` plays them over the holder-drawn first frame, so it depends on skip-ui `23154a0` too |
 | `fb0ef04` `Defaults.defaultSuite` | Defaults | no | issue first; re-pitch without the Android rationale |
 | `4c1ad29` drop macros + guards | — | — | fork-only, permanently |
 | `e67bf25` + `4f7ad45` Android `@Default` | — | — | nothing to send: the second commit moved it out of the fork again, so the pair is a no-op against upstream |
@@ -258,6 +259,8 @@ One section: they are always paired.
 - skip-ui's `.github/pull_request_template.md` is required: CLA signed, `swift test` run, and
   "does this need a paired skip-fuse-ui PR" answered. It also asks whether **AI was used**,
   how, and how the change was verified by hand — Ceylo's to answer.
+- **skipstone PRs go to `skiptools/skip`**, under `skipstone/`: the `skiptools/skipstone`
+  repository is archived since November 2026, and PRs left open there can't be merged.
 - **Any change to API surface — including removing an `@available(*, unavailable)` — needs
   the paired fuse-ui PR** plus a Showcase playground. Cross-link all three bodies.
 - `skip-fuse-ui/ADDING_MODIFIERS.md` fixes branch naming (`feature/<x>-modifier`,
@@ -290,11 +293,13 @@ invented.
 Merges arrive in batches around releases — clusters on 2026-06-17, 07-01, 07-17/18, 08-19 —
 so a patch wants to be finished *before* a batch, not just after one. Open as a draft and
 hand it over complete: paired PRs, playground, screenshots, `Verified`. #434 is what an
-*abandoned* draft costs (three months, nothing else wrong with it), which argues for
-finishing fast, not for opening ready.
+*abandoned* draft costs: opened in May 2026, waiting on skip-foundation #122, and closed in
+December because #584 and #597 had landed the same feature. Ours pay it too: `isPresented`
+and `listRowInsets` landed from others before we sent them.
 
-Do not leave a cross-repo dependency dangling — #434 blocks on skip-foundation #122. Once
-Ceylo has marked a PR ready, ping @marcprux after about two weeks of silence; #500's "I think
+Merging is no longer marcprux's alone: piercifani merged most of skip-ui's and
+skip-fuse-ui's November and December PRs, skip-fuse-ui #165 among them. Once
+Ceylo has marked a PR ready, ping one of them after about two weeks of silence; #500's "I think
 this may have fallen through the cracks" is the precedent that worked.
 
 **Expect red CI on the fuse-ui PR** whenever the API surface changes: skip-fuse-ui builds
@@ -303,13 +308,15 @@ in the body so it is not read as a failure.
 
 ### Known collisions
 
-Re-check these before sending the HTML patch (states as of 2026-11-11).
+States as of 2026-12-12.
 
 | PR | Overlaps |
 |---|---|
 | skip-fuse-ui [#118](https://github.com/skiptools/skip-fuse-ui/pull/118) (open) | none now: the fork carries it cherry-picked for the app's `Text + Text`; drop it when it merges |
-| skip-ui [#434](https://github.com/skiptools/skip-ui/pull/434) (draft) | none of ours: real `AttributedString` rendering and `+`, both now upstream through #584/#164 and #453 |
-| skip-ui [#436](https://github.com/skiptools/skip-ui/pull/436) (open) | `bf0c6ad` — rewrites `Text` link handling onto `LinkInteractionListener`, which our HTML path also relies on |
+| skip-ui [#627](https://github.com/skiptools/skip-ui/pull/627) (merged, 1.68.0; replaces #436) | `bf0c6ad` — it keeps `LinkAnnotation`s out of the *visible* text, because Compose's per-link clickable consumes touches and brings back #371 (no parent long press or tap on a link). Our HTML path draws them visibly, so expect that objection |
+| skip-ui [#637](https://github.com/skiptools/skip-ui/pull/637) (open) | `a1b8842` — another fix for #339 |
+| skip-ui [#638](https://github.com/skiptools/skip-ui/pull/638) (open) | `f6c43ef` — scrolls a section's first row below its sticky header, which ours pins below the status bar |
+| skip-ui [#642](https://github.com/skiptools/skip-ui/pull/642) (open) | `ca5fad0` — a hidden navigation bar floats over its content |
 
 ## Kingfisher
 
@@ -389,23 +396,22 @@ result. Read the state with
 
 ## Opened PRs
 
-State is one of draft / opened / merged / rejected / closed, as of 2026-11-11; refresh it with
-`gh pr view <n> -R <repo> --json state,isDraft`.
+State is one of draft / opened / merged / rejected / closed, as of 2026-12-12; refresh it with
+`gh pr view <n> -R <repo> --json state,isDraft,mergeable`. No open PR below has a maintainer's
+review yet.
 
 | PR | Patch | State |
 |---|---|---|
-| skipapp-showcase [#122](https://github.com/skiptools/skipapp-showcase/pull/122) | playground for skip-ui #524 | opened |
-| skipapp-showcase [#123](https://github.com/skiptools/skipapp-showcase/pull/123) | playground rows for skip-ui #525 | opened |
+| skipapp-showcase [#122](https://github.com/skiptools/skipapp-showcase/pull/122) | playground for skip-ui #524 (merged) | opened |
+| skipapp-showcase [#123](https://github.com/skiptools/skipapp-showcase/pull/123) | playground rows for skip-ui #525 (merged) and #548 | opened |
 | skip-ui [#539](https://github.com/skiptools/skip-ui/pull/539) | `88ac81d` | opened |
-| skip-ui [#548](https://github.com/skiptools/skip-ui/pull/548) | `f54f6e8`; rows added to showcase #123 | draft |
-| skip-ui [#549](https://github.com/skiptools/skip-ui/pull/549) | `5110e81`, re-cut without `insets` | draft |
+| skip-ui [#548](https://github.com/skiptools/skip-ui/pull/548) | `f54f6e8`; rows added to showcase #123 | opened; CI red on `SheetPresentationTests.nativeWebViewSurvivesHeightChanges`, which a symbol mapping can't reach |
+| skip-ui [#549](https://github.com/skiptools/skip-ui/pull/549) | `5110e81`, re-cut without `insets` | draft, conflicts with `main` |
 | skipapp-showcase [#139](https://github.com/skiptools/skipapp-showcase/pull/139) | Row Modifiers page for skip-ui #549 | draft |
-| skip-ui [#550](https://github.com/skiptools/skip-ui/pull/550) | `524153a`, reworked in review | draft |
+| skip-ui [#550](https://github.com/skiptools/skip-ui/pull/550) | `524153a`, reworked in review | draft, conflicts with `main` |
 | skip-ui [#551](https://github.com/skiptools/skip-ui/pull/551) | `ad375fb` | draft |
-| actions [#23](https://github.com/skiptools/actions/issues/23) (issue) | the plan every Intel-exit PR links to | opened |
-| skip-ffi [#15](https://github.com/skiptools/skip-ffi/pull/15) | CI: `macos-26` + Ubuntu | opened |
-| skip [#757](https://github.com/skiptools/skip/pull/757) | private `@State`/`@Environment` bridging by name, generator half | opened |
-| skip-fuse-ui [#165](https://github.com/skiptools/skip-fuse-ui/pull/165) | the same, runtime half | opened |
+| actions [#23](https://github.com/skiptools/actions/issues/23) (issue) | the plan every Intel-exit PR links to | opened, [its work done](#leaving-intel-macos-runners) |
+| skip [#757](https://github.com/skiptools/skip/pull/757) | private `@State`/`@Environment` bridging by name, generator half; replaces skipstone #316. The runtime half, skip-fuse-ui #165, merged 2026-12-01 (1.19.5) and does nothing without it | opened; one red `android-ci` job, a corrupt emulator download |
 
 ## CI instabilities
 
@@ -419,34 +425,23 @@ log signature:
 | skipapp-showcase Fuse "Export project": `SkipFFI-product` linked as a static library by three images | every Fuse run 2026-09-27 to 2026-10-19 | skip-ffi lacked the `SKIP_DYNAMIC_LIBRARIES`/`SKIP_BRIDGE` gate the other libraries got | gone since skipapp-showcase #141 (2026-10-19), skip-ffi still 1.2.3; our skip-ffi #14 closed as no longer needed |
 | Network blips in `setup-skip` (tap clone, `skip android sdk install`) and in `skip export`'s package fetch | ~8 | no retries | setup-skip is being rewritten by actions#20: a comment there, not a PR; the export side fits skipstone #283's `runCommand(retryingOn:attempts:)` later |
 | A connected Android test hangs (skip-ui #548: 116 min against 13–22) | 1 | no step timeout in `skip-framework.yml` (job: 180 min) | branch `fix/connected-test-timeout` at 90 min, not sent: the slowest green connected step sampled across nine Skip repos took 50 min (skip-av), so the planned 60 was unsafe, and a timeout only fails a hung job sooner |
+| skip-ui `SheetPresentationTests.nativeWebViewSurvivesHeightChanges` times out on the emulator (#548, 2026-10-19) | 1 | not investigated | — |
 
 Not instabilities: skip-fuse-ui paired PRs compiling against the last skip-ui release
 (structural, see above); Kingfisher's red runs (workflow refused for fork PRs, zero jobs).
 
 ### Leaving Intel macOS runners
 
-Skip's CI defaults to `macos-26-intel`. The plan is actions #23. GitHub's 2025 notice dated the end of
-x86_64 macOS at fall 2027, but `macos-26-intel` shipped since with no end date: argue speed and
-queues, not a deadline. Each PR opens with its purpose and gains, and says where its emulator
-tests run. Findings (2026-10-04), each from a fork run:
+Done upstream as of 2026-12-09: the Skip repositories we fork, skip-ffi and skipstone's CI in
+`skiptools/skip` run on arm macOS, with any emulator tests on `ubuntu-24.04`, and
+`skip-framework.yml` defaults to that split. Homebrew 7.0.19 hurried the end: it broke
+`setup-skip` on `macos-26-intel`. Still worth knowing:
 
 - **No emulator on arm macOS runners.** `HVF error: HV_UNSUPPORTED` on `macos-15` and
-  `macos-26`, API 28 and 34; `emulator -accel-check` says HVF is fine regardless. Emulator work
-  goes to `ubuntu-24.04` (KVM).
-- **Software acceleration may bring the emulator back to arm macOS.** marcprux ran it on
-  `macos-26` with hardware acceleration off, at API 28 (API 35 took over an hour):
-  [actions #23](https://github.com/skiptools/actions/issues/23#issuecomment-6685760871).
-  Not yet rolled into `actions/`; it would make the Ubuntu hand-off below optional.
-- **Intel queues dominate.** skiptools shares one org macOS concurrency pool: Intel jobs waited
-  10–56 min (skip-ffi) and up to 7.9 h (skipstone) to start. Fork runs don't share that pool,
-  so their few-second arm queues predict nothing.
-- **skip-ui has moved** ([#591](https://github.com/skiptools/skip-ui/pull/591), piercifani):
-  everything but the emulator on `macos-26`, the emulator tests on `ubuntu-24.04` through
-  actions #25's `emulator-host-build: transpile`, since its host `swift test` doesn't build on
-  Linux (`no such module 'CoreGraphics'`). 81 min → 16–19 min. skip-fuse-ui hasn't: its host
-  build on Linux fails on duplicate static Skip products.
-- **Fuse doesn't build on Linux** (skipstone `android-ci`): duplicate static products, then a
-  skip-android-bridge compile error with `SKIP_DYNAMIC_LIBRARIES=1`. Hence the `macos-26-intel` leg skipstone #300 kept (it folded our #289 in).
+  `macos-26`, API 28 and 34; `emulator -accel-check` says HVF is fine regardless. marcprux ran
+  it there at API 28 with hardware acceleration off (API 35 took over an hour):
+  [actions #23](https://github.com/skiptools/actions/issues/23#issuecomment-6685760871). Not
+  rolled into `actions/`.
 - Coverage was checked per PR with `~/Development/SkipUpstream/ci-ledger.py OWNER/REPO RUN…`,
   which counts executed tests per step and prints each step's summary sequence. Fork runs need
   a fork-only commit (push trigger, or a caller pointed at `Ceylo/actions@<branch>`): the

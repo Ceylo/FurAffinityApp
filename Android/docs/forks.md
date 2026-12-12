@@ -54,7 +54,8 @@ Each patch, what it changes and why:
   cannot go full-bleed, and the row renders 32 dp narrower than the width the list
   reports, so `bestThumbnailUrl(for:)` picks a bucket no row asks for and every
   prefetch is wasted. The patch threads optional `EdgeInsets` through
-  `ListItemModifier` and un-`unavailable`s `View.listRowInsets` in both repos.
+  `ListItemModifier` and un-`unavailable`s `View.listRowInsets` in both repos. Upstream
+  has its own since skip-ui 1.66.5, which replaces this at the next sync.
 - **Innermost `listRow*` wins.** SkipUI kept the first value walking outermost →
   innermost, the opposite of SwiftUI, which gave comment rows an ancestor's 5 dp
   vertical insets outside the view `CommentThreadConnector` draws in, so thread lines
@@ -106,10 +107,10 @@ Each patch, what it changes and why:
 The `.id` crash first came from a tester's Galaxy S25 (360 dp wide), not the 411 dp
 emulator, because at 411 dp every row picks the same thumbnail bucket whatever its
 clipped height. `wm density 480` on the emulator reproduces it, 3/3 in the first scroll
-cycle, and is the regression test for both patches above. Not fixed, and not fixable
-from the fork: after process death a restored `Key` misses its in-memory map the same
-way; it wants a null check in skipstone's generated `syncState`. The app dodges it,
-since a killed process cold-starts through autologin.
+cycle, and is the regression test for both patches above. After process death a
+restored `Key` misses its in-memory map the same way; skip #768 (1.9.24, past the app's
+pin) recreates the missing support in the generated `syncState`. Until then the app
+dodges it, since a killed process cold-starts through autologin.
 
 ### After upstream #500 <a name="after-upstream-500"></a>
 
@@ -238,14 +239,15 @@ skip-fuse-ui:
 - **`glassEffect` bridges to SkipUI** with its shape, instead of returning `self`.
 - **`GlassEffectContainer` bridges as a `Group`.** A View with only a `body` is not
   `SkipUIBridging`, so every glass control wrapped in one drew nothing.
-- **`AccessibilityTraits()` no longer recurses** (cherry-picked from upstream PR #132):
+- **`AccessibilityTraits()` no longer recurses** (upstream since 1.19.5, PR #132):
   `init() { self = [] }` overflowed the stack on any array literal.
 
 ## The other fork patches
 
 - **`isPresented`** was a stub. A pushed entry reads true while on the back stack,
   covered or not, and false once popped, while it animates out; sheet content reads its
-  binding. The music player stops on it (`screens.md` § Stories and music).
+  binding. Upstream has its own since skip-ui 1.66.5 / skip-fuse-ui 1.20.1, with the same
+  meaning. The music player stops on it (`screens.md` § Stories and music).
 - **`Text(html:)`** hands markup to Compose's own `AnnotatedString.fromHtml`, which is
   how FA's rich text renders. Its decisive advantage: it applies
   **`ParagraphStyle(textAlign)`**, so a `[center]` block and the text around it live in
