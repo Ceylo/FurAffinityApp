@@ -184,6 +184,12 @@ android {
         // profileable for simpleperf/Perfetto. See docs/profiling.md.
         create("profile") {
             initWith(getByName("release"))
+            if (System.getenv("SKIP_EXPORT_ARCHS") == "x86_64") {
+                ndk {
+                    abiFilters.clear()
+                    abiFilters += "x86_64"
+                }
+            }
             applicationIdSuffix = ".$worktreeId"
             resValue("string", "app_name", worktree)
             signingConfig = signingConfigs.getByName("debug")

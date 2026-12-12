@@ -22,9 +22,11 @@ makes the PC's emulator a TCP device of **this Mac's** adb server, `127.0.0.1:15
 `adb forward`, LLDB and Gradle work as with a local device. The PC's own adb server
 stays attached to the same adbd without trouble.
 
-Never on the PC, by design: `profile.sh` and `run.sh --profile` (the timings would
-measure the PC), `check-crash-reporting.sh` (it verifies the arm64 build) and
-`start-emulator.sh`.
+Never on the PC, by design: `profile.sh` (the timings would measure the PC),
+`check-crash-reporting.sh` (it verifies the arm64 build) and `start-emulator.sh`.
+`run.sh --profile` goes there only with `--remote`, to check R8-shrunk code: a release
+APK has no x86_64 libraries. R8 renames nothing in it, so a missing keep rule can still
+crash the release APK.
 
 For a stuck or worn-out emulator, use `remote-emulator.sh restart --cold`. It kills the
 emulator over ssh, not through its adb or console: a stuck emulator ignores those, and
