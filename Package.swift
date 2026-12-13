@@ -82,7 +82,7 @@ let package = Package(
         ),
         // The Xcode FurAffinityTests files that build for Android — run them with
         // Scripts/Android/test.sh. No skipstone plugin, so `exclude:` is honoured;
-        // the iOS-only files are listed in Android/docs/build-and-run.md § Test.
+        // why the excluded files stay iOS-only: Android/docs/build-and-run.md § Test.
         .testTarget(
             name: "FurAffinityUITests",
             dependencies: ["FurAffinityUI"],
@@ -91,9 +91,6 @@ let package = Package(
                 "AnimatedImageDecodeTests.swift",
                 "CloudflareChallengeRetryStrategyTests.swift",
                 "ImageDownloadStatusTests.swift",
-                "LoggedInViewTabTests.swift",
-                "MockFASession.swift",
-                "ModelTests.swift",
             ],
             swiftSettings: [.define("FA_SKIP_MODULE")]
         ),

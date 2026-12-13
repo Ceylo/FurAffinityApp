@@ -8,10 +8,21 @@ import FAKit
 import Foundation
 import Testing
 
+#if FA_SKIP_MODULE
+@testable import FurAffinityUI
+#else
 @testable import Fur_Affinity
+#endif
 
 @MainActor
 struct ModelTests {
+    #if FA_SKIP_MODULE
+    init() {
+        // FurAffinityUIRoot sets it at app launch, which a test process never runs.
+        FAAppVersion.override = FAAppVersion.override ?? "0.0"
+    }
+    #endif
+
     // MARK: - Helpers
 
     func makeSubmission(
@@ -406,33 +417,29 @@ struct ModelTests {
         #expect(model.errorStorage.error != nil)
     }
 
+    #if !FA_SKIP_MODULE
     @Test func defaultsWriteFromBackgroundDoesNotCrashModelObservers() async {
         // Model.init runs two @MainActor loops over Defaults.updates (the Defaults
         // library observes the standard suite via KVO). Writing an observed key off the
         // main actor synchronously flushes CFPrefs KVO on that thread; before the fix
         // this entered the main-actor observer off-main and aborted the process via the
         // executor-isolation assertion.
-        //
-        // The key is written through raw UserDefaults (rather than the Defaults API) so
-        // the test target doesn't need to link the Defaults package — Defaults observes
-        // the same KVO either way. Name must match
-        // Defaults.Keys.latestSubmissionNotificationID in UserDefaultKeys.swift.
-        let keyName = "latestSubmissionNotificationID"
-        let defaults = UserDefaults.standard
+        let key = Defaults.Keys.latestSubmissionNotificationID
         let model = Model(feedOrder: .newestFirst)
-        let original = defaults.object(forKey: keyName)
-        defer { defaults.set(original, forKey: keyName) }
+        let original = key.suite.object(forKey: key.name)
+        defer { key.suite.set(original, forKey: key.name) }
 
         // Off-main write with a guaranteed-changed value so KVO actually fires.
         let newValue = (original as? Int ?? 0) &+ 1
         await Task.detached {
-            UserDefaults.standard.set(newValue, forKey: keyName)
+            key.suite.set(newValue, forKey: key.name)
         }.value
 
         // Keep observers alive across the write. Reaching here without aborting
         // means the event was delivered safely on the main actor.
         withExtendedLifetime(model) {}
     }
+    #endif
 
     // MARK: - FA+ invitation
 }

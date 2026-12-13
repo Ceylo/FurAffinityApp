@@ -13,22 +13,14 @@ import FAKit
 struct LoggedInView: View {
     @Environment(Model.self) private var model
     @Environment(NotificationCoordinator.self) private var notificationCoordinator
-    @State private var selectedTab: Tab = .submissions
+    @State private var selectedTab: AppTab = .submissions
     @State private var navigationStream = NavigationStream()
     @State private var submissionsNavigationStack = NavigationPath()
     @State private var notesNavigationStack = NavigationPath()
     @State private var notificationsNavigationStack = NavigationPath()
     @State private var userpageNavigationStack = NavigationPath()
 
-    enum Tab {
-        case submissions
-        case notes
-        case notifications
-        case userpage
-        case settings
-    }
-    
-    private func append(_ target: FATarget, to tab: Tab) {
+    private func append(_ target: FATarget, to tab: AppTab) {
         switch tab {
         case .submissions:
             submissionsNavigationStack.append(target)
@@ -49,9 +41,9 @@ struct LoggedInView: View {
 
     /// Navigates to a target coming from a notification tap. Unlike
     /// `handleTarget`, this works from any tab (including Settings) because
-    /// `Tab.forDeepLink(current:)` never yields `.settings`.
+    /// `AppTab.forDeepLink(current:)` never yields `.settings`.
     private func navigate(to target: FATarget) {
-        let tab = Tab.forDeepLink(current: selectedTab)
+        let tab = AppTab.forDeepLink(current: selectedTab)
         selectedTab = tab
         append(target, to: tab)
     }
@@ -77,7 +69,7 @@ struct LoggedInView: View {
                     .tabItem {
                         Label("Submissions", systemImage: "rectangle.grid.2x2")
                     }
-                    .tag(Tab.submissions)
+                    .tag(AppTab.submissions)
                     
                     NavigationStack(path: $notesNavigationStack) {
                         RemoteNotesView()
@@ -89,7 +81,7 @@ struct LoggedInView: View {
                     .tabItem {
                         Label("Notes", systemImage: "message")
                     }
-                    .tag(Tab.notes)
+                    .tag(AppTab.notes)
                     
                     NavigationStack(path: $notificationsNavigationStack) {
                         RemoteNotificationsView()
@@ -101,7 +93,7 @@ struct LoggedInView: View {
                     .tabItem {
                         Label("Notifications", systemImage: "bell")
                     }
-                    .tag(Tab.notifications)
+                    .tag(AppTab.notifications)
                     
                     NavigationStack(path: $userpageNavigationStack) {
                         CurrentUserView()
@@ -112,7 +104,7 @@ struct LoggedInView: View {
                     .tabItem {
                         Label("Profile", systemImage: "person.crop.circle")
                     }
-                    .tag(Tab.userpage)
+                    .tag(AppTab.userpage)
                 }
                 
                 SettingsView()
@@ -120,7 +112,7 @@ struct LoggedInView: View {
                     .tabItem {
                         Label("Settings", systemImage: "slider.horizontal.3")
                     }
-                    .tag(Tab.settings)
+                    .tag(AppTab.settings)
             }
             ErrorDisplay()
         }
@@ -155,15 +147,6 @@ struct LoggedInView: View {
             await model.autorefreshIfNeeded()
         }
         .backgroundRefreshLifecycle()
-    }
-}
-
-extension LoggedInView.Tab {
-    /// The tab a notification deep link should open in: the currently selected
-    /// tab is kept, unless it's `.settings` (which has no navigation stack), in
-    /// which case the link opens in `.notifications`. Never returns `.settings`.
-    static func forDeepLink(current: LoggedInView.Tab) -> LoggedInView.Tab {
-        current == .settings ? .notifications : current
     }
 }
 

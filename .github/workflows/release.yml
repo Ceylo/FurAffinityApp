@@ -87,7 +87,7 @@ jobs:
           [ -n "${SENTRY_AUTH_TOKEN}" ] || { echo "::error::SENTRY_AUTH_TOKEN is not set"; exit 1; }
           git_hash=$(git rev-parse --short "$GITHUB_SHA")
           fsfriendly_git_ref=$(echo "${GITHUB_REF_NAME}" | tr '/' '-')
-          qualified_app_name="FurAffinity-${fsfriendly_git_ref}-${git_hash}"
+          qualified_app_name="FurAffinity-${fsfriendly_git_ref}-${git_hash}-iOS"
           archive_path=$(pwd)/${qualified_app_name}.xcarchive
           xcodebuild -disableAutomaticPackageResolution -scheme FurAffinity -destination generic/platform=iOS -configuration Release archive -archivePath "${archive_path}"
           mkdir Payload
