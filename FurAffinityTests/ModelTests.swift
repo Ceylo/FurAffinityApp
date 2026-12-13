@@ -14,15 +14,8 @@ import Testing
 @testable import Fur_Affinity
 #endif
 
-@MainActor
+@MainActor @Suite(.exclusiveDefaults)
 struct ModelTests {
-    #if FA_SKIP_MODULE
-    init() {
-        // FurAffinityUIRoot sets it at app launch, which a test process never runs.
-        FAAppVersion.override = FAAppVersion.override ?? "0.0"
-    }
-    #endif
-
     // MARK: - Helpers
 
     func makeSubmission(
@@ -440,18 +433,14 @@ struct ModelTests {
         withExtendedLifetime(model) {}
     }
     #endif
-
-    // MARK: - FA+ invitation
 }
 
-@MainActor @Suite(.serialized)
+@MainActor @Suite(.exclusiveDefaults)
 struct ModelOldestFirstFeedTests {
     private func makeSubmission(_ id: Int) -> FASubmissionPreview {
         ModelTests().makeSubmission(id: id)
     }
 
-    /// Passes the order to `init` rather than through Defaults, which the
-    /// suites running in parallel share.
     private func makeOldestFirstModel(
         _ ids: [Int], pageSize: Int = 3
     ) async throws -> (Model, MockFASession) {
@@ -582,7 +571,6 @@ struct ModelOldestFirstFeedTests {
         try await model.loadMoreSubmissionPreviews()
         Defaults[.lastViewedSubmissionID] = 2
 
-        // Only towards the default, which the parallel suites expect to read.
         try await model.setFeedOrder(.newestFirst)
 
         #expect(model.feedOrder == .newestFirst)
@@ -661,7 +649,7 @@ struct ModelOldestFirstFeedTests {
     }
 }
 
-@MainActor @Suite(.serialized)
+@MainActor @Suite(.exclusiveDefaults)
 struct ModelFAPlusTests {
     @Test func checkFAPlus_invitesThenStaysQuietAfterDismissal() async throws {
         let keys: [Defaults.Keys] = [.faPlusFirstLaunch, .faPlusLastCheck, .faPlusLastStatus,

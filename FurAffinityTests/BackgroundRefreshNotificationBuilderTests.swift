@@ -686,7 +686,7 @@ struct BackgroundRefreshNotificationBuilderTests {
 
     // MARK: - Preferences
 
-    @Test func applyPreferences_dropsBlockedSubmissions() {
+    @Test(.exclusiveDefaults) func applyPreferences_dropsBlockedSubmissions() {
         let saved = Defaults[.notifySubmissions]
         defer { Defaults[.notifySubmissions] = saved }
         Defaults[.notifySubmissions] = true
@@ -705,7 +705,7 @@ struct BackgroundRefreshNotificationBuilderTests {
 
     // MARK: - Discard on app use
 
-    @Test func discardPendingNotificationQueue_clearsTheQueue() {
+    @Test(.exclusiveDefaults) func discardPendingNotificationQueue_clearsTheQueue() {
         let saved = Defaults[.pendingNotificationQueue]
         defer { Defaults[.pendingNotificationQueue] = saved }
 

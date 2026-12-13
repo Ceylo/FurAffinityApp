@@ -15,7 +15,7 @@ import Defaults
 @testable import Fur_Affinity
 #endif
 
-@Suite(.serialized)
+@Suite(.exclusiveDefaults)
 struct SettingsMigrationTests {
     // Through each key's own suite, not `UserDefaults.standard`: on Android that
     // name is SkipAndroidBridge's JNI-backed store, which a test executable has no

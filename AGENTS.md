@@ -131,6 +131,10 @@ Use `FAImage`/`FAAnimatedImage` (not raw Kingfisher views) — they apply projec
 
 Scheme `FurAffinity` covers `FAKitTests`, `FAPagesTests`, `FurAffinityTests`. Parser tests use HTML fixtures under `FAKit/Tests/*/data/`; update fixtures when changing parser behavior.
 
+Tests that create a `Model` or write `Defaults` share one settings store, so they take
+`.exclusiveDefaults` (`FurAffinityTests/ExclusiveDefaults.swift`), on their suite or on
+each test; on both, they deadlock.
+
 HTML fixtures must **never** be generated or fabricated. Always capture real page source from furaffinity.net in a browser (logged-in, specific account as needed), then save the raw HTML as the fixture file.
 
 ```
