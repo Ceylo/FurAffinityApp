@@ -106,7 +106,7 @@ a challenge on the one the app has is *repairable* rather than a lost draw. See
   its generic placeholder that way, and browsers display it.
 - **The width passed to `prefetchingPreviews` must be the width the row renders at.**
   `bestThumbnailUrl(for:)` snaps to buckets, so a few dp change the URL and void every
-  prefetch. This is what the `listRowInsets` fork is for.
+  prefetch. Hence the feed rows' zero horizontal `listRowInsets`.
 - **The disk cache is Kingfisher's, and so is its policy**: one copy under
   `cache/com.onevcat.Kingfisher.ImageCache.default`, with iOS's
   `.diskCacheExpiration(.days(7...14))` / `.diskCacheAccessExtending(.none)`. The sweep
