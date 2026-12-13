@@ -37,6 +37,7 @@ struct SubmissionsFeedView: View {
     /// Only fed and read on Skip: iOS keeps its status-bar tap instead of the arrow.
     /// Unfenced all the same, like `firstItemIsAtTop`, for skipstone to bridge it.
     @State var scrollToTopReveal = ScrollToTopReveal()
+    @State var readingPosition = ReadingPosition()
     #if !FA_SKIP_MODULE
     @Weak var scrollView: UIScrollView?
     #endif
@@ -44,6 +45,7 @@ struct SubmissionsFeedView: View {
     /// The top slot of the new-submissions badge and the scroll-to-top arrow. 35, not
     /// 40: the badge carries 5pt of transparent shadow inset.
     private static let badgeOffset = 35.0
+    private static let rowInset = 10.0
     
     var noPreview: some View {
         ScrollView {
@@ -111,18 +113,32 @@ struct SubmissionsFeedView: View {
     }
     
     private func followItem(_ preview: FASubmissionPreview, frame: CGRect?, geometry: GeometryProxy) {
-        guard let frame else { return }
-        let listFrame = geometry.frame(in: .global)
-        // A zero-height frame would make both ratios NaN, and `ClosedRange` traps on those.
-        guard listFrame.height > 0 else { return }
-        let itemTop = frame.minY / listFrame.height
-        let itemBottom = frame.maxY / listFrame.height
-        let isActive = (itemTop...itemBottom).contains(0.3)
-        if isActive {
+        let listHeight = Double(geometry.frame(in: .global).height)
+        guard listHeight > 0 else { return }
+        #if FA_SKIP_MODULE
+        let inset = Self.rowInset
+        #else
+        let inset = 0.0
+        #endif
+        let extent = frame.map {
+            (Double($0.minY) - inset) / listHeight...(Double($0.maxY) + inset) / listHeight
+        }
+        if readingPosition.record(id: preview.sid, extent: extent) {
             Defaults[.lastViewedSubmissionID] = preview.sid
         }
     }
-    
+
+    #if FA_SKIP_MODULE
+    /// Rows prepended above the scroll anchor are composed for one frame, report, and get
+    /// saved as the position. The anchor, back where it was, doesn't report again.
+    private func followRecycling(of preview: FASubmissionPreview) {
+        if let activeID = readingPosition.recycle(id: preview.sid),
+           Defaults[.lastViewedSubmissionID] == preview.sid {
+            Defaults[.lastViewedSubmissionID] = activeID
+        }
+    }
+    #endif
+
     /// Skip's stand-in for the scroll position, from the frame reports `followItem`
     /// already receives. The first row's `minY` is the 10 pt `listRowInsets` gap at
     /// rest and goes negative once its top is under the list; the report turns nil when
@@ -166,6 +182,9 @@ struct SubmissionsFeedView: View {
                 scrollToTopReveal.record(id: preview.id, minY: frame.map { Double($0.minY) })
                 #endif
             }
+            #if FA_SKIP_MODULE
+            .onDisappear { followRecycling(of: preview) }
+            #endif
             .overlay {
                 if preview == targetScrollItem {
                     fetchTriggerView(with: preview, scrollProxy: scrollProxy)
@@ -218,7 +237,7 @@ struct SubmissionsFeedView: View {
                         #endif
                     }
                     .listRowSeparator(.hidden)
-                    .listRowInsets(EdgeInsets(top: 10, leading: 0, bottom: 10, trailing: 0))
+                    .listRowInsets(EdgeInsets(top: Self.rowInset, leading: 0, bottom: Self.rowInset, trailing: 0))
                     if model.feedOrder == .oldestFirst {
                         feedEndFooter
                     }
