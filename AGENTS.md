@@ -241,6 +241,8 @@ Android app: PdfBox-Android (story PDFs, `FAPDFTextBridge.kt`).
 
 Use Plan Mode (Shift+Tab) before implementing. Work incrementally with tests.
 - Apply changes in steps. Each step must be complete, tested, and committed before starting the next.
+- Merge a branch into `main` with `git merge --no-ff`, so `main` keeps it as one merge
+  commit. Only a single-commit branch may fast-forward.
 - If using XcodeBuildMCP, use the installed XcodeBuildMCP skill before calling XcodeBuildMCP tools.
 
 @LSP_SETUP.md
