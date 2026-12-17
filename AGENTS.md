@@ -233,10 +233,9 @@ Android app: PdfBox-Android (story PDFs, `FAPDFTextBridge.kt`).
   and its branch; `--orphans` sweeps what worktrees removed without it left, and
   reports what it kept, why, and each branch's storage; it also sweeps the fork
   worktrees in `SkipForks/wt` beside the main checkout.
-- **A bridged view's `@State`/`@Environment` may be `private` in the app, not in FAKit.**
-  The Android build uses a skipstone fork (`SKIPLOCAL`, set by
-  `Scripts/Android/skip-forks.sh`) that finds state properties at runtime; iOS still
-  builds FAKit with the stock skipstone, which rejects a private one. A bridged view
+- **A bridged view's `@State`/`@Environment` may be `private`**, FAKit included: skip
+  1.9.27 bridges a private one by name. When a caller sets it, add an initializer
+  seeding it with `State(initialValue:)` rather than leaving it internal. A bridged view
   or modifier *type* still cannot be private. See `Android/docs/private-state.md`.
 - Prefer existing helpers before adding new wrappers.
 - Tests: use fixture HTML, no live FA requests.

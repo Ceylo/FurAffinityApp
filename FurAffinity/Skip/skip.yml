@@ -4,7 +4,6 @@
 skip:
   mode: 'native'
 
-# AGP above Skip's catalog default; drop once that default reaches it.
 settings:
   contents:
     - block: 'dependencyResolutionManagement'

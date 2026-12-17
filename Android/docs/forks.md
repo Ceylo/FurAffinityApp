@@ -9,23 +9,12 @@
 | `Ceylo/skip-foundation` | Android `UserDefaults` storing arrays and dictionaries; `JSONSerialization` keeping characters outside the BMP ([below](#why-skip-foundation-is-forked)) |
 | `Ceylo/skip-web` | dependency identity only: it must name `Ceylo/skip-ui` and `Ceylo/skip-fuse-ui`, no source changes |
 | `Ceylo/skip-bridge`, `Ceylo/skip-model`, `Ceylo/skip-android-bridge`, `Ceylo/skip-fuse` | dependency identity only, like skip-web: each names the forks above it, so the graph has one `skip-foundation` |
-| `skipstone` (local only, [private-state.md](private-state.md)) | bridges private state: the per-name helpers reach a private property through SkipSwiftUI's by-label lookup (skip #757) |
 
 Which commit is which patch, and where each stands upstream, is the inventory in
 [upstreaming.md](upstreaming.md), along with the gates each project sets for a PR.
 
 All are on an `android` branch, referenced by URL + branch from `Package.swift` (and, for
-Defaults and Kingfisher, the Xcode project too).
-
-**Local forks and skipstone.** `Scripts/Android/skip-forks.sh`, sourced by every script
-that runs Gradle, points `FA_SKIP_FORKS` at a directory of local `skip`, `skip-fuse-ui`,
-`skip-web` and `Kingfisher` checkouts — both manifests then use them by path — and
-`SKIPLOCAL` at a skipstone source checkout, which `skip`'s own manifest builds its
-plugin from instead of the prebuilt binary. `skip` has to come by path too: SwiftPM
-refuses a version-pinned package that depends on an unversioned one. Xcode sets
-neither, so iOS resolves everything from GitHub. Resolving with them set rewrites
-`Package.resolved`; don't commit that diff. Building skipstone from source is slow — see
-[private-state.md](private-state.md#cost-building-skipstone-from-source). While iterating, re-point the root
+Defaults and Kingfisher, the Xcode project too). While iterating, re-point the root
 `Package.swift` at a local clone:
 
 ```
@@ -34,8 +23,8 @@ neither, so iOS resolves everything from GitHub. Resolving with them set rewrite
 
 The clone's directory must carry the repo's name: SwiftPM takes the package identity
 from the last path component. A relative path out of the worktree makes Gradle builds
-skip the [build slot](build-and-run.md#build-slots); an absolute one, like
-`SKIPLOCAL`'s, keeps it. Push to the `android` branch before the step's gate.
+skip the [build slot](build-and-run.md#build-slots); an absolute one keeps it.
+Push to the `android` branch before the step's gate.
 
 The root `Package.resolved` **is** committed (a `!/Package.resolved` negation in
 `.gitignore`), as is the Xcode workspace's copy; only `FAKit/Package.resolved` stays
@@ -113,9 +102,9 @@ The `.id` crash first came from a tester's Galaxy S25 (360 dp wide), not the 411
 emulator, because at 411 dp every row picks the same thumbnail bucket whatever its
 clipped height. `wm density 480` on the emulator reproduces it, 3/3 in the first scroll
 cycle, and is the regression test for both patches above. After process death a
-restored `Key` misses its in-memory map the same way; skip #768 (1.9.24, past the app's
-pin) recreates the missing support in the generated `syncState`. Until then the app
-dodges it, since a killed process cold-starts through autologin.
+restored `Key` misses its in-memory map the same way; skip #768 (1.9.24, in the app since
+1.9.27) recreates the missing support in the generated `syncState`. A killed process
+also cold-starts through autologin, which dodged it before.
 
 ### After upstream #500 <a name="after-upstream-500"></a>
 

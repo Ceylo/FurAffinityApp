@@ -119,7 +119,7 @@ What this changes day to day:
 `build-release-apk.sh`, whose Sentry uploads are path-sensitive), `CI`,
 `BUILT_PRODUCTS_DIR` (Xcode's "Run skip gradle" phase), and a relative
 `.package(path:)` whose package the slot's copy lacks, such as a [local fork
-clone](forks.md) (the build names it; an absolute path, `SKIPLOCAL` included, works).
+clone](forks.md) (the build names it; an absolute path works).
 `skip android build` doesn't go through Gradle, so it never uses a slot. `skip export`
 does; release builds go through `build-release-apk.sh` or `FA_ANDROID_SLOTS=0 skip
 export`. `FA_ANDROID_SLOTS_DIR` moves the slots' parent directory.

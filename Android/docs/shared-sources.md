@@ -200,10 +200,9 @@ compiles it: for Android (`os(Android)` true) and for the Darwin bridge (`os(And
   plugin brings the whole closure.
 - `#if` blocks must contain balanced braces: split an `if/else` into two whole branches
   rather than fencing one arm.
-- `@State`/`@Environment` on a bridged view may be `private` — the skipstone fork finds
-  it at runtime ([private-state.md](private-state.md)) — except in FAKit, which iOS
-  builds with the stock skipstone. A bridged `ViewModifier` struct itself must still not
-  be private. skipstone's bridge calls a *generic* `ViewModifier`'s `body` without the
+- `@State`/`@Environment` on a bridged view may be `private`: skip 1.9.27 finds it by
+  name at runtime ([private-state.md](private-state.md)). A bridged `ViewModifier`
+  struct itself must still not be private. skipstone's bridge calls a *generic* `ViewModifier`'s `body` without the
   `content:` label, so type-erase the generic parameter instead (see
   `ScrollToItemModifier`).
 - **State property wrappers are matched by attribute name.** skipstone emits a bridged
