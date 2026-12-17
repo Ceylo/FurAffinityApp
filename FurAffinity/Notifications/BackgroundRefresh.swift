@@ -208,7 +208,7 @@ enum BackgroundRefreshManager {
                 return (.completed, .skipped(.loggedOut))
             }
             sessionBuilt = true
-            submissions = try await session.submissionPreviews(from: nil)
+            submissions = try await session.submissionPreviews(from: nil, order: .newestFirst)
             notes = try await session.notePreviews(from: .inbox)
             previews = try await session.notificationPreviews()
             endChallengeOutage()

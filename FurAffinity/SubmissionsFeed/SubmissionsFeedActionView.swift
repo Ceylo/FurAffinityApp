@@ -6,13 +6,33 @@
 //
 
 import SwiftUI
+import FAKit
 
 struct SubmissionsFeedActionView: View {
     @Environment(Model.self) private var model
+    @Environment(ErrorStorage.self) private var errorStorage
     @State private var showNukeAlert = false
+
+    private var feedOrder: Binding<FASubmissionsFeedOrder> {
+        Binding {
+            model.feedOrder
+        } set: { order in
+            Task {
+                await storeLocalizedError(
+                    in: errorStorage, action: "Submissions Refresh", webBrowserURL: FAURLs.submissionsUrl
+                ) {
+                    try await model.setFeedOrder(order)
+                }
+            }
+        }
+    }
     
     var body: some View {
         Menu {
+            Picker("Order", selection: feedOrder) {
+                Label("Newest First", systemImage: "arrow.up").tag(FASubmissionsFeedOrder.newestFirst)
+                Label("Oldest First", systemImage: "arrow.down").tag(FASubmissionsFeedOrder.oldestFirst)
+            }
             Button(role: .destructive) {
                 showNukeAlert = true
             } label: {

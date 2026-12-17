@@ -64,7 +64,7 @@ struct HomeView: View {
             session = localSession
         } else {
             session = try await FALoginView.makeSession(
-                source: .submissionsFeed(from: model.firstFeedPosition)
+                source: .submissionsFeed(from: model.firstFeedPosition, order: model.feedOrder)
             )
         }
 

@@ -31,8 +31,7 @@ anchor row now moves for one transient frame, 30–50 ms, where it used to walk 
 the top over ~5 s; see [below](#withanimation-marks-the-whole-frame-process-wide).
 
 Opening a submission and coming back, or switching tabs, returns the feed to the same
-row and offset. Compose saves only an index, and the list's safe-area header arrives a
-pass late, so the feed used to come back one row lower ([forks.md § The feed-gaps
+row and offset, from the first frame drawn ([forks.md § The feed-gaps
 patches](forks.md#the-feed-gaps-patches)).
 
 `ListItemTracking` **runs on Android too**, with no `#if`. It writes
@@ -222,12 +221,10 @@ Link taps never reach `openURL`: Compose hands them to `onLinkTap`, which pushes
 
 ### Scrolling to a deep-linked comment
 
-The shared `scrollToItem` needed two fork fixes: a `ViewModifier`'s `content` used to be
-a JNI *local* reference, so deferring it into the `ScrollViewReader` closure aborted
-("jobject is an invalid JNI transition frame reference"; look for
-`SwiftBackedFunction*.invoke` if it returns), and the proxy now resolves the `List`'s
-scroll action at call time rather than at first composition. The anchor is still
-ignored: SkipUI brings the row to the top, where iOS centres it.
+The shared `scrollToItem` needs a fork fix: a `ViewModifier`'s `content` used to be a JNI
+*local* reference, so deferring it into the `ScrollViewReader` closure aborted ("jobject
+is an invalid JNI transition frame reference"; look for `SwiftBackedFunction*.invoke` if
+it returns).
 
 To reach a deep link without a notification, launch a debug build with `--es faOpenURL
 <url>`; `AndroidRootView` opens it once there is a session:

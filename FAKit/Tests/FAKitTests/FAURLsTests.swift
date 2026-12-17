@@ -10,6 +10,19 @@ import Foundation
 @testable import FAPages
 
 struct FAURLsTests {
+    @Test(arguments: [
+        (FASubmissionsFeedOrder.newestFirst, nil, "new@72"),
+        (.newestFirst, 123, "new~123@72"),
+        (.oldestFirst, nil, "old@72"),
+        (.oldestFirst, 123, "old~123@72"),
+    ] as [(FASubmissionsFeedOrder, Int?, String)])
+    func submissionsUrl(order: FASubmissionsFeedOrder, sid: Int?, last: String) {
+        #expect(
+            FAURLs.submissionsUrl(order: order, from: sid).absoluteString
+                == "https://www.furaffinity.net/msg/submissions/\(last)"
+        )
+    }
+
     @Test("usernameFromUserUrl", arguments: [
         ("https://www.furaffinity.net/", nil),
         ("https://www.furaffinity.net/view/123456/", nil),

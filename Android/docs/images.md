@@ -106,7 +106,7 @@ a challenge on the one the app has is *repairable* rather than a lost draw. See
   its generic placeholder that way, and browsers display it.
 - **The width passed to `prefetchingPreviews` must be the width the row renders at.**
   `bestThumbnailUrl(for:)` snaps to buckets, so a few dp change the URL and void every
-  prefetch. This is what the `listRowInsets` fork is for.
+  prefetch. Hence the feed rows' zero horizontal `listRowInsets`.
 - **The disk cache is Kingfisher's, and so is its policy**: one copy under
   `cache/com.onevcat.Kingfisher.ImageCache.default`, with iOS's
   `.diskCacheExpiration(.days(7...14))` / `.diskCacheAccessExtending(.none)`. The sweep
@@ -177,6 +177,9 @@ Kingfisher's UIKit `AnimatedImageView`; the fork's Android port splits the same 
   frame. The drawable renders its frames on the RenderThread; a frame invalidates the
   draw only, never the composition. The bytes cross JNI to decode the first frame and
   once more, per image, when a view first plays them.
+- **Up to API 29 it decodes from a temp file**, not the bytes: there, hwui's
+  `AnimatedImageThread` reads a byte-array source back through JNI from a thread with
+  no `JNIEnv`, and aborts in `get_env_or_die` (Sentry issue 163911087, Android 9 and 10).
 - It stretches to its frame, as `AnimatedImageView` does, so a frame whose ratio is not
   the image's distorts it on both platforms.
 

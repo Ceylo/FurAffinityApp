@@ -41,12 +41,12 @@ struct OnlineFASessionTests {
         #expect(session.displayUsername == "Furrycount")
         #expect(source.requestCount == 1)
 
-        let previews = try await session.submissionPreviews(from: sid)
+        let previews = try await session.submissionPreviews(from: sid, order: .newestFirst)
         #expect(previews.count == 72)
         #expect(source.requestCount == 1)
 
         // One-shot: the next fetch for the same position goes to the network.
-        _ = try await session.submissionPreviews(from: sid)
+        _ = try await session.submissionPreviews(from: sid, order: .newestFirst)
         #expect(source.requestCount(for: feedUrl) == 2)
     }
 
@@ -62,11 +62,28 @@ struct OnlineFASessionTests {
             cookies: [authCookie], dataSource: source, source: .submissionsFeed(from: sid)
         ).unwrap()
 
-        _ = try await session.submissionPreviews(from: nil)
+        _ = try await session.submissionPreviews(from: nil, order: .newestFirst)
         #expect(source.requestCount(for: FAURLs.latest72SubmissionsUrl) == 1)
         // A mismatch drops the prefetch rather than serving it later.
-        _ = try await session.submissionPreviews(from: sid)
+        _ = try await session.submissionPreviews(from: sid, order: .newestFirst)
         #expect(source.requestCount(for: FAURLs.submissionsUrl(from: sid)) == 2)
+    }
+
+    @Test
+    func feedSource_otherOrderIsFetched() async throws {
+        let sid = 60097041
+        let feed = testData("www.furaffinity.net:msg:submissions-firstpage.html")
+        let oldestFirstUrl = FAURLs.submissionsUrl(order: .oldestFirst, from: sid)
+        let source = MockHTTPDataSource(dataForUrl: [
+            FAURLs.submissionsUrl(from: sid): feed,
+            oldestFirstUrl: feed,
+        ])
+        let session = try await OnlineFASession(
+            cookies: [authCookie], dataSource: source, source: .submissionsFeed(from: sid)
+        ).unwrap()
+
+        _ = try await session.submissionPreviews(from: sid, order: .oldestFirst)
+        #expect(source.requestCount(for: oldestFirstUrl) == 1)
     }
 
     @Test
@@ -124,7 +141,7 @@ struct OnlineFASessionTests {
         let session = try await makeLoggedInSession(extraData: [
             FAURLs.latest72SubmissionsUrl: testData("www.furaffinity.net:msg:submissions-blocked-tag.html")
         ])
-        let previews = try await session.submissionPreviews(from: nil)
+        let previews = try await session.submissionPreviews(from: nil, order: .newestFirst)
         #expect(previews.filter { !$0.blockReasons.isEmpty }.map(\.sid) == [67157955])
         #expect(previews.first { $0.sid == 67157955 }?.blockReasons == [.tags(["streams"])])
     }

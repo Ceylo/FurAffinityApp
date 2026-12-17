@@ -44,10 +44,8 @@ public class OnlineFASession: FASession {
     private let cookies: [HTTPCookie]
     private let dataSource: HTTPDataSource
 
-    /// The feed page the session was established from, if any. The first
-    /// `submissionPreviews(from:)` takes it, and gets it only for the same `sid`.
     private let prefetchLock = NSLock()
-    private var prefetchedFeed: (sid: Int?, previews: [FASubmissionPreview])?
+    private var prefetchedFeed: (url: URL, previews: [FASubmissionPreview])?
 
     public init(
         username: String,
@@ -80,33 +78,31 @@ public class OnlineFASession: FASession {
     }
 
     // MARK: - Submissions feed
-    public func submissionPreviews(from sid: Int?) async throws -> [FASubmissionPreview] {
-        if let prefetched = takePrefetchedFeed(from: sid) {
+    public func submissionPreviews(
+        from sid: Int?, order: FASubmissionsFeedOrder
+    ) async throws -> [FASubmissionPreview] {
+        let url = FAURLs.submissionsUrl(order: order, from: sid)
+        if let prefetched = takePrefetchedFeed(for: url) {
             return prefetched
         }
-        let page = try await Self.submissionsPage(from: sid, cookies: cookies, dataSource: dataSource)
+        let page = try await Self.submissionsPage(at: url, cookies: cookies, dataSource: dataSource)
         return previews(from: page.submissions, label: "submission previews")
     }
 
-    private func takePrefetchedFeed(from sid: Int?) -> [FASubmissionPreview]? {
+    private func takePrefetchedFeed(for url: URL) -> [FASubmissionPreview]? {
         prefetchLock.withLock {
             defer { prefetchedFeed = nil }
-            guard let prefetchedFeed, prefetchedFeed.sid == sid else { return nil }
+            guard let prefetchedFeed, prefetchedFeed.url == url else { return nil }
             logger.info("Serving the submission previews prefetched with the session")
             return prefetchedFeed.previews
         }
     }
 
     private static func submissionsPage(
-        from sid: Int?,
+        at url: URL,
         cookies: [HTTPCookie],
         dataSource: HTTPDataSource
     ) async throws -> FASubmissionsPage {
-        let url = if let sid {
-            FAURLs.submissionsUrl(from: sid)
-        } else {
-            FAURLs.latest72SubmissionsUrl
-        }
         let data = try await dataSource.httpData(from: url, cookies: cookies)
         return try await make(FASubmissionsPage.self, with: data, url: url)
     }
@@ -434,10 +430,7 @@ public class OnlineFASession: FASession {
 public enum FASessionSource: Sendable, Equatable {
     /// The home page, fetched for nothing else.
     case homePage
-    /// The submissions feed from `sid` (nil: the latest), which every logged-in
-    /// page names the user in too. The session keeps the page for the feed's
-    /// first `submissionPreviews(from: sid)`, which then costs no request.
-    case submissionsFeed(from: Int?)
+    case submissionsFeed(from: Int?, order: FASubmissionsFeedOrder = .newestFirst)
 }
 
 extension OnlineFASession {
@@ -460,16 +453,17 @@ extension OnlineFASession {
         }
 
         var user: FALoggedInUser?
-        var feed: (sid: Int?, page: FASubmissionsPage)?
-        if case let .submissionsFeed(sid) = source {
+        var feed: (url: URL, page: FASubmissionsPage)?
+        if case let .submissionsFeed(sid, order) = source {
             // A feed FA changed under the parser must not cost the session: the home
             // page decides, as it did before. Network and challenge errors would only
             // fail again there.
             do {
-                let page = try await Self.submissionsPage(from: sid, cookies: cookies, dataSource: dataSource)
+                let url = FAURLs.submissionsUrl(order: order, from: sid)
+                let page = try await Self.submissionsPage(at: url, cookies: cookies, dataSource: dataSource)
                 if let pageUser = page.loggedInUser {
                     user = pageUser
-                    feed = (sid, page)
+                    feed = (url, page)
                 } else {
                     // Logged out, or a system message: both still parse, as an empty feed.
                     logger.error("The submissions feed names no user; trying the home page")
@@ -494,7 +488,7 @@ extension OnlineFASession {
             dataSource: dataSource
         )
         if let feed {
-            prefetchedFeed = (feed.sid, previews(from: feed.page.submissions, label: "submission previews"))
+            prefetchedFeed = (feed.url, previews(from: feed.page.submissions, label: "submission previews"))
         }
     }
 }

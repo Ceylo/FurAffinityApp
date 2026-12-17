@@ -97,7 +97,7 @@ android {
 
     defaultConfig {
         minSdk = libs.versions.android.sdk.min.get().toInt()
-        targetSdk = libs.versions.android.sdk.compile.get().toInt()
+        targetSdk = 36
         // skip.tools.skip-build-plugin will automatically use Skip.env properties for:
         // applicationId = ANDROID_APPLICATION_ID ?? PRODUCT_BUNDLE_IDENTIFIER
         // versionCode = CURRENT_PROJECT_VERSION
@@ -184,6 +184,12 @@ android {
         // profileable for simpleperf/Perfetto. See docs/profiling.md.
         create("profile") {
             initWith(getByName("release"))
+            if (System.getenv("SKIP_EXPORT_ARCHS") == "x86_64") {
+                ndk {
+                    abiFilters.clear()
+                    abiFilters += "x86_64"
+                }
+            }
             applicationIdSuffix = ".$worktreeId"
             resValue("string", "app_name", worktree)
             signingConfig = signingConfigs.getByName("debug")
@@ -200,7 +206,7 @@ android {
 dependencies {
     // Composables as trace sections, with `Scripts/Android/profile.sh trace --compose`.
     // Pinned to the Compose runtime the classpath already resolves.
-    "profileImplementation"("androidx.compose.runtime:runtime-tracing:1.11.2")
+    "profileImplementation"("androidx.compose.runtime:runtime-tracing:1.12.1")
     "profileImplementation"("androidx.tracing:tracing-perfetto-binary:1.0.1")
 }
 

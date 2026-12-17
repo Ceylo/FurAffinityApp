@@ -4,8 +4,8 @@
 //
 //  What Kingfisher's decode keeps for `KFAnimatedImage` to play — on iOS only, so this
 //  checks upstream's path, not the fork's Android one: that decode builds a Bitmap-backed
-//  `UIImage`, which needs a JVM, and a native test executable has none
-//  (Android/docs/build-and-run.md § Test).
+//  `UIImage`, which needs a JVM. A native test executable has none, and `skip android
+//  test --apk` can't load the Kotlin bridge (Android/docs/build-and-run.md § Test).
 //
 
 import Foundation

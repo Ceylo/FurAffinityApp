@@ -23,16 +23,19 @@ struct SubmissionsFeedView: View {
     @Environment(Model.self) private var model
     @Environment(ErrorStorage.self) private var errorStorage
     @State private var newSubmissionsCount: Int?
+    @State private var newSubmissionsAdjective = "new"
     @State private var targetScrollItem: FASubmissionPreview?
     @State private var currentViewIsDisplayed = false
     @State private var refreshTask: Task<Void, Never>?
     @State private var pendingAutorefresh = false
+    @State private var loadMoreTask: Task<Void, Never>?
     /// Whether the first row's top edge is still visible. Only tracked and read on
     /// Skip, which has no scroll view to ask. See `trackFirstItemTop`.
     @State private var firstItemIsAtTop = true
     /// Only fed and read on Skip: iOS keeps its status-bar tap instead of the arrow.
     /// Unfenced all the same, like `firstItemIsAtTop`, for skipstone to bridge it.
     @State private var scrollToTopReveal = ScrollToTopReveal()
+    @State private var readingPosition = ReadingPosition()
     #if !FA_SKIP_MODULE
     @Weak private var scrollView: UIScrollView?
     #endif
@@ -40,6 +43,7 @@ struct SubmissionsFeedView: View {
     /// The top slot of the new-submissions badge and the scroll-to-top arrow. 35, not
     /// 40: the badge carries 5pt of transparent shadow inset.
     private static let badgeOffset = 35.0
+    private static let rowInset = 10.0
     
     var noPreview: some View {
         ScrollView {
@@ -100,23 +104,39 @@ struct SubmissionsFeedView: View {
             }
             .onDisappear {
                 scrollProxy.scrollTo(targetPreview.id, anchor: .top)
+                // Not once the order switched: the row isn't a position in the new one.
+                guard model.feedOrder == .newestFirst else { return }
                 Defaults[.lastViewedSubmissionID] = targetPreview.sid
             }
     }
     
     private func followItem(_ preview: FASubmissionPreview, frame: CGRect?, geometry: GeometryProxy) {
-        guard let frame else { return }
-        let listFrame = geometry.frame(in: .global)
-        // A zero-height frame would make both ratios NaN, and `ClosedRange` traps on those.
-        guard listFrame.height > 0 else { return }
-        let itemTop = frame.minY / listFrame.height
-        let itemBottom = frame.maxY / listFrame.height
-        let isActive = (itemTop...itemBottom).contains(0.3)
-        if isActive {
+        let listHeight = Double(geometry.frame(in: .global).height)
+        guard listHeight > 0 else { return }
+        #if FA_SKIP_MODULE
+        let inset = Self.rowInset
+        #else
+        let inset = 0.0
+        #endif
+        let extent = frame.map {
+            (Double($0.minY) - inset) / listHeight...(Double($0.maxY) + inset) / listHeight
+        }
+        if readingPosition.record(id: preview.sid, extent: extent) {
             Defaults[.lastViewedSubmissionID] = preview.sid
         }
     }
-    
+
+    #if FA_SKIP_MODULE
+    /// Rows prepended above the scroll anchor are composed for one frame, report, and get
+    /// saved as the position. The anchor, back where it was, doesn't report again.
+    private func followRecycling(of preview: FASubmissionPreview) {
+        if let activeID = readingPosition.recycle(id: preview.sid),
+           Defaults[.lastViewedSubmissionID] == preview.sid {
+            Defaults[.lastViewedSubmissionID] = activeID
+        }
+    }
+    #endif
+
     /// Skip's stand-in for the scroll position, from the frame reports `followItem`
     /// already receives. The first row's `minY` is the 10 pt `listRowInsets` gap at
     /// rest and goes negative once its top is under the list; the report turns nil when
@@ -160,11 +180,41 @@ struct SubmissionsFeedView: View {
                 scrollToTopReveal.record(id: preview.id, minY: frame.map { Double($0.minY) })
                 #endif
             }
+            #if FA_SKIP_MODULE
+            .onDisappear { followRecycling(of: preview) }
+            #endif
             .overlay {
                 if preview == targetScrollItem {
                     fetchTriggerView(with: preview, scrollProxy: scrollProxy)
                 }
             }
+    }
+
+    private var feedEndFooter: some View {
+        HStack(spacing: 20) {
+            if model.feedReachedEnd {
+                Label("You're all caught up", systemImage: "checkmark.circle")
+                    .foregroundStyle(.secondary)
+            }
+            if loadMoreTask != nil {
+                ProgressView()
+            } else if model.feedReachedEnd {
+                Button {
+                    loadMore(force: true)
+                } label: {
+                    Image(systemName: "arrow.trianglehead.clockwise.rotate.90")
+                }
+                .buttonStyle(.borderless)
+                .accessibilityLabel("Check for newer submissions")
+            }
+        }
+        .frame(maxWidth: .infinity, minHeight: 44)
+        .listRowSeparator(.hidden)
+        .onAppear {
+            if model.loadMoreIsDue() {
+                loadMore()
+            }
+        }
     }
 
     private func list(with items: [FASubmissionPreview]) -> some View {
@@ -185,7 +235,10 @@ struct SubmissionsFeedView: View {
                         #endif
                     }
                     .listRowSeparator(.hidden)
-                    .listRowInsets(EdgeInsets(top: 10, leading: 0, bottom: 10, trailing: 0))
+                    .listRowInsets(EdgeInsets(top: Self.rowInset, leading: 0, bottom: Self.rowInset, trailing: 0))
+                    if model.feedOrder == .oldestFirst {
+                        feedEndFooter
+                    }
                 }
                 .applying { list in
                     #if FA_SKIP_MODULE
@@ -234,7 +287,7 @@ struct SubmissionsFeedView: View {
             }
         }
         .overlay(alignment: .top) {
-            NotificationOverlay(itemCount: $newSubmissionsCount)
+            NotificationOverlay(itemCount: $newSubmissionsCount, adjective: newSubmissionsAdjective)
                 .offset(y: Self.badgeOffset)
         }
         // Only Android stages a deletion (see `onDelete`).
@@ -391,10 +444,11 @@ extension SubmissionsFeedView {
     }
     
     /// - Parameter ignoreScrollPosition: When `true`, skip the `reachedTop`
-    ///   guard (resume path only). Safe because `pendingAutorefresh` is only set
+    ///   and order guards (resume path only). Safe because `pendingAutorefresh` is only set
     ///   from a refresh already in flight, which only starts from the top — so
     ///   this can never yank a scrolled-down user.
     func autorefreshIfNeeded(ignoreScrollPosition: Bool = false) {
+        guard ignoreScrollPosition || model.feedOrder == .newestFirst else { return }
         logger.info("Feed autorefresh: atTop=\(scrollViewIsAtTop), ignoreScrollPosition=\(ignoreScrollPosition)")
         guard ignoreScrollPosition || scrollViewIsAtTop else {
             return
@@ -415,12 +469,28 @@ extension SubmissionsFeedView {
         }
     }
     
+    private func loadMore(force: Bool = false) {
+        guard loadMoreTask == nil else { return }
+        loadMoreTask = Task {
+            await storeLocalizedError(in: errorStorage, action: "Submissions Refresh", webBrowserURL: FAURLs.submissionsUrl) {
+                let count = try await model.loadMoreSubmissionPreviews(force: force)
+                guard force, let count else { return }
+                showSubmissionsOverlay(count, adjective: "newer")
+            }
+            loadMoreTask = nil
+        }
+    }
+
     func fetchSubmissionPreviews() async throws {
-        let newSubmissionCount = try await model
-            .fetchSubmissionPreviews()
-        
+        let order = model.feedOrder
+        guard let count = try await model.fetchSubmissionPreviews(), model.feedOrder == order else { return }
+        showSubmissionsOverlay(count, adjective: order == .newestFirst ? "new" : "older")
+    }
+
+    private func showSubmissionsOverlay(_ count: Int, adjective: String) {
         // Not `withAnimation`: it marks the whole Compose frame on SkipUI.
-        newSubmissionsCount = newSubmissionCount
+        newSubmissionsAdjective = adjective
+        newSubmissionsCount = count
     }
 }
 

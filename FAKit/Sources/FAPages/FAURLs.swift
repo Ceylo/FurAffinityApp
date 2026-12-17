@@ -28,9 +28,18 @@ public enum FAURLs {
         string: "https://www.furaffinity.net/msg/submissions/"
     )!
     
-    public static let latest72SubmissionsUrl = submissionsUrl.appending(path: "new@72")
+    public static let latest72SubmissionsUrl = submissionsUrl(order: .newestFirst, from: nil)
     public static func submissionsUrl(from sid: Int) -> URL {
-        submissionsUrl.appending(component: "new~\(sid)@72")
+        submissionsUrl(order: .newestFirst, from: sid)
+    }
+    /// The 72 submissions from `sid` (inclusive) in `order`, or from the start of it.
+    public static func submissionsUrl(order: FASubmissionsFeedOrder, from sid: Int?) -> URL {
+        let direction = switch order {
+        case .newestFirst: "new"
+        case .oldestFirst: "old"
+        }
+        let position = sid.map { "~\($0)" } ?? ""
+        return submissionsUrl.appending(component: "\(direction)\(position)@72")
     }
     
     public static let notesInboxUrl = URL(
@@ -236,4 +245,8 @@ public enum FAURLs {
     public static func journalUrl(jid: Int) -> URL {
         URL(string: "https://www.furaffinity.net/journal/\(jid)/")!
     }
+}
+
+public enum FASubmissionsFeedOrder: String, Sendable {
+    case newestFirst, oldestFirst
 }

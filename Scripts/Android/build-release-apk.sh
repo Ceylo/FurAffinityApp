@@ -10,7 +10,7 @@
 # Usage: Scripts/Android/build-release-apk.sh [--out DIR] [--install] [--keep-stash] [--ci]
 #
 #   --out         directory the APK is added to, default <worktree>/out (never
-#                 wiped); it is named FurAffinity-<version>-<commit>.apk, and an
+#                 wiped); it is named FurAffinity-<version>-<commit>-Android.apk, and an
 #                 existing one is never overwritten
 #   --install     install the result on the running device (install-apk.sh)
 #   --keep-stash  leave the distribution stash applied in the working tree
@@ -125,7 +125,7 @@ XCODE_VERSION="$(sed -nE 's@^[[:space:]]*MARKETING_VERSION = ([^;]+);@\1@p' \
 
 # HEAD, as in the `commit` tag Sentry events carry; `stash apply` does not move it.
 COMMIT="$(git rev-parse --short HEAD)"
-APK="$OUT/FurAffinity-$VERSION-$COMMIT.apk"
+APK="$OUT/FurAffinity-$VERSION-$COMMIT-Android.apk"
 [[ -e "$APK" ]] && die "$APK already exists — move it away or pass another --out"
 
 # --- the distribution stash -------------------------------------------------

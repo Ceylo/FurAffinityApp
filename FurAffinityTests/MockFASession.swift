@@ -6,7 +6,11 @@
 import Foundation
 import FAKit
 
+#if FA_SKIP_MODULE
+@testable import FurAffinityUI
+#else
 @testable import Fur_Affinity
+#endif
 
 @MainActor
 final class MockFASession: FASession {
@@ -53,8 +57,27 @@ final class MockFASession: FASession {
 
     // MARK: - Submissions feed
 
-    func submissionPreviews(from sid: Int?) async throws -> [FASubmissionPreview] {
-        mockSubmissionPreviews
+    private(set) var submissionPreviewsRequests: [(sid: Int?, order: FASubmissionsFeedOrder)] = []
+    var oldestFirstPageSize = 72
+    var failingFeedOrder: FASubmissionsFeedOrder?
+
+    func submissionPreviews(from sid: Int?, order: FASubmissionsFeedOrder) async throws -> [FASubmissionPreview] {
+        submissionPreviewsRequests.append((sid, order))
+        if order == failingFeedOrder { throw URLError(.timedOut) }
+        switch order {
+        case .newestFirst:
+            return Array(
+                mockSubmissionPreviews.sorted(by: >)
+                    .filter { $0.sid <= sid ?? .max }
+                    .prefix(72)
+            )
+        case .oldestFirst:
+            return Array(
+                mockSubmissionPreviews.sorted()
+                    .filter { sid == nil || $0.sid >= sid! }
+                    .prefix(oldestFirstPageSize)
+            )
+        }
     }
 
     func nukeSubmissions() async throws {}

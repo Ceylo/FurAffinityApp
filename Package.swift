@@ -36,8 +36,7 @@ let package = Package(
         // `skip` CLI and the build fails inside a dependency (`AndroidUserDefaults`
         // … "must use a 'required' initializer"). Keep this equal to `skip version`.
         localForks.map { .package(path: "\($0)/skip") } ?? .package(url: "https://github.com/skiptools/skip.git", exact: "1.9.20"),
-        // Forked for `listRowInsets`, `Text(AttributedString)`, `FlowRow` and a few
-        // unavailable-to-passthrough fixes — see Android/docs/forks.md. skip-web is
+        // Why skip-fuse-ui and skip-ui are forked: Android/docs/forks.md. skip-web is
         // forked for its dependency locations alone. One location per package
         // identity: the forks name Ceylo/skip-ui between them, so this manifest must
         // not re-declare it.
@@ -95,7 +94,7 @@ let package = Package(
         ),
         // The Xcode FurAffinityTests files that build for Android — run them with
         // Scripts/Android/test.sh. No skipstone plugin, so `exclude:` is honoured;
-        // the iOS-only files are listed in Android/docs/build-and-run.md § Test.
+        // why the excluded files stay iOS-only: Android/docs/build-and-run.md § Test.
         .testTarget(
             name: "FurAffinityUITests",
             dependencies: ["FurAffinityUI"],
@@ -104,9 +103,6 @@ let package = Package(
                 "AnimatedImageDecodeTests.swift",
                 "CloudflareChallengeRetryStrategyTests.swift",
                 "ImageDownloadStatusTests.swift",
-                "LoggedInViewTabTests.swift",
-                "MockFASession.swift",
-                "ModelTests.swift",
             ],
             swiftSettings: [.define("FA_SKIP_MODULE")]
         ),
