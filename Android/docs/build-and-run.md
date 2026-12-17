@@ -129,10 +129,10 @@ export`. `FA_ANDROID_SLOTS_DIR` moves the slots' parent directory.
 `skip gradle` (and the Xcode `Run skip gradle` phase) runs the `gradle` on `PATH` and
 ignores `gradlew`; Android Studio uses the wrapper. **Keep the two equal**; Skip also
 reads `distributionUrl` from `Android/gradle/wrapper/gradle-wrapper.properties`.
-Skip's version catalog is generated from skip-unit's `skip.yml`, so the AGP Upgrade
-Assistant has nothing of ours to edit: `FurAffinity/Skip/skip.yml` registers
-`android-gradle-plugin` ahead of the default (the first registration wins). Bump it
-there.
+Skip's version catalog is generated from skipstone's built-in defaults
+(`DefaultSkipConfig.swift`, since skip 1.9.27), so the AGP Upgrade Assistant has nothing
+of ours to edit: `FurAffinity/Skip/skip.yml` registers `android-gradle-plugin` ahead of
+the default (the first registration wins). Bump it there.
 
 ### Why settings.gradle.kts writes local.properties
 

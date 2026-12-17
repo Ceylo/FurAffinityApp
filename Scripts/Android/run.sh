@@ -112,7 +112,6 @@ fi
 [[ -n "$ANDROID_TARGET_ARCH" ]] \
     || die "no Swift build for the device's ABI (${ANDROID_TARGET_ABI:-none: is $ANDROID_SERIAL connected?})"
 
-source "$(dirname "${BASH_SOURCE[0]}")/skip-forks.sh"
 TASK=":app:install$(tr '[:lower:]' '[:upper:]' <<< "${VARIANT:0:1}")${VARIANT:1}"
 ( cd "$ROOT/Android" && SKIP_EXPORT_ARCHS="$ANDROID_TARGET_ARCH" ./gradlew "$TASK" "$@" )
 

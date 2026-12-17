@@ -1,5 +1,5 @@
 {
-  "originHash" : "63b70e2eb9de91dd2c64ca6ebb4a70d9c7c9dd1a7de5c2afb878b72962d4fe61",
+  "originHash" : "d760b45e9197544b14294b8320e184d844783b01ee34cc1911b8e43e292e67b2",
   "pins" : [
     {
       "identity" : "cache",
@@ -25,7 +25,7 @@
       "location" : "https://github.com/Ceylo/Kingfisher.git",
       "state" : {
         "branch" : "android",
-        "revision" : "c793a92bb779f7ed27bdccdd0c4676eda9b74d46"
+        "revision" : "ce1033f73f28e3af0b4b0bf405a0030e785b49b2"
       }
     },
     {
@@ -33,8 +33,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/skiptools/skip.git",
       "state" : {
-        "revision" : "9a24b76b0681d8175d86911307494599e2ec47df",
-        "version" : "1.9.20"
+        "revision" : "bfa5ee0d476d9e290577d83b583545da2bb7fea4",
+        "version" : "1.9.27"
       }
     },
     {
@@ -52,7 +52,7 @@
       "location" : "https://github.com/Ceylo/skip-bridge.git",
       "state" : {
         "branch" : "android",
-        "revision" : "ceb9a37b8394b9689b3bc473b50d5d4c91964734"
+        "revision" : "659fb86cd072724093d067c6230a88d4ee512616"
       }
     },
     {
@@ -61,7 +61,7 @@
       "location" : "https://github.com/Ceylo/skip-foundation.git",
       "state" : {
         "branch" : "android",
-        "revision" : "97538ef6971f4843974b601824bde8d9c2f3f1a4"
+        "revision" : "f5f1bbb7f1f81873aad9bfeed145f90700e8dc6d"
       }
     },
     {
@@ -87,8 +87,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/skiptools/skip-lib.git",
       "state" : {
-        "revision" : "f85cb3896c84410fb20f9f921a5ccf3254c21843",
-        "version" : "1.4.4"
+        "revision" : "4374afc47232fadfde5989a8ade458c3c338f3cf",
+        "version" : "1.4.6"
       }
     },
     {
@@ -97,7 +97,7 @@
       "location" : "https://github.com/Ceylo/skip-model.git",
       "state" : {
         "branch" : "android",
-        "revision" : "e294c51e0190ef5b8e9afb09cd151804f6289cd2"
+        "revision" : "5c82b01018cddf7abcac69399fa0dc9bb5e8a7ce"
       }
     },
     {
@@ -106,7 +106,7 @@
       "location" : "https://github.com/Ceylo/skip-ui.git",
       "state" : {
         "branch" : "android",
-        "revision" : "314ffda53c8349e7eead31b0af7b9126f5ae9cb1"
+        "revision" : "35b09b45c8fef6ff5b2276f935dd52c118737131"
       }
     },
     {
@@ -114,8 +114,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/skiptools/skip-unit.git",
       "state" : {
-        "revision" : "fc58e058f3d25675e047a758281c39dba5d52570",
-        "version" : "1.7.2"
+        "revision" : "eb0f36b3b2f1e267686bc2308a42e66884f8493f",
+        "version" : "1.9.1"
       }
     },
     {
