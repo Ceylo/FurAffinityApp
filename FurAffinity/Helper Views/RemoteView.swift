@@ -50,7 +50,7 @@ struct PreviewableRemoteView<Data: Sendable & Equatable, ContentsView: View, Pre
         _ updateHandler: any UpdateHandler<Data>
     ) -> ContentsView
     
-    enum DataState: Equatable {
+    private enum DataState: Equatable {
         case notLoadingYet
         case loading
         case loaded(Data)
@@ -67,11 +67,10 @@ struct PreviewableRemoteView<Data: Sendable & Equatable, ContentsView: View, Pre
             }
         }
     }
-    // Not private: skipstone can't bridge a private @State/@Environment.
-    @State var dataState: DataState = .notLoadingYet
-    @State var showUpdateLoadingView = false
-    @State var activity: NSUserActivity?
-    @Environment(ErrorStorage.self) var errorStorage
+    @State private var dataState: DataState = .notLoadingYet
+    @State private var showUpdateLoadingView = false
+    @State private var activity: NSUserActivity?
+    @Environment(ErrorStorage.self) private var errorStorage
     
     var loadingView: some View {
         VStack(spacing: 20) {

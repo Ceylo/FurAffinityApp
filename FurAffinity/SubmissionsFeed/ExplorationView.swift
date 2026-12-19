@@ -14,8 +14,7 @@ import OrderedCollections
 /// and filters) is edited in the Filters sheet; this screen only renders the
 /// current results and loads the initial page.
 struct ExplorationView: View {
-    // Not private: skipstone can't bridge a private @State/@Environment.
-    @Environment(Model.self) var model
+    @Environment(Model.self) private var model
 
     private var loadMoreRow: some View {
         HStack {

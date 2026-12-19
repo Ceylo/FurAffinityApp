@@ -11,10 +11,9 @@ import FAKit
 struct RemoteUserGalleryLikeView: View {
     var galleryType: GalleryType
     var url: URL
-    // Not private: skipstone can't bridge a private @State/@Environment.
-    @Environment(Model.self) var model
-    @Environment(ErrorStorage.self) var errorStorage
-    @State var modifiedUrl: URL?
+    @Environment(Model.self) private var model
+    @Environment(ErrorStorage.self) private var errorStorage
+    @State private var modifiedUrl: URL?
     
     var body: some View {
         RemoteView(

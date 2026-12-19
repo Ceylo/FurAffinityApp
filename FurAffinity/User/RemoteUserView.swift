@@ -11,10 +11,9 @@ import FAKit
 struct RemoteUserView: View {
     var url: URL
     var previewData: UserPreviewData?
-    // Not private: skipstone can't bridge a private @State/@Environment.
-    @Environment(Model.self) var model
-    @Environment(ErrorStorage.self) var errorStorage
-    @State var description: AttributedString?
+    @Environment(Model.self) private var model
+    @Environment(ErrorStorage.self) private var errorStorage
+    @State private var description: AttributedString?
     
     private func loadUser(from url: URL) async throws -> FAUser {
         let session = try model.session.unwrap()

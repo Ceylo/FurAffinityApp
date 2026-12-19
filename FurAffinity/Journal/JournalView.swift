@@ -13,9 +13,8 @@ struct JournalView: View {
     var replyAction: @MainActor (_ parentCid: Int?, _ reply: CommentReply) async throws -> Void
     var sendNoteAction: (_ destinationUser: String, _ subject: String, _ text: String) async throws -> Void
     
-    // Not private: skipstone can't bridge a private @State/@Environment.
-    @State var replySession: CommentReplySession?
-    @State var noteReplySession: NoteReplySession?
+    @State private var replySession: CommentReplySession?
+    @State private var noteReplySession: NoteReplySession?
     
     var header: some View {
         TitleAuthorHeader(

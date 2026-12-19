@@ -24,15 +24,15 @@ struct SubmissionMainImage: View {
     var allowZoomableSheet = true
     @Binding var fullResolutionMediaFileUrl: URL?
 
-    // All outside every `#if`, none private: skipstone bridges neither a private
-    // `@State` nor one inside a conditional block, and silently never recomposes it.
-    @State var failure: ImageLoadFailure?
-    @State var showZoomableSheet = false
+    // All outside every `#if`: skipstone doesn't bridge a `@State` inside a
+    // conditional block, and silently never recomposes it.
+    @State private var failure: ImageLoadFailure?
+    @State private var showZoomableSheet = false
     /// Set once the viewer would have something to show — differently per platform,
     /// which is what lets the tap gate be shared.
-    @State var canPresentViewer = false
+    @State private var canPresentViewer = false
     /// iOS only: what the viewer sizes itself from.
-    @State var fullResolutionImage: UIImage?
+    @State private var fullResolutionImage: UIImage?
 
     var body: some View {
         Group {

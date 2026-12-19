@@ -11,18 +11,17 @@ import FALogging
 import Defaults
 
 struct SettingsView: View {
-    // Not private: skipstone can't bridge a private @State/@Environment.
-    @Environment(Model.self) var model
-    @Environment(\.openURL) var openURL
-    @State var dumpingLogs = false
+    @Environment(Model.self) private var model
+    @Environment(\.openURL) private var openURL
+    @State private var dumpingLogs = false
 
     @Default(.animateAvatars) private var animateAvatars: Bool
     @Default(.addMessageToSharedItems) private var addMessageToSharedItems: Bool
     @Default(.crashReportingEnabled) private var crashReportingEnabled: Bool
 
-    @State var cachedFileSize = "unknown"
+    @State private var cachedFileSize = "unknown"
 
-    @State var cleaningCache = false
+    @State private var cleaningCache = false
 
     var body: some View {
         NavigationStack {

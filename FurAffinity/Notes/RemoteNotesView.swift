@@ -9,12 +9,11 @@ import SwiftUI
 import FAKit
 
 struct RemoteNotesView: View {
-    // Not private: skipstone can't bridge a private @State/@Environment.
-    @Environment(Model.self) var model
-    @Environment(ErrorStorage.self) var errorStorage
+    @Environment(Model.self) private var model
+    @Environment(ErrorStorage.self) private var errorStorage
     
-    @State var sourceUrl = FAURLs.notesInboxUrl
-    @State var displayedBox: NotesBox = .inbox
+    @State private var sourceUrl = FAURLs.notesInboxUrl
+    @State private var displayedBox: NotesBox = .inbox
     
     var cachedInboxNotePreview: [FANotePreview] {
         model.notePreviews[displayedBox] ?? []

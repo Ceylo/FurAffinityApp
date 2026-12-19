@@ -9,9 +9,9 @@ import SwiftUI
 import FAKit
 
 struct SubmissionsFeedActionView: View {
-    @Environment(Model.self) var model
-    @Environment(ErrorStorage.self) var errorStorage
-    @State var showNukeAlert = false
+    @Environment(Model.self) private var model
+    @Environment(ErrorStorage.self) private var errorStorage
+    @State private var showNukeAlert = false
 
     private var feedOrder: Binding<FASubmissionsFeedOrder> {
         Binding {

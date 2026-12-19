@@ -14,8 +14,7 @@ import FAKit
 /// action float as a pair of round Liquid-Glass buttons over the top-trailing
 /// corner of the list.
 struct SubmissionsTabView: View {
-    // Not private: skipstone can't bridge a private @State/@Environment.
-    @Environment(Model.self) var model
+    @Environment(Model.self) private var model
 
     enum Mode: Hashable, CaseIterable {
         case followed
@@ -37,8 +36,8 @@ struct SubmissionsTabView: View {
         }
     }
 
-    @State var mode: Mode = .followed
-    @State var showingFilters = false
+    @State private var mode: Mode = .followed
+    @State private var showingFilters = false
     // SkipSwiftUI's `Namespace` is unavailable; `glassEffectUnion` is a pass-through there.
     #if !FA_SKIP_MODULE
     @Namespace var namespace

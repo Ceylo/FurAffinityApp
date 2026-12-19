@@ -8,8 +8,7 @@
 import SwiftUI
 
 struct RemoteNotificationsView: View {
-    // Not private: skipstone can't bridge a private @State/@Environment.
-    @Environment(Model.self) var model
+    @Environment(Model.self) private var model
     
     var body: some View {
         Group {

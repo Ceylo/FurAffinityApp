@@ -16,8 +16,7 @@ struct UserView: View {
     var sendNoteAction: (_ destinationUser: String, _ subject: String, _ text: String) async throws -> Void
     
     private let bannerHeight = 100.0
-    // Not private: skipstone can't bridge a private @State/@Environment.
-    @State var noteReplySession: NoteReplySession?
+    @State private var noteReplySession: NoteReplySession?
     
     var banner: some View {
         GeometryReader { geometry in

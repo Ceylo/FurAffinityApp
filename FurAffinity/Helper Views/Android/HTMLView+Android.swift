@@ -20,19 +20,18 @@ import Kingfisher
 import Defaults
 
 struct HTMLView: View {
-    // Not private: skipstone can't bridge a private @State/@Environment.
     // Read out of the carrier here rather than in `body`: `init` still runs on every
     // evaluation of the parent's body, but the walk is O(runs) with nothing built.
     var fragments: [FAHTMLFragment]
-    @Environment(\.openURL) var openURL
-    @Environment(\.navigationStream) var navigationStream
+    @Environment(\.openURL) private var openURL
+    @Environment(\.navigationStream) private var navigationStream
     /// What an image may span, as FA caps `bbcode_img` at the description's width.
-    @State var availableWidth: CGFloat = 0
+    @State private var availableWidth: CGFloat = 0
     /// GIF smilies animate under the same setting as avatars, as on iOS.
     @Default(.animateAvatars) var animateAvatars
     /// Each image's own size, once `FAImage` has loaded it here. Until then it gets
     /// the size an earlier view learned, else a fallback: the text never waits on it.
-    @State var naturalSizes: [URL: Foundation.CGSize] = [:]
+    @State private var naturalSizes: [URL: Foundation.CGSize] = [:]
 
     init(text: AttributedString, initialHeight: CGFloat = 0) {
         self.fragments = text.faHTMLFragments

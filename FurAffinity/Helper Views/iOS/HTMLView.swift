@@ -54,8 +54,7 @@ struct HTMLView: View {
         var animateGIFs: Bool
         var viewWidth: CGFloat
         @Binding var neededHeight: CGFloat
-        // Not private: skipstone can't bridge a private @State/@Environment.
-        @Environment(\.navigationStream) var navigationStream
+        @Environment(\.navigationStream) private var navigationStream
 
         func makeUIView(context: Context) -> GIFOverlayTextView {
             let view = GIFOverlayTextView()

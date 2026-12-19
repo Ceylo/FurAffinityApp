@@ -36,8 +36,7 @@ struct StoryReaderView: View {
         }
     }
 
-    // Not private: skipstone can't bridge a private @State/@Environment.
-    @Environment(\.dismiss) var dismiss
+    @Environment(\.dismiss) private var dismiss
 
     var title: String
     var content: Content

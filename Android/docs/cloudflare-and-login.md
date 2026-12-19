@@ -7,7 +7,7 @@ each one of the general [rules for shared sources](shared-sources.md#rules-for-s
 |---|---|
 | the Liquid Glass button branch | `#if FA_SKIP_MODULE` takes `androidButtons`: `GlassButtonStyle` is unavailable |
 | `ErrorDisplay` | `#if !FA_SKIP_MODULE`; errors reach the user through `AndroidRootView`'s banner |
-| the six `@State`/`@Environment` wrappers | internal, not private |
+| `HomeViewButtonContents` | internal, not private: skipstone can't bridge a private type |
 | `UIApplication.shared.applicationState` | dropped from a log line that already carries `scenePhase` |
 
 `FAKit/Sources/FAKit/Android/FALoginView+Android.swift` substitutes for FAKit's WebKit

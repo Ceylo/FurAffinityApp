@@ -23,6 +23,7 @@ is never described as submitted.
 | `Ceylo/skip-web` | nothing | `64de0f8` — dependency locations only; required today, retires when the two above land |
 | `Ceylo/skip-foundation` | both patches | — |
 | `Ceylo/skip-bridge`, `skip-model`, `skip-android-bridge`, `skip-fuse` | nothing | the `Package.swift` re-point to `Ceylo/skip-foundation`; retire with its patches |
+| `skipstone` (now `skipstone/` in `skiptools/skip`) | nothing left: the by-name generator patch merged as skip #757 (see [skipstone](#skipstone) below) | — |
 
 Per patch. "Paired" means the change touches API surface and so needs a matching
 `skip-fuse-ui` PR *and* a Showcase playground (see [Skip](#skip-ui--skip-fuse-ui) below).
@@ -95,6 +96,8 @@ Per patch. "Paired" means the change touches API surface and so needs a matching
 | `e67bf25` + `4f7ad45` Android `@Default` | — | — | nothing to send: the second commit moved it out of the fork again, so the pair is a no-op against upstream |
 | `cfa7d82`, `64de0f8` fork re-points | — | — | fork-only, and load-bearing: they are what gives skip-ui one location across the graph. They retire with the patches above |
 | `9ed3eca`, `43ffce6`, `a6d70f1`, `b0fc5c2`, and the matching commits in skip-ui, skip-fuse-ui and skip-web | — | — | the same for skip-foundation, in skip-bridge, skip-model, skip-android-bridge and skip-fuse. They retire with the skip-foundation patches |
+| private-state lookup (`BridgedStateProperty<Support>`, `Java_bridgedProperty`) | skip-fuse-ui | yes | a `Mirror` lookup by the property's name, so generated bridge code reaches a `private`/`fileprivate` state or environment property it cannot name. **Merged** as [#165](https://github.com/skiptools/skip-fuse-ui/pull/165) (2026-12-01), released in 1.19.5; its fixture and test shipped commented out, and draft [#199](https://github.com/skiptools/skip-fuse-ui/pull/199) restores them |
+| private-state by-name generation (`KotlinBridgeToKotlinVisitor.swift`) | skip (`skipstone/`) | yes (skip-fuse-ui above) | keeps the per-name bridge and swaps only `$name.box!` for the lookup; `kotlinBridgeStatePrivate` goes away. **Merged** as [skip #757](https://github.com/skiptools/skip/pull/757) (2026-12-14), released in 1.9.27, which the app pins. See [skipstone](#skipstone) |
 
 ## Before any PR
 
@@ -271,6 +274,8 @@ One section: they are always paired.
   reserved, which holds only while none of its code is submitted. Write Showcase playgrounds and
   patches from scratch rather than lifting app code (e.g. `FAKit/RichText/`), and check the
   topic branch's diff for anything derived from it before pushing.
+  The rule is about code only: naming or linking the app in PR text, e.g. as a real-app
+  test, is fine when it helps a reviewer (Ceylo, 2026-09-28).
 - skip-ui's `.github/pull_request_template.md` is required: CLA signed, `swift test` run, and
   "does this need a paired skip-fuse-ui PR" answered. It also asks whether **AI was used**,
   how, and how the change was verified by hand — Ceylo's to answer.
@@ -331,7 +336,77 @@ States as of 2026-12-12.
 | skip-ui [#627](https://github.com/skiptools/skip-ui/pull/627) (merged, 1.68.0; replaces #436) | `bf0c6ad` — it keeps `LinkAnnotation`s out of the *visible* text, because Compose's per-link clickable consumes touches and brings back #371 (no parent long press or tap on a link). Our HTML path draws them visibly, so expect that objection |
 | skip-ui [#637](https://github.com/skiptools/skip-ui/pull/637) (open) | `a1b8842` — another fix for #339 |
 | skip-ui [#638](https://github.com/skiptools/skip-ui/pull/638) (open) | `f6c43ef` — scrolls a section's first row below its sticky header, which ours pins below the status bar |
-| skip-ui [#642](https://github.com/skiptools/skip-ui/pull/642) (open) | `ca5fad0` — a hidden navigation bar floats over its content |
+| skip-ui [#642](https://github.com/skiptools/skip-ui/pull/642) (merged) | `ca5fad0` — a hidden navigation bar floats over its content; the fork's patch now sits on top of it, leaving the top a system-bar edge only when no bar shows |
+
+## skipstone
+
+skiptools/skipstone was archived on 2026-11-11 and now lives under `skipstone/` in
+skiptools/skip, so a generator patch goes to `Ceylo/skip` (topic branches only, no
+`android` branch). The app builds with released skip; nothing of ours is left in it.
+
+The first attempt, hybrid generation (skip-fuse-ui #151 + skipstone #282), was closed on
+2026-11-02 for the much smaller by-name pair: skip-fuse-ui #165 (merged 2026-12-01, in
+1.19.5) and skipstone #316, reopened after the archive as skip #757 (merged 2026-12-14, in
+1.9.27). #316 stays open in the archived repo.
+
+### Gates
+
+- Its `README.md` § Contributing: "ensure that all the test cases pass (either via Xcode
+  or with `swift test` from the Terminal)". No PR template, so use the five-section body
+  above.
+- **The CLA is the same `skiptools/clabot-config`** as skip-ui/skip-fuse-ui — `Ceylo` is
+  already listed (see [skip-ui + skip-fuse-ui § Gates](#gates)), so nothing further to
+  sign.
+- CI (`.github/workflows/ci.yml`): `swift build`, then `swift test --parallel` — the
+  `BridgeToKotlinTests` suite runs here, host-side, with no emulator. Then it builds the
+  plugin itself (`scripts/build_macos_plugin.sh` / `build_linux_plugin.sh`) and, on that
+  built plugin, `skip init --no-build --transpiled-model --module-tests` (Lite) and
+  `skip init --no-build --native-model --bridged --module-tests` (Fuse) each get a
+  Robolectric `swift test` and a real-emulator `ANDROID_SERIAL=… swift test` — so a
+  generator change is exercised transpiled *and* bridged, host *and* device, before
+  anything reaches skip-fuse-ui's own suite.
+
+### Precedents
+
+- [#270](https://github.com/skiptools/skipstone/pull/270) "generic view modifiers",
+  by an outside contributor (not marcprux/skiptools), +142/−4, patches this same visitor
+  file. Opened 2026-08-28; marcprux replied the same day ("This could be a very useful
+  feature!") with a CI nit (test expectation whitespace); merged 2026-09-10 — 13 days,
+  one round of back-and-forth.
+- [#269](https://github.com/skiptools/skipstone/pull/269), the same feature's first
+  attempt, was closed and reopened as #270 the same day (2026-08-28) — resubmitting
+  promptly after a false start cost nothing.
+- [#124](https://github.com/skiptools/skipstone/pull/124) is the PR that introduced
+  `kotlinBridgeStatePrivate` — the error this patch removes. Opened and merged the same
+  day (2025-04-14), zero comments: uncontroversial, and nobody it seems considered the
+  runtime-discovery alternative at the time.
+
+### Local build
+
+`SKIPLOCAL` (a skipstone checkout by path) needs `skip` itself by path too — SwiftPM
+refuses a version-pinned package depending on an unversioned one — which is what
+`SKIP_DEPENDENCY_ROOT` gives the `~/Development/SkipUpstream/` harness (see
+[Producing the evidence](#producing-the-evidence)): every `skip*` dependency, including
+`skip` itself, resolves under that one directory instead of by URL/tag.
+
+### Test idiom
+
+`Tests/SkipSyntaxTests/BridgeToKotlinTests.swift` calls one shared helper,
+`check(swiftBridge:kotlin:swiftBridgeSupport:…)` (declared in
+`XCTestCaseAdditions.swift`): it transpiles the given Swift, and compares the generated
+Kotlin bridge against the expectation. Fill a new test's expectation by dumping the
+transpiler's actual output once (a temporary print/dump in the test run, never
+committed) and reading it by hand before pasting it in — the point is to *notice* what
+changed, not to make the test pass by construction.
+
+### Pairing and red CI
+
+Three steps: **skip-fuse-ui #165, then skip #757, then a follow-up**, the first two
+merged. skip-fuse-ui's Robolectric fixture and test exercise the lookup only once skipstone
+generates it, so #165 shipped them commented out; draft skip-fuse-ui #199 (branch
+`feature/private-state-by-name-tests`) restores them and requires skip 1.9.27. The docs
+and examples follow as drafts: skip.dev #30, skills #8, the `skip init` template
+skip #824.
 
 ## Kingfisher
 
@@ -426,7 +501,11 @@ review yet.
 | skip-ui [#550](https://github.com/skiptools/skip-ui/pull/550) | `524153a`, reworked in review | draft |
 | skip-ui [#551](https://github.com/skiptools/skip-ui/pull/551) | `ad375fb` | draft |
 | actions [#23](https://github.com/skiptools/actions/issues/23) (issue) | the plan every Intel-exit PR links to | opened, [its work done](#leaving-intel-macos-runners) |
-| skip [#757](https://github.com/skiptools/skip/pull/757) | private `@State`/`@Environment` bridging by name, generator half; replaces skipstone #316. The runtime half, skip-fuse-ui #165, merged 2026-12-01 (1.19.5) and does nothing without it | opened; one red `android-ci` job, a corrupt emulator download |
+| skip [#757](https://github.com/skiptools/skip/pull/757) | private `@State`/`@Environment` bridging by name, generator half; replaces skipstone #316. The runtime half, skip-fuse-ui #165, merged 2026-12-01 (1.19.5) | merged 2026-12-14, in 1.9.27 |
+| skip-fuse-ui [#199](https://github.com/skiptools/skip-fuse-ui/pull/199) | restores #165's private-state fixture and Compose test | draft |
+| skip.dev [#30](https://github.com/skiptools/skip.dev/pull/30) | App Development: Fuse state may be private since 1.9.27 | draft |
+| skills [#8](https://github.com/skiptools/skills/pull/8) | skip-fuse skill: the same, and `@Binding` out of the rule | draft |
+| skip [#824](https://github.com/skiptools/skip/pull/824) | `skip init` app template with private state | draft |
 
 ## CI instabilities
 

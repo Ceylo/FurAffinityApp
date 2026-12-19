@@ -13,8 +13,7 @@ struct FAPlusInvitationOverlay: View {
     var bottomInset: CGFloat
     var onLearnMore: () -> Void
     var onDismiss: () -> Void
-    // Not private: skipstone can't bridge a private @State/@Environment.
-    @State var lastOverlay: FAPlusOverlay = .invitation
+    @State private var lastOverlay: FAPlusOverlay = .invitation
 
     var body: some View {
         let isShown = overlay != nil
@@ -37,8 +36,7 @@ struct FAPlusInvitationCard: View {
     var overlay: FAPlusOverlay
     var onLearnMore: () -> Void
     var onDismiss: () -> Void
-    // Not private: skipstone can't bridge a private @State/@Environment.
-    @Environment(\.openURL) var openURL
+    @Environment(\.openURL) private var openURL
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {

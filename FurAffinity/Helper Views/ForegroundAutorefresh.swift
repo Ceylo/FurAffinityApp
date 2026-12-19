@@ -14,8 +14,7 @@ import SwiftUI
 /// platforms also pass through `.inactive` for transient interruptions (Control Centre,
 /// a permission dialog) without ever backgrounding.
 struct ForegroundAutorefresh: ViewModifier {
-    // Not private: skipstone can't bridge a private @State/@Environment.
-    @Environment(\.scenePhase) var scenePhase
+    @Environment(\.scenePhase) private var scenePhase
     var action: @MainActor () async -> Void
 
     func body(content: Content) -> some View {

@@ -17,8 +17,7 @@ extension FAWatchlist: ProgressiveData {
 struct WatchlistView: View {
     var watchlist: FAWatchlist
     var loadMoreUsers: (_ watchlist: FAWatchlist) async -> Void
-    // Not private: skipstone can't bridge a private @State/@Environment.
-    @State var searchText = ""
+    @State private var searchText = ""
     
     var navigationTitle: String {
         switch watchlist.watchDirection {

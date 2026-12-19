@@ -17,8 +17,7 @@ struct ProgressiveLoadItem<DataType: ProgressiveData>: View {
     var currentData: DataType
     var loadMoreData: (_ currentData: DataType) async -> Void
     var crawlingDelay: Duration = .seconds(1.0)
-    // Not private: skipstone can't bridge a private @State/@Environment.
-    @State var needsMoreData = false
+    @State private var needsMoreData = false
     
     var body: some View {
         Group {

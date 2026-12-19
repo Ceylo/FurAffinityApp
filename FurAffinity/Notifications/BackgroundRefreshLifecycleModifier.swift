@@ -8,12 +8,11 @@
 import SwiftUI
 
 struct BackgroundRefreshLifecycleModifier: ViewModifier {
-    // Not private: skipstone can't bridge a private @State/@Environment.
-    @Environment(Model.self) var model
-    @Environment(\.scenePhase) var scenePhase
-    @State var didRequestNotificationAuthorization = false
-    @State var notificationAuthorizationTask: Task<Void, Never>?
-    @State var wentToBackground = false
+    @Environment(Model.self) private var model
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var didRequestNotificationAuthorization = false
+    @State private var notificationAuthorizationTask: Task<Void, Never>?
+    @State private var wentToBackground = false
 
     func body(content: Content) -> some View {
         content

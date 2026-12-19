@@ -23,10 +23,9 @@ public struct FALoginView: View {
     @Binding var session: OnlineFASession?
     var onError: (Error) -> Void
 
-    // Not private: skipstone can't bridge a private @State/@Environment.
-    @State var navigator = WebViewNavigator()
-    @State var webState = WebViewState()
-    @State var establishing = false
+    @State private var navigator = WebViewNavigator()
+    @State private var webState = WebViewState()
+    @State private var establishing = false
 
     let config = WebEngineConfiguration(customUserAgent: FAWebViewUserAgent.string)
 

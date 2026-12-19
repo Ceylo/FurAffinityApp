@@ -132,6 +132,8 @@ fi
 CI_ENV=()
 [[ -n "$CI" ]] && CI_ENV=(--env FA_NOISY_TIMING=1)
 
+# FAKit's Package.resolved is ignored, so a slot keeps the fork commits it last resolved.
+cp "$BASE/Package.resolved" "$BASE/FAKit/Package.resolved"
 run FAKit "$BASE/FAKit" "$FAKIT_MIN_TESTS" "${CI_ENV[@]}" \
     --scratch-path ../.build/android-test-fakit
 run FurAffinityUI "$BASE" "$UI_MIN_TESTS" "${CI_ENV[@]}" \

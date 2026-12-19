@@ -19,27 +19,25 @@ import UIKit
 @_spi(Advanced) import SwiftUIIntrospect
 #endif
 
-// Not private: skipstone can't bridge a private @State/@Environment. Non-state
-// members below stay private.
 struct SubmissionsFeedView: View {
-    @Environment(Model.self) var model
-    @Environment(ErrorStorage.self) var errorStorage
-    @State var newSubmissionsCount: Int?
-    @State var newSubmissionsAdjective = "new"
-    @State var targetScrollItem: FASubmissionPreview?
-    @State var currentViewIsDisplayed = false
-    @State var refreshTask: Task<Void, Never>?
-    @State var pendingAutorefresh = false
-    @State var loadMoreTask: Task<Void, Never>?
+    @Environment(Model.self) private var model
+    @Environment(ErrorStorage.self) private var errorStorage
+    @State private var newSubmissionsCount: Int?
+    @State private var newSubmissionsAdjective = "new"
+    @State private var targetScrollItem: FASubmissionPreview?
+    @State private var currentViewIsDisplayed = false
+    @State private var refreshTask: Task<Void, Never>?
+    @State private var pendingAutorefresh = false
+    @State private var loadMoreTask: Task<Void, Never>?
     /// Whether the first row's top edge is still visible. Only tracked and read on
     /// Skip, which has no scroll view to ask. See `trackFirstItemTop`.
-    @State var firstItemIsAtTop = true
+    @State private var firstItemIsAtTop = true
     /// Only fed and read on Skip: iOS keeps its status-bar tap instead of the arrow.
     /// Unfenced all the same, like `firstItemIsAtTop`, for skipstone to bridge it.
-    @State var scrollToTopReveal = ScrollToTopReveal()
-    @State var readingPosition = ReadingPosition()
+    @State private var scrollToTopReveal = ScrollToTopReveal()
+    @State private var readingPosition = ReadingPosition()
     #if !FA_SKIP_MODULE
-    @Weak var scrollView: UIScrollView?
+    @Weak private var scrollView: UIScrollView?
     #endif
 
     /// The top slot of the new-submissions badge and the scroll-to-top arrow. 35, not

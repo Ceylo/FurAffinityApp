@@ -23,8 +23,8 @@ Defaults and Kingfisher, the Xcode project too). While iterating, re-point the r
 
 The clone's directory must carry the repo's name: SwiftPM takes the package identity
 from the last path component. A relative path out of the worktree makes Gradle builds
-skip the [build slot](build-and-run.md#build-slots); an absolute one, like
-`SKIPLOCAL`'s, keeps it. Push to the `android` branch before the step's gate.
+skip the [build slot](build-and-run.md#build-slots); an absolute one keeps it.
+Push to the `android` branch before the step's gate.
 
 The root `Package.resolved` **is** committed (a `!/Package.resolved` negation in
 `.gitignore`), as is the Xcode workspace's copy; only `FAKit/Package.resolved` stays
@@ -102,9 +102,9 @@ The `.id` crash first came from a tester's Galaxy S25 (360 dp wide), not the 411
 emulator, because at 411 dp every row picks the same thumbnail bucket whatever its
 clipped height. `wm density 480` on the emulator reproduces it, 3/3 in the first scroll
 cycle, and is the regression test for both patches above. After process death a
-restored `Key` misses its in-memory map the same way; skip #768 (1.9.24, past the app's
-pin) recreates the missing support in the generated `syncState`. Until then the app
-dodges it, since a killed process cold-starts through autologin.
+restored `Key` misses its in-memory map the same way; skip #768 (1.9.24, in the app since
+1.9.27) recreates the missing support in the generated `syncState`. A killed process
+also cold-starts through autologin, which dodged it before.
 
 ### After upstream #500 <a name="after-upstream-500"></a>
 

@@ -200,10 +200,11 @@ compiles it: for Android (`os(Android)` true) and for the Darwin bridge (`os(And
   plugin brings the whole closure.
 - `#if` blocks must contain balanced braces: split an `if/else` into two whole branches
   rather than fencing one arm.
-- `@State`/`@Environment` on a bridged view must be **internal**, not `private`, and so
-  must a `ViewModifier` struct itself. skipstone's bridge calls a *generic*
-  `ViewModifier`'s `body` without the `content:` label, so type-erase the generic
-  parameter instead (see `ScrollToItemModifier`).
+- `@State`/`@Environment` on a bridged view may be `private`: skip 1.9.27 finds it by
+  name at runtime ([private-state.md](private-state.md)). A bridged `ViewModifier`
+  struct itself must still not be private. skipstone's bridge calls a *generic* `ViewModifier`'s `body` without the
+  `content:` label, so type-erase the generic parameter instead (see
+  `ScrollToItemModifier`).
 - **State property wrappers are matched by attribute name.** skipstone emits a bridged
   view's `Java_initState_<name>` from the literal attribute (`@State`, `@AppStorage`, …),
   so a wrapper of your own gets no Compose state and neither persists nor recomposes,
@@ -252,3 +253,5 @@ grep -l Java_initState_ \
 ```
 
 The second `*/*` covers FAKit's bridges (`fakit/FAKit`) as well as the app's.
+A private property's helpers reach it through `Java_bridgedProperty(self, "_<name>")`
+instead of `$<name>`.

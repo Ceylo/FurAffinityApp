@@ -59,8 +59,7 @@ struct NoteView: View {
     var note: FANote
     var replyAction: (_ destinationUser: String, _ subject: String, _ text: String) async throws -> Void
 
-    // Not private: skipstone can't bridge a private @State/@Environment.
-    @State var replySession: NoteReplySession?
+    @State private var replySession: NoteReplySession?
     
     var body: some View {
         ScrollView {

@@ -9,9 +9,8 @@ import SwiftUI
 
 struct LoadingPlaceholder: View {
     var cornerRadius: CGFloat = 6
-    // Not private: skipstone bridges only the state it can see.
-    @State var pulsing = false
-    @Environment(\.accessibilityReduceMotion) var reduceMotion
+    @State private var pulsing = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private let pulse = Animation.easeInOut(duration: 0.9).repeatForever()
 

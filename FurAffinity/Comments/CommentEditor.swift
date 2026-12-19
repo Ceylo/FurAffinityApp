@@ -31,9 +31,8 @@ struct CommentEditor: View {
     @Bindable var reply: CommentReply
     var parentComment: FAComment?
     var handler: (_ action: ReplyEditorAction) async -> Void
-    // Not private: skipstone can't bridge a private @State/@FocusState.
-    @FocusState var editorHasFocus: Bool
-    @State var actionInProgress: ReplyEditorAction?
+    @FocusState private var editorHasFocus: Bool
+    @State private var actionInProgress: ReplyEditorAction?
     
     var body: some View {
         VStack(spacing: 0) {

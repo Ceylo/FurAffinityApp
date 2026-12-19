@@ -23,7 +23,7 @@ let package = Package(
         // Exact, not `from:`: a floating pin silently drifts past the installed
         // `skip` CLI and the build fails inside a dependency (`AndroidUserDefaults`
         // … "must use a 'required' initializer"). Keep this equal to `skip version`.
-        .package(url: "https://github.com/skiptools/skip.git", exact: "1.9.20"),
+        .package(url: "https://github.com/skiptools/skip.git", exact: "1.9.27"),
         // Why skip-fuse-ui and skip-ui are forked: Android/docs/forks.md. skip-web is
         // forked for its dependency locations alone. One location per package
         // identity: the forks name Ceylo/skip-ui between them, so this manifest must

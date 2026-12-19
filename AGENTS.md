@@ -233,10 +233,10 @@ Android app: PdfBox-Android (story PDFs, `FAPDFTextBridge.kt`).
   and its branch; `--orphans` sweeps what worktrees removed without it left, and
   reports what it kept, why, and each branch's storage; it also sweeps the fork
   worktrees in `SkipForks/wt` beside the main checkout.
-- **A bridged view's `@State`/`@Environment` must not be `private`.** skipstone
-  generates the bridge from the property list it can see, so a private one is
-  silently left out and the view never recomposes. Call sites carry a one-line
-  reminder because the natural instinct is to add `private` back.
+- **A bridged view's `@State`/`@Environment` may be `private`**, FAKit included: skip
+  1.9.27 bridges a private one by name. When a caller sets it, add an initializer
+  seeding it with `State(initialValue:)` rather than leaving it internal. A bridged view
+  or modifier *type* still cannot be private. See `Android/docs/private-state.md`.
 - Prefer existing helpers before adding new wrappers.
 - Tests: use fixture HTML, no live FA requests.
 - Login: cookie-based; never handle the user's FA password directly.

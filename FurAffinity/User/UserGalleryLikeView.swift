@@ -35,8 +35,7 @@ struct UserGalleryLikeView: View {
     var gallery: FAUserGalleryLike
     var loadMore: (_ galleryLike: FAUserGalleryLike) async -> Void
     var updateSource: (_ url: URL) -> Void
-    // Not private: skipstone can't bridge a private @State/@Environment.
-    @State var searchText = ""
+    @State private var searchText = ""
     
     var filteredPreviews: [FASubmissionPreview] {
         guard !searchText.isEmpty else {

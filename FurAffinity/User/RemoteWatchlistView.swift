@@ -10,9 +10,8 @@ import FAKit
 
 struct RemoteWatchlistView: View {
     var url: URL
-    // Not private: skipstone can't bridge a private @State/@Environment.
-    @Environment(Model.self) var model
-    @Environment(ErrorStorage.self) var errorStorage
+    @Environment(Model.self) private var model
+    @Environment(ErrorStorage.self) private var errorStorage
     
     var body: some View {
         RemoteView(url: url) { url in

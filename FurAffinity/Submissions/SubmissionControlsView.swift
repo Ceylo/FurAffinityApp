@@ -67,8 +67,7 @@ struct SubmissionControlsView: View {
         self.saveHandler = MediaSaveHandler(errorStorage: errorStorage)
     }
 
-    // Not private: skipstone can't bridge a private @State/@Environment.
-    @State var saveHandler: MediaSaveHandler
+    @State private var saveHandler: MediaSaveHandler
     
     var body: some View {
         HStack {

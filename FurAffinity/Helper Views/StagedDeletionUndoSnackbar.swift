@@ -14,8 +14,7 @@ struct StagedDeletionUndoSnackbar: View {
     var message: (_ count: Int) -> String
     var onUndo: () -> Void
     var onCommit: () -> Void
-    // Not private: skipstone can't bridge a private @State/@Environment.
-    @Environment(\.scenePhase) var scenePhase
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         let count = count()

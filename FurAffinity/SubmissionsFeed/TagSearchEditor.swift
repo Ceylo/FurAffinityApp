@@ -20,10 +20,9 @@ import OrderedCollections
 struct TagSearchEditor: View {
     @Binding var tags: OrderedSet<String>
 
-    // Not private: skipstone can't bridge a private @State/@Environment.
-    @State var isAddingTag = false
-    @State var newTagText = ""
-    @FocusState var addFieldFocused: Bool
+    @State private var isAddingTag = false
+    @State private var newTagText = ""
+    @FocusState private var addFieldFocused: Bool
 
     /// `id` is the base tag (label without `!`) so toggling include/exclude keeps
     /// the same identity and recolors in place instead of collapsing.

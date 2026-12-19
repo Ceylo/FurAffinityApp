@@ -14,11 +14,10 @@ struct NotificationsActionView: View {
     var hasJournals: Bool
     var nuker: NotificationsNuker
     
-    // Not private: skipstone can't bridge a private @State/@Environment.
-    @State var showNukeSubmissionCommentsAlert = false
-    @State var showNukeJournalCommentsAlert = false
-    @State var showNukeShoutsAlert = false
-    @State var showNukeJournalsAlert = false
+    @State private var showNukeSubmissionCommentsAlert = false
+    @State private var showNukeJournalCommentsAlert = false
+    @State private var showNukeShoutsAlert = false
+    @State private var showNukeJournalsAlert = false
     
     var body: some View {
         if hasSubmissionComments || hasJournalComments || hasShouts || hasJournals {

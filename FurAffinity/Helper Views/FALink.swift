@@ -45,7 +45,7 @@ struct FALink<ContentView: View>: View {
     var contentView: ContentView
     
     private var fullWidthTapArea = false
-    @Environment(\.navigationStream) var navigationStream
+    @Environment(\.navigationStream) private var navigationStream
     
     func withFullWidthTapArea() -> Self {
         var copy = self

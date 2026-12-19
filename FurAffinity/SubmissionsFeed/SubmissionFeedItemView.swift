@@ -18,8 +18,7 @@ protocol SubmissionHeaderView: View {
 struct SubmissionFeedItemView<HeaderView: SubmissionHeaderView>: View {
     var submission: FASubmissionPreview
     
-    // Not private: skipstone bridges no private `@State`.
-    @State var failure: ImageLoadFailure?
+    @State private var failure: ImageLoadFailure?
     
     @ViewBuilder
     var previewImage: some View {

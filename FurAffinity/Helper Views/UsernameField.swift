@@ -16,13 +16,12 @@ struct UsernameField: View {
     @Binding var username: String
     var placeholder: String = "static, lowercase user name"
 
-    // Not private: skipstone can't bridge a private @State.
-    @State var avatarUrl: URL?
+    @State private var avatarUrl: URL?
 
     // Drives the text color via an independent @State flip so SwiftUI re-applies
     // the TextField's foreground style live while it's first responder.
     // https://www.hackingwithswift.com/forums/swiftui/textfield-foregroundcolor-not-updating-live/
-    @State var isValid = false
+    @State private var isValid = false
 
     var body: some View {
         HStack {

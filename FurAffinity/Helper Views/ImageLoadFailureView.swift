@@ -11,8 +11,19 @@ struct ImageLoadFailureView: View {
     var widthOnHeightRatio: Double
     var retry: () -> Void
 
-    // Not private: skipstone bridges no private `@State`.
-    @State var showsDetails = false
+    @State private var showsDetails: Bool
+
+    init(
+        failure: ImageLoadFailure,
+        widthOnHeightRatio: Double,
+        showsDetails: Bool = false,
+        retry: @escaping () -> Void
+    ) {
+        self.failure = failure
+        self.widthOnHeightRatio = widthOnHeightRatio
+        self._showsDetails = State(initialValue: showsDetails)
+        self.retry = retry
+    }
 
     var body: some View {
         ZStack {
@@ -145,7 +156,7 @@ private extension ImageLoadFailure {
             url: URL(string: "https://t.furaffinity.net/1@600-1.jpg")
         )!,
         widthOnHeightRatio: 4 / 3,
-        retry: {},
-        showsDetails: true
+        showsDetails: true,
+        retry: {}
     )
 }

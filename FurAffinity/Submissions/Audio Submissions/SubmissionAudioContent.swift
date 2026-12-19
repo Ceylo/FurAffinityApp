@@ -14,9 +14,8 @@ import SwiftUI
 /// controller exposes its file URL (for Save/Share); playback does not wait on that
 /// download.
 struct SubmissionAudioContent: View {
-    // Not private: skipstone can't bridge a private @State/@Environment.
-    @Environment(ErrorStorage.self) var errorStorage
-    @Environment(\.isPresented) var isPresented
+    @Environment(ErrorStorage.self) private var errorStorage
+    @Environment(\.isPresented) private var isPresented
 
     var audioContent: FASubmission.AudioContent
     var title: String

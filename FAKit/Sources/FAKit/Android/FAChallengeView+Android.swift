@@ -22,9 +22,8 @@ public struct FAChallengeView: View {
     var onResolved: () -> Void
     var onInteractionRequired: (() -> Void)?
 
-    // Not private: skipstone can't bridge a private @State/@Environment.
-    @State var navigator = WebViewNavigator()
-    @State var webState = WebViewState()
+    @State private var navigator = WebViewNavigator()
+    @State private var webState = WebViewState()
 
     let config = WebEngineConfiguration(customUserAgent: FAWebViewUserAgent.string)
 

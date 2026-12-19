@@ -9,9 +9,8 @@ import Defaults
 import SwiftUI
 
 struct BackgroundRefreshHistoryView: View {
-    // Not private: skipstone can't bridge a private @State/@Environment.
-    @State var records = Defaults[.backgroundRefreshHistory]
-    @State var now = Date()
+    @State private var records = Defaults[.backgroundRefreshHistory]
+    @State private var now = Date()
 
     var body: some View {
         BackgroundRefreshHistoryList(records: records, now: now)

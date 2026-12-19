@@ -17,15 +17,15 @@ import SwiftUI
 import FAKit
 
 struct AndroidRootView: View {
-    @State var model = Model()
-    @State var navigationStream = NavigationStream()
-    @State var challengeCoordinator = CloudflareChallengeCoordinator.shared
-    @State var submissionsPath = [FATarget]()
-    @State var notesPath = [FATarget]()
-    @State var notificationsPath = [FATarget]()
-    @State var userpagePath = [FATarget]()
-    @State var selectedTab: AppTab = .submissions
-    @State var notificationCoordinator = NotificationCoordinator.shared
+    @State private var model = Model()
+    @State private var navigationStream = NavigationStream()
+    @State private var challengeCoordinator = CloudflareChallengeCoordinator.shared
+    @State private var submissionsPath = [FATarget]()
+    @State private var notesPath = [FATarget]()
+    @State private var notificationsPath = [FATarget]()
+    @State private var userpagePath = [FATarget]()
+    @State private var selectedTab: AppTab = .submissions
+    @State private var notificationCoordinator = NotificationCoordinator.shared
 
     private func handleTarget(_ target: FATarget) {
         let tab = AppTab.forDeepLink(current: selectedTab)

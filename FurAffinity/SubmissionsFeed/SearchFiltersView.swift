@@ -12,10 +12,9 @@ import FAKit
 /// (which also persists the criteria). Gender filtering is intentionally absent
 /// in v1 — its URL param encoding still needs verifying against a real search.
 struct SearchFiltersView: View {
-    // Not private: skipstone can't bridge a private @State/@Environment.
-    @Environment(Model.self) var model
-    @Environment(\.dismiss) var dismiss
-    @State var query: FASearchQuery
+    @Environment(Model.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @State private var query: FASearchQuery
 
     init(query: FASearchQuery) {
         _query = State(initialValue: query)

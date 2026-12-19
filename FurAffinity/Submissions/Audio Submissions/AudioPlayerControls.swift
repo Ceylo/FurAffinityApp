@@ -14,9 +14,8 @@ import SwiftUI
 struct AudioPlayerControls: View {
     var controller: AudioPlaybackController
 
-    // Not private: skipstone can't bridge a private @State/@Environment.
-    @State var isScrubbing = false
-    @State var scrubValue = 0.0
+    @State private var isScrubbing = false
+    @State private var scrubValue = 0.0
 
     var body: some View {
         HStack(alignment: .bottom, spacing: 20) {

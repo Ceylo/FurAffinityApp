@@ -12,11 +12,10 @@ struct CommentView: View {
     var comment: FAComment
     var highlight: Bool
     var thread: CommentThreadInfo = .root
-    @Environment(\.colorScheme) var colorScheme
+    @Environment(\.colorScheme) private var colorScheme
     private let avatarSize = 42.0
     private let contentVerticalPadding = 5.0
-    // Not private: skipstone can't bridge a private @State/@Environment.
-    @State var rowBackgroundAnimated = false
+    @State private var rowBackgroundAnimated = false
     
     var overlayStyle: some ShapeStyle {
         switch colorScheme {

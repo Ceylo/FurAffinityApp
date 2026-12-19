@@ -9,7 +9,7 @@ import SwiftUI
 import FAKit
 
 // Android-only, but unguarded: skipstone doesn't bridge a view inside `#if FA_SKIP_MODULE`.
-// Not private: skipstone can't bridge a private @State/@Environment.
+// Not private: skipstone can't bridge a private type.
 struct HomeViewButtonContents: View {
     var text: String
     /// Marks the primary action, so it doesn't read as a peer of the secondary one.
@@ -44,15 +44,14 @@ struct HomeViewButtonContents: View {
 }
 
 struct HomeView: View {
-    // Not private: skipstone can't bridge a private @State/@Environment.
-    @State var checkingConnection = true
-    @Environment(Model.self) var model
-    @Environment(\.scenePhase) var scenePhase
-    @Environment(ErrorStorage.self) var errorStorage
-    @State var showLoginView = false
-    @State var localSession: OnlineFASession?
-    @State var didTryAutologin = false
-    @State var loginErrorStorage = ErrorStorage()
+    @State private var checkingConnection = true
+    @Environment(Model.self) private var model
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(ErrorStorage.self) private var errorStorage
+    @State private var showLoginView = false
+    @State private var localSession: OnlineFASession?
+    @State private var didTryAutologin = false
+    @State private var loginErrorStorage = ErrorStorage()
 
     func updateSession() async throws {
         checkingConnection = true

@@ -9,10 +9,8 @@ import SwiftUI
 import FAKit
 
 struct RemoteAnnouncementsView: View {
-    // Not private: skipstone can't bridge a private @State/@Environment.
-    @Environment(Model.self) var model
-    // Not private: skipstone can't bridge a private @State/@Environment.
-    @State var loadFailed = false
+    @Environment(Model.self) private var model
+    @State private var loadFailed = false
 
     var body: some View {
         Group {

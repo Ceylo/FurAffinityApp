@@ -42,9 +42,8 @@ struct NotesView: View {
     var sendNoteAction: (_ destinationUser: String, _ subject: String, _ message: String) async throws -> Void
     var moveNotesAction: (_ notes: [FANotePreview], _ destinationBox: NotesBox) -> Void
     var markUnreadAction: (_ notes: [FANotePreview]) -> Void
-    // Not private: skipstone can't bridge a private @State/@Environment.
-    @State var noteReplySession: NoteReplySession?
-    @State var showUnreadNotesOnly = false
+    @State private var noteReplySession: NoteReplySession?
+    @State private var showUnreadNotesOnly = false
     
     var filteredNotes: [FANotePreview] {
         if showUnreadNotesOnly {

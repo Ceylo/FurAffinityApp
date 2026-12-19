@@ -13,8 +13,7 @@ struct BlockedContentOverlay: ViewModifier {
     let revealable: Bool
     let onReveal: () -> Void
 
-    // Not private: skipstone can't bridge a private @State/@Environment.
-    @State var isRevealed = false
+    @State private var isRevealed = false
 
     #if os(Android)
     // skip-ui maps no Material icon to `eye.slash`.
